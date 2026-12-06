@@ -16,6 +16,7 @@
 @property (nonatomic, assign) float damageMultiplier; // 1.0 .. 100.0
 @property (nonatomic, assign) float hpMultiplier;     // 1.0 .. 50.0
 @property (nonatomic, assign) BOOL oneHitKill;
+@property (nonatomic, assign) BOOL killAura;
 @property (nonatomic, assign) BOOL enemyZeroAtk;
 @property (nonatomic, assign) BOOL enemyFreeze;
 @property (nonatomic, assign) BOOL deleteEnemyProj;

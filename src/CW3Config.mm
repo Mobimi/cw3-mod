@@ -21,6 +21,7 @@
         _damageMultiplier = 1.0f;
         _hpMultiplier = 1.0f;
         _oneHitKill = NO;
+        _killAura = NO;
         _enemyZeroAtk = NO;
         _enemyFreeze = NO;
         _deleteEnemyProj = NO;
@@ -77,6 +78,7 @@
     if (d[@"damageMultiplier"]) self.damageMultiplier = [d[@"damageMultiplier"] floatValue];
     if (d[@"hpMultiplier"])     self.hpMultiplier     = [d[@"hpMultiplier"] floatValue];
     if (d[@"oneHitKill"])       self.oneHitKill       = [d[@"oneHitKill"] boolValue];
+    if (d[@"killAura"])         self.killAura         = [d[@"killAura"] boolValue];
     if (d[@"enemyZeroAtk"])     self.enemyZeroAtk     = [d[@"enemyZeroAtk"] boolValue];
     if (d[@"enemyFreeze"])      self.enemyFreeze      = [d[@"enemyFreeze"] boolValue];
     if (d[@"deleteEnemyProj"])  self.deleteEnemyProj  = [d[@"deleteEnemyProj"] boolValue];
@@ -126,6 +128,7 @@
         @"damageMultiplier": @(self.damageMultiplier),
         @"hpMultiplier": @(self.hpMultiplier),
         @"oneHitKill": @(self.oneHitKill),
+        @"killAura": @(self.killAura),
         @"enemyZeroAtk": @(self.enemyZeroAtk),
         @"enemyFreeze": @(self.enemyFreeze),
         @"deleteEnemyProj": @(self.deleteEnemyProj),

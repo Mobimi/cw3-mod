@@ -321,6 +321,7 @@ static void *readStateManagerFromView(id gameMainView) {
     bool needEntityScan = (cfg.damageMultiplier > 1.01f) ||
                           (cfg.hpMultiplier > 1.01f) ||
                           cfg.oneHitKill ||
+                          cfg.killAura ||
                           cfg.enemyZeroAtk ||
                           cfg.enemyFreeze ||
                           cfg.deleteEnemyProj ||
@@ -428,8 +429,12 @@ static void *readStateManagerFromView(id gameMainView) {
                 }
             }
 
-            // 1-Hit Kill (Enemy HP = 1) or Damage Multiplier
-            if (cfg.oneHitKill && etype == 1 && curHp > 1) {
+            // Kill Aura (instant-kill enemy units), 1-Hit Kill (HP=1), or Damage Multiplier
+            if (cfg.killAura && etype == 1 && curHp > 0) {
+                CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, (int64_t)0);
+                curHp = 0;
+                g_prevEnemyHp[i] = 0;
+            } else if (cfg.oneHitKill && etype == 1 && curHp > 1) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, (int64_t)1);
                 curHp = 1;
                 g_prevEnemyHp[i] = 1;

@@ -194,6 +194,7 @@
     y = [self addSlider:@"Damage Mult"     min:1.0f max:100.0f val:c.damageMultiplier y:y tag:2];
     y = [self addSlider:@"Ally HP Mult"    min:1.0f max:50.0f  val:c.hpMultiplier     y:y tag:3];
     y = [self addSlider:@"Move Speed Mult" min:1.0f max:5.0f   val:c.moveSpeedMult    y:y tag:4];
+    y = [self addToggle:@"Kill Aura (Quái tự chết)"   initial:c.killAura        y:y tag:34];
     y = [self addToggle:@"1-Hit Kill (Enemy HP = 1)"  initial:c.oneHitKill      y:y tag:21];
     y = [self addToggle:@"Tower / Ally God Mode"      initial:c.towerGodMode    y:y tag:11];
     y = [self addToggle:@"Enemy 1 DMG (Quái yếu xìu)" initial:c.enemyZeroAtk    y:y tag:22];
@@ -369,6 +370,7 @@
         case 31: c.permSkillBuffs  = sw.on; break;
         case 32: c.permSpecStorm   = sw.on; break;
         case 33: c.miniEnemies     = sw.on; break;
+        case 34: c.killAura        = sw.on; break;
     }
     [c save];
     CW3LogInfo(@"UI", @"Toggle tag=%ld -> %@", (long)sw.tag, sw.on ? @"ON" : @"OFF");
