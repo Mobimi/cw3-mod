@@ -60,7 +60,7 @@
 
     // Header
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(12, 8, pw - 56, 24)];
-    title.text = @"CW3Client v1.0";
+    title.text = @"CW3Client v2.0 MAX";
     title.textColor = [UIColor whiteColor];
     title.font = [UIFont boldSystemFontOfSize:14];
     [panel addSubview:title];
@@ -72,8 +72,8 @@
     [closeBtn addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
     [panel addSubview:closeBtn];
 
-    // Tabs: Combat / QoL / Debug
-    UISegmentedControl *tabs = [[UISegmentedControl alloc] initWithItems:@[@"Combat", @"QoL", @"Debug"]];
+    // Tabs: Combat / Army / World / Debug
+    UISegmentedControl *tabs = [[UISegmentedControl alloc] initWithItems:@[@"Combat", @"Army", @"World", @"Debug"]];
     tabs.frame = CGRectMake(10, 36, pw - 20, 28);
     tabs.selectedSegmentIndex = 0;
     [tabs addTarget:self action:@selector(rebuildTabContent) forControlEvents:UIControlEventValueChanged];
@@ -122,7 +122,8 @@
 
     NSInteger idx = self.tabControl.selectedSegmentIndex;
     if (idx == 0) [self buildCombatTab];
-    else if (idx == 1) [self buildQoLTab];
+    else if (idx == 1) [self buildArmyTab];
+    else if (idx == 2) [self buildWorldTab];
     else [self buildDebugTab];
 }
 
@@ -176,22 +177,52 @@
 
 - (void)buildCombatTab {
     CW3Config *c = [CW3Config shared];
+    CGFloat w = self.contentScroll.bounds.size.width;
+    CGFloat halfW = (w - 12) * 0.5;
     CGFloat y = 4;
-    y = [self addSlider:@"Game Speed"      min:1.0f max:5.0f   val:c.gameSpeed        y:y tag:1];
+
+    // Quick 1-tap battle actions
+    UIColor *red    = [UIColor colorWithRed:0.78 green:0.18 blue:0.22 alpha:1.0];
+    UIColor *orange = [UIColor colorWithRed:0.80 green:0.42 blue:0.10 alpha:1.0];
+    UIColor *purple = [UIColor colorWithRed:0.52 green:0.22 blue:0.78 alpha:1.0];
+    [self.contentScroll addSubview:[self makeButton:@"Instant Win (Phá Trụ)" frame:CGRectMake(4, y, halfW, 30) bg:red action:@selector(onInstantWin)]];
+    [self.contentScroll addSubview:[self makeButton:@"Đẩy Lùi Quái" frame:CGRectMake(8 + halfW, y, halfW, 30) bg:orange action:@selector(onPushbackEnemies)]];
+    y += 35;
+    [self.contentScroll addSubview:[self makeButton:@"Gọi Bão Thiên Thạch (Meteor Storm)" frame:CGRectMake(4, y, w - 8, 30) bg:purple action:@selector(onMeteorStorm)]];
+    y += 36;
+
     y = [self addSlider:@"Damage Mult"     min:1.0f max:100.0f val:c.damageMultiplier y:y tag:2];
     y = [self addSlider:@"Ally HP Mult"    min:1.0f max:50.0f  val:c.hpMultiplier     y:y tag:3];
     y = [self addSlider:@"Move Speed Mult" min:1.0f max:5.0f   val:c.moveSpeedMult    y:y tag:4];
-    y = [self addToggle:@"Skip Animation"             initial:c.skipAnimation   y:y tag:10];
+    y = [self addToggle:@"1-Hit Kill (Enemy HP = 1)"  initial:c.oneHitKill      y:y tag:21];
     y = [self addToggle:@"Tower / Ally God Mode"      initial:c.towerGodMode    y:y tag:11];
+    y = [self addToggle:@"Enemy 1 DMG (Quái yếu xìu)" initial:c.enemyZeroAtk    y:y tag:22];
+    y = [self addToggle:@"Enemy Freeze (Đóng băng)"   initial:c.enemyFreeze     y:y tag:23];
+    y = [self addToggle:@"Xóa Đạn / AoE Quái"         initial:c.deleteEnemyProj y:y tag:24];
+    y = [self addToggle:@"Miễn Nhiễm Đóng Băng"       initial:c.antiFreeze      y:y tag:25];
     y = [self addToggle:@"No Cooldown (Skill/Gunner)" initial:c.noCooldown      y:y tag:12];
-    y = [self addToggle:@"No Cooldown Unit (Spam)"    initial:c.noUnitCooldown  y:y tag:15];
     y = [self addToggle:@"Gunner Overdrive"           initial:c.gunnerOverdrive y:y tag:13];
-    y = [self addToggle:@"Instant Full Mana"          initial:c.freeManaSpawn   y:y tag:14];
+    y = [self addToggle:@"Infinite Gunner Arrows"     initial:c.infiniteArrows  y:y tag:27];
+    self.contentScroll.contentSize = CGSizeMake(w, y + 10);
+}
+
+- (void)buildArmyTab {
+    CW3Config *c = [CW3Config shared];
+    CGFloat w = self.contentScroll.bounds.size.width;
+    CGFloat y = 4;
+
+    y = [self addToggle:@"Instant Full Mana (100%)"   initial:c.freeManaSpawn   y:y tag:14];
+    y = [self addToggle:@"Lock Enemy Mana = 0"        initial:c.lockEnemyMana   y:y tag:26];
+    y = [self addToggle:@"No Cooldown Unit (Spam)"    initial:c.noUnitCooldown  y:y tag:15];
+    y = [self addToggle:@"Không Giới Hạn Quân (200+)" initial:c.noUnitLimit     y:y tag:28];
+    y = [self addToggle:@"Auto-Spam Units (Tự thả)"   initial:c.autoSpamUnits   y:y tag:29];
+    y = [self addToggle:@"Auto-Cast Skills (Tự tung)" initial:c.autoCastSkills  y:y tag:30];
+    y = [self addToggle:@"Full Buff Chủ Động (9 Buff)" initial:c.permSkillBuffs y:y tag:31];
+    y = [self addToggle:@"Bão Skill Vĩnh Viễn"        initial:c.permSpecStorm   y:y tag:32];
 
     // Battle Deck Slot selector + Unit Buffs
-    CGFloat w = self.contentScroll.bounds.size.width;
     UILabel *slotHdr = [[UILabel alloc] initWithFrame:CGRectMake(4, y + 4, w - 8, 18)];
-    slotHdr.text = @"Buff Unit trong trận (chọn ô đội hình):";
+    slotHdr.text = @"Chọn ô đội hình (Buff + Auto-Spam):";
     slotHdr.textColor = [UIColor colorWithRed:0.98 green:0.82 blue:0.42 alpha:1.0];
     slotHdr.font = [UIFont boldSystemFontOfSize:12];
     [self.contentScroll addSubview:slotHdr];
@@ -211,33 +242,43 @@
     self.contentScroll.contentSize = CGSizeMake(w, y + 10);
 }
 
-- (void)buildQoLTab {
+- (void)buildWorldTab {
     CW3Config *c = [CW3Config shared];
     CGFloat w = self.contentScroll.bounds.size.width;
-    CGFloat y = 6;
+    CGFloat y = 4;
 
-    UILabel *status = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 36)];
+    y = [self addSlider:@"Game Speed"        min:1.0f max:5.0f val:c.gameSpeed       y:y tag:1];
+    y = [self addSlider:@"Camera Zoom"       min:0.6f max:1.6f val:c.cameraZoom      y:y tag:5];
+    y = [self addSlider:@"Ally Giant Scale"  min:1.0f max:3.0f val:c.allyVisualScale y:y tag:6];
+    y = [self addToggle:@"Skip Animation (2x Anim)"   initial:c.skipAnimation y:y tag:10];
+    y = [self addToggle:@"Mini Enemies (Quái tí hon)" initial:c.miniEnemies   y:y tag:33];
+
+    UIColor *teal  = [UIColor colorWithRed:0.10 green:0.55 blue:0.58 alpha:1.0];
+    UIColor *blue  = [UIColor colorWithRed:0.15 green:0.45 blue:0.80 alpha:1.0];
+    UIColor *amber = [UIColor colorWithRed:0.75 green:0.45 blue:0.12 alpha:1.0];
+    UIColor *red   = [UIColor colorWithRed:0.72 green:0.20 blue:0.22 alpha:1.0];
+
+    [self.contentScroll addSubview:[self makeButton:@"Reset Camera Zoom (1.0x)" frame:CGRectMake(4, y + 2, w - 8, 30) bg:teal action:@selector(onResetCameraZoom)]];
+    y += 38;
+
+    UILabel *status = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 30)];
     status.numberOfLines = 2;
     status.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.65 alpha:1.0];
-    status.font = [UIFont systemFontOfSize:12];
+    status.font = [UIFont systemFontOfSize:11];
     status.text = [NSString stringWithFormat:@"Locked Units: %lu | Locked Skills: %lu | Presets: %lu",
                    (unsigned long)c.lockedUnitIds.count,
                    (unsigned long)c.lockedSkillIds.count,
                    (unsigned long)c.teamPresets.count];
     [self.contentScroll addSubview:status];
     self.qolStatusLabel = status;
-    y += 42;
+    y += 34;
 
-    UIColor *blue  = [UIColor colorWithRed:0.15 green:0.45 blue:0.80 alpha:1.0];
-    UIColor *amber = [UIColor colorWithRed:0.75 green:0.45 blue:0.12 alpha:1.0];
-    UIColor *red   = [UIColor colorWithRed:0.72 green:0.20 blue:0.22 alpha:1.0];
-
-    [self.contentScroll addSubview:[self makeButton:@"Nhận Mail + Daily Quest (1 chạm)" frame:CGRectMake(4, y, w - 8, 34) bg:blue action:@selector(onBatchClaim)]];
-    y += 40;
-    [self.contentScroll addSubview:[self makeButton:@"Multi-Sell (tự né Unit/Skill đã khóa)" frame:CGRectMake(4, y, w - 8, 34) bg:amber action:@selector(onMultiSellDemo)]];
-    y += 40;
-    [self.contentScroll addSubview:[self makeButton:@"Hủy hàng đợi đang chạy" frame:CGRectMake(4, y, w - 8, 32) bg:red action:@selector(onCancelQoL)]];
-    y += 40;
+    [self.contentScroll addSubview:[self makeButton:@"Nhận Mail + Daily Quest (1 chạm)" frame:CGRectMake(4, y, w - 8, 32) bg:blue action:@selector(onBatchClaim)]];
+    y += 38;
+    [self.contentScroll addSubview:[self makeButton:@"Multi-Sell (tự né Unit/Skill đã khóa)" frame:CGRectMake(4, y, w - 8, 32) bg:amber action:@selector(onMultiSellDemo)]];
+    y += 38;
+    [self.contentScroll addSubview:[self makeButton:@"Hủy hàng đợi đang chạy" frame:CGRectMake(4, y, w - 8, 30) bg:red action:@selector(onCancelQoL)]];
+    y += 38;
 
     y = [self addToggle:@"Verbose Network Log (dò cmdId)" initial:c.verboseNetLog y:y tag:20];
     self.contentScroll.contentSize = CGSizeMake(w, y + 12);
@@ -304,17 +345,30 @@
 - (void)onToggleChanged:(UISwitch *)sw {
     CW3Config *c = [CW3Config shared];
     switch (sw.tag) {
-        case 10: c.skipAnimation = sw.on; break;
-        case 11: c.towerGodMode = sw.on; break;
-        case 12: c.noCooldown = sw.on; break;
+        case 10: c.skipAnimation   = sw.on; break;
+        case 11: c.towerGodMode    = sw.on; break;
+        case 12: c.noCooldown      = sw.on; break;
         case 13: c.gunnerOverdrive = sw.on; break;
-        case 14: c.freeManaSpawn = sw.on; break;
-        case 15: c.noUnitCooldown = sw.on; break;
-        case 16: c.unitMaxLevel = sw.on; break;
-        case 17: c.unitMaxEnchant = sw.on; break;
-        case 18: c.unitMaxGiant = sw.on; break;
-        case 19: c.unitMaxPet = sw.on; break;
-        case 20: c.verboseNetLog = sw.on; break;
+        case 14: c.freeManaSpawn   = sw.on; break;
+        case 15: c.noUnitCooldown  = sw.on; break;
+        case 16: c.unitMaxLevel    = sw.on; break;
+        case 17: c.unitMaxEnchant  = sw.on; break;
+        case 18: c.unitMaxGiant    = sw.on; break;
+        case 19: c.unitMaxPet      = sw.on; break;
+        case 20: c.verboseNetLog   = sw.on; break;
+        case 21: c.oneHitKill      = sw.on; break;
+        case 22: c.enemyZeroAtk    = sw.on; break;
+        case 23: c.enemyFreeze     = sw.on; break;
+        case 24: c.deleteEnemyProj = sw.on; break;
+        case 25: c.antiFreeze      = sw.on; break;
+        case 26: c.lockEnemyMana   = sw.on; break;
+        case 27: c.infiniteArrows  = sw.on; break;
+        case 28: c.noUnitLimit     = sw.on; break;
+        case 29: c.autoSpamUnits   = sw.on; break;
+        case 30: c.autoCastSkills  = sw.on; break;
+        case 31: c.permSkillBuffs  = sw.on; break;
+        case 32: c.permSpecStorm   = sw.on; break;
+        case 33: c.miniEnemies     = sw.on; break;
     }
     [c save];
     CW3LogInfo(@"UI", @"Toggle tag=%ld -> %@", (long)sw.tag, sw.on ? @"ON" : @"OFF");
@@ -335,12 +389,31 @@
         case 2: c.damageMultiplier = sl.value; name = @"Damage Mult"; break;
         case 3: c.hpMultiplier = sl.value; name = @"Ally HP Mult"; break;
         case 4: c.moveSpeedMult = sl.value; name = @"Move Speed Mult"; break;
+        case 5: c.cameraZoom = sl.value; name = @"Camera Zoom"; break;
+        case 6: c.allyVisualScale = sl.value; name = @"Ally Giant Scale"; break;
     }
     UIView *v = [self.contentScroll viewWithTag:sl.tag + 1000];
     if ([v isKindOfClass:[UILabel class]]) {
         ((UILabel *)v).text = [NSString stringWithFormat:@"%@: %.1fx", name, sl.value];
     }
     [c save];
+}
+
+- (void)onInstantWin {
+    [[CW3Hooks shared] instantWinBattle];
+}
+
+- (void)onPushbackEnemies {
+    [[CW3Hooks shared] pushbackEnemies];
+}
+
+- (void)onMeteorStorm {
+    [[CW3Hooks shared] triggerMeteorStorm];
+}
+
+- (void)onResetCameraZoom {
+    [[CW3Hooks shared] resetCameraZoom];
+    [self rebuildTabContent];
 }
 
 - (void)onBatchClaim {

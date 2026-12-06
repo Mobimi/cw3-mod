@@ -17,15 +17,30 @@
     if (self) {
         _gameSpeed = 1.0f;
         _skipAnimation = NO;
+        _cameraZoom = 1.0f;
         _damageMultiplier = 1.0f;
         _hpMultiplier = 1.0f;
+        _oneHitKill = NO;
+        _enemyZeroAtk = NO;
+        _enemyFreeze = NO;
+        _deleteEnemyProj = NO;
+        _antiFreeze = NO;
         _towerGodMode = NO;
         _noCooldown = NO;
         _noUnitCooldown = NO;
+        _noUnitLimit = NO;
         _moveSpeedMult = 1.0f;
         _attackSpeedMult = 1.0f;
         _freeManaSpawn = NO;
+        _lockEnemyMana = NO;
+        _infiniteArrows = NO;
         _gunnerOverdrive = NO;
+        _autoSpamUnits = NO;
+        _autoCastSkills = NO;
+        _permSkillBuffs = NO;
+        _permSpecStorm = NO;
+        _allyVisualScale = 1.0f;
+        _miniEnemies = NO;
         _targetDeckSlot = 0;
         _unitMaxLevel = NO;
         _unitMaxEnchant = NO;
@@ -58,15 +73,30 @@
 
     if (d[@"gameSpeed"])        self.gameSpeed        = [d[@"gameSpeed"] floatValue];
     if (d[@"skipAnimation"])    self.skipAnimation    = [d[@"skipAnimation"] boolValue];
+    if (d[@"cameraZoom"])       self.cameraZoom       = [d[@"cameraZoom"] floatValue];
     if (d[@"damageMultiplier"]) self.damageMultiplier = [d[@"damageMultiplier"] floatValue];
     if (d[@"hpMultiplier"])     self.hpMultiplier     = [d[@"hpMultiplier"] floatValue];
+    if (d[@"oneHitKill"])       self.oneHitKill       = [d[@"oneHitKill"] boolValue];
+    if (d[@"enemyZeroAtk"])     self.enemyZeroAtk     = [d[@"enemyZeroAtk"] boolValue];
+    if (d[@"enemyFreeze"])      self.enemyFreeze      = [d[@"enemyFreeze"] boolValue];
+    if (d[@"deleteEnemyProj"])  self.deleteEnemyProj  = [d[@"deleteEnemyProj"] boolValue];
+    if (d[@"antiFreeze"])       self.antiFreeze       = [d[@"antiFreeze"] boolValue];
     if (d[@"towerGodMode"])     self.towerGodMode     = [d[@"towerGodMode"] boolValue];
     if (d[@"noCooldown"])       self.noCooldown       = [d[@"noCooldown"] boolValue];
     if (d[@"noUnitCooldown"])   self.noUnitCooldown   = [d[@"noUnitCooldown"] boolValue];
+    if (d[@"noUnitLimit"])      self.noUnitLimit      = [d[@"noUnitLimit"] boolValue];
     if (d[@"moveSpeedMult"])    self.moveSpeedMult    = [d[@"moveSpeedMult"] floatValue];
     if (d[@"attackSpeedMult"])  self.attackSpeedMult  = [d[@"attackSpeedMult"] floatValue];
     if (d[@"freeManaSpawn"])    self.freeManaSpawn    = [d[@"freeManaSpawn"] boolValue];
+    if (d[@"lockEnemyMana"])    self.lockEnemyMana    = [d[@"lockEnemyMana"] boolValue];
+    if (d[@"infiniteArrows"])   self.infiniteArrows   = [d[@"infiniteArrows"] boolValue];
     if (d[@"gunnerOverdrive"])  self.gunnerOverdrive  = [d[@"gunnerOverdrive"] boolValue];
+    if (d[@"autoSpamUnits"])    self.autoSpamUnits    = [d[@"autoSpamUnits"] boolValue];
+    if (d[@"autoCastSkills"])   self.autoCastSkills   = [d[@"autoCastSkills"] boolValue];
+    if (d[@"permSkillBuffs"])   self.permSkillBuffs   = [d[@"permSkillBuffs"] boolValue];
+    if (d[@"permSpecStorm"])    self.permSpecStorm    = [d[@"permSpecStorm"] boolValue];
+    if (d[@"allyVisualScale"])  self.allyVisualScale  = [d[@"allyVisualScale"] floatValue];
+    if (d[@"miniEnemies"])      self.miniEnemies      = [d[@"miniEnemies"] boolValue];
     if (d[@"targetDeckSlot"])   self.targetDeckSlot   = [d[@"targetDeckSlot"] integerValue];
     if (d[@"unitMaxLevel"])     self.unitMaxLevel     = [d[@"unitMaxLevel"] boolValue];
     if (d[@"unitMaxEnchant"])   self.unitMaxEnchant   = [d[@"unitMaxEnchant"] boolValue];
@@ -92,15 +122,30 @@
     NSDictionary *d = @{
         @"gameSpeed": @(self.gameSpeed),
         @"skipAnimation": @(self.skipAnimation),
+        @"cameraZoom": @(self.cameraZoom),
         @"damageMultiplier": @(self.damageMultiplier),
         @"hpMultiplier": @(self.hpMultiplier),
+        @"oneHitKill": @(self.oneHitKill),
+        @"enemyZeroAtk": @(self.enemyZeroAtk),
+        @"enemyFreeze": @(self.enemyFreeze),
+        @"deleteEnemyProj": @(self.deleteEnemyProj),
+        @"antiFreeze": @(self.antiFreeze),
         @"towerGodMode": @(self.towerGodMode),
         @"noCooldown": @(self.noCooldown),
         @"noUnitCooldown": @(self.noUnitCooldown),
+        @"noUnitLimit": @(self.noUnitLimit),
         @"moveSpeedMult": @(self.moveSpeedMult),
         @"attackSpeedMult": @(self.attackSpeedMult),
         @"freeManaSpawn": @(self.freeManaSpawn),
+        @"lockEnemyMana": @(self.lockEnemyMana),
+        @"infiniteArrows": @(self.infiniteArrows),
         @"gunnerOverdrive": @(self.gunnerOverdrive),
+        @"autoSpamUnits": @(self.autoSpamUnits),
+        @"autoCastSkills": @(self.autoCastSkills),
+        @"permSkillBuffs": @(self.permSkillBuffs),
+        @"permSpecStorm": @(self.permSpecStorm),
+        @"allyVisualScale": @(self.allyVisualScale),
+        @"miniEnemies": @(self.miniEnemies),
         @"targetDeckSlot": @(self.targetDeckSlot),
         @"unitMaxLevel": @(self.unitMaxLevel),
         @"unitMaxEnchant": @(self.unitMaxEnchant),

@@ -7,20 +7,39 @@
 - (void)load;
 - (void)save;
 
-// Engine
+// Engine & World
 @property (nonatomic, assign) float gameSpeed;        // 1.0 .. 5.0
 @property (nonatomic, assign) BOOL skipAnimation;
+@property (nonatomic, assign) float cameraZoom;       // 0.6 .. 1.6 (1.0 = default untouched)
 
 // Combat
 @property (nonatomic, assign) float damageMultiplier; // 1.0 .. 100.0
 @property (nonatomic, assign) float hpMultiplier;     // 1.0 .. 50.0
+@property (nonatomic, assign) BOOL oneHitKill;
+@property (nonatomic, assign) BOOL enemyZeroAtk;
+@property (nonatomic, assign) BOOL enemyFreeze;
+@property (nonatomic, assign) BOOL deleteEnemyProj;
+@property (nonatomic, assign) BOOL antiFreeze;
 @property (nonatomic, assign) BOOL towerGodMode;
 @property (nonatomic, assign) BOOL noCooldown;
 @property (nonatomic, assign) BOOL noUnitCooldown;
+@property (nonatomic, assign) BOOL noUnitLimit;
 @property (nonatomic, assign) float moveSpeedMult;    // 1.0 .. 5.0
 @property (nonatomic, assign) float attackSpeedMult;  // 1.0 .. 5.0
 @property (nonatomic, assign) BOOL freeManaSpawn;
+@property (nonatomic, assign) BOOL lockEnemyMana;
+@property (nonatomic, assign) BOOL infiniteArrows;
 @property (nonatomic, assign) BOOL gunnerOverdrive;
+
+// Auto & Buffs
+@property (nonatomic, assign) BOOL autoSpamUnits;
+@property (nonatomic, assign) BOOL autoCastSkills;
+@property (nonatomic, assign) BOOL permSkillBuffs;
+@property (nonatomic, assign) BOOL permSpecStorm;
+
+// Visual Scale
+@property (nonatomic, assign) float allyVisualScale;  // 1.0 .. 3.0 (1.0 = default)
+@property (nonatomic, assign) BOOL miniEnemies;
 
 // Battle Deck Unit Buff (client-side in-battle override)
 @property (nonatomic, assign) NSInteger targetDeckSlot; // 0 = All 7 slots, 1..7 = specific slot

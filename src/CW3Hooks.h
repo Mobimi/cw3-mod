@@ -28,6 +28,12 @@ typedef struct {
 /// Trigger native GameState::sendNetCmd(gameState, cmdId) safely on main thread.
 - (BOOL)dispatchNetCommand:(int32_t)cmdId reason:(NSString *)reason;
 
+/// One-tap battle actions (client-side).
+- (void)instantWinBattle;
+- (void)pushbackEnemies;
+- (void)triggerMeteorStorm;
+- (void)resetCameraZoom;
+
 /// Current live telemetry for the Debug tab.
 - (CW3RuntimeSnapshot)snapshot;
 
