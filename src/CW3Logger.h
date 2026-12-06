@@ -46,8 +46,8 @@ typedef NS_ENUM(NSInteger, CW3LogLevel) {
 
 @end
 
-#define CW3LogInfo(tag, fmt, ...)  [[CW3Logger shared] log:CW3LogLevelInfo  tag:tag format:fmt, ##__VA_ARGS__]
-#define CW3LogWarn(tag, fmt, ...)  [[CW3Logger shared] log:CW3LogLevelWarn  tag:tag format:fmt, ##__VA_ARGS__]
-#define CW3LogErr(tag, fmt, ...)   [[CW3Logger shared] log:CW3LogLevelError tag:tag format:fmt, ##__VA_ARGS__]
-#define CW3LogHook(tag, fmt, ...)  [[CW3Logger shared] log:CW3LogLevelHook  tag:tag format:fmt, ##__VA_ARGS__]
-#define CW3LogNet(tag, fmt, ...)   [[CW3Logger shared] log:CW3LogLevelNet   tag:tag format:fmt, ##__VA_ARGS__]
+#define CW3LogInfo(_tag, _fmt, ...)  [[CW3Logger shared] log:CW3LogLevelInfo  tag:(_tag) format:(_fmt), ##__VA_ARGS__]
+#define CW3LogWarn(_tag, _fmt, ...)  [[CW3Logger shared] log:CW3LogLevelWarn  tag:(_tag) format:(_fmt), ##__VA_ARGS__]
+#define CW3LogErr(_tag, _fmt, ...)   [[CW3Logger shared] log:CW3LogLevelError tag:(_tag) format:(_fmt), ##__VA_ARGS__]
+#define CW3LogHook(_tag, _fmt, ...)  [[CW3Logger shared] log:CW3LogLevelHook  tag:(_tag) format:(_fmt), ##__VA_ARGS__]
+#define CW3LogNet(_tag, _fmt, ...)   [[CW3Logger shared] log:CW3LogLevelNet   tag:(_tag) format:(_fmt), ##__VA_ARGS__]
