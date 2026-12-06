@@ -2,58 +2,32 @@
 #import "CW3Offsets.h"
 #import "CW3Config.h"
 #import "CW3Logger.h"
-#include <substrate.h>
+#import <objc/runtime.h>
 #include <math.h>
 #include <string.h>
 
 typedef void *(*fn_state_mgr_update_t)(void *stateMgr, float dt);
 typedef void *(*fn_send_net_cmd_t)(void *gameState, int32_t cmdId);
 
-static fn_state_mgr_update_t orig_state_mgr_update = nullptr;
-static fn_send_net_cmd_t     orig_send_net_cmd     = nullptr;
-
-static CW3RuntimeSnapshot g_snap = {};
-static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {};
-static float   g_prevAllyPosX[CW3Offsets::ENTITY_COUNT] = {};
+static CW3RuntimeSnapshot g_snap = {0};
+static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {0};
+static float   g_prevAllyPosX[CW3Offsets::ENTITY_COUNT] = {0};
 static bool    g_inSpeedLoop = false;
+static ptrdiff_t g_stateMgrIvarOff = -1;
 
-static void *hook_state_mgr_update(void *stateMgr, float dt) {
-    if (!orig_state_mgr_update) return nullptr;
-
-    uintptr_t gs = 0;
-    if (stateMgr && CW3Offsets::safeRead<uintptr_t>((uintptr_t)stateMgr + CW3Offsets::SM_OFF_CURRENT_STATE, gs)) {
-        if (gs != g_snap.gameStatePtr && gs > 0x100000000ULL) {
-            g_snap.gameStatePtr = gs;
-            CW3LogInfo(@"ENGINE", @"Captured GameState* = 0x%lx", (unsigned long)gs);
-        }
+static void *readStateManagerFromView(id gameMainView) {
+    if (!gameMainView) return nullptr;
+    if (g_stateMgrIvarOff < 0) {
+        Ivar iv = class_getInstanceVariable(object_getClass(gameMainView), "stateManager");
+        g_stateMgrIvarOff = iv ? ivar_getOffset(iv) : 0x38;
+        CW3LogInfo(@"ENGINE", @"bzGameMainView->stateManager ivar offset = 0x%lx", (long)g_stateMgrIvarOff);
     }
-
-    if (g_inSpeedLoop) {
-        return orig_state_mgr_update(stateMgr, dt);
+    uintptr_t smPtr = 0;
+    uintptr_t objAddr = (uintptr_t)(__bridge void *)gameMainView;
+    if (CW3Offsets::safeRead<uintptr_t>(objAddr + (uintptr_t)g_stateMgrIvarOff, smPtr)) {
+        return (void *)smPtr;
     }
-
-    CW3Config *cfg = [CW3Config shared];
-    int steps = (int)lroundf(fmaxf(1.0f, fminf(cfg.gameSpeed, 5.0f)));
-    void *ret = nullptr;
-
-    g_inSpeedLoop = true;
-    for (int s = 0; s < steps; s++) {
-        ret = orig_state_mgr_update(stateMgr, dt);
-        if (g_snap.gameStatePtr) {
-            [[CW3Hooks shared] onBattleTick:g_snap.gameStatePtr];
-        }
-    }
-    g_inSpeedLoop = false;
-    return ret;
-}
-
-static void *hook_send_net_cmd(void *gameState, int32_t cmdId) {
-    g_snap.lastNetCmdId = cmdId;
-    if ([CW3Config shared].verboseNetLog) {
-        CW3LogNet(@"CMD", @"GameState::sendNetCmd(gs=0x%lx, cmd=0x%x / %d)",
-                  (unsigned long)gameState, cmdId, cmdId);
-    }
-    return orig_send_net_cmd ? orig_send_net_cmd(gameState, cmdId) : nullptr;
+    return nullptr;
 }
 
 @implementation CW3Hooks
@@ -67,34 +41,41 @@ static void *hook_send_net_cmd(void *gameState, int32_t cmdId) {
     return inst;
 }
 
-- (void)installNativeHooks {
-    uintptr_t addrUpdate = CW3Offsets::resolveAddress(CW3Offsets::RVA_STATE_MGR_UPDATE);
-    uintptr_t probe = 0;
-    if (CW3Offsets::safeRead<uintptr_t>(addrUpdate, probe)) {
-        MSHookFunction((void *)addrUpdate, (void *)hook_state_mgr_update, (void **)&orig_state_mgr_update);
-        [[CW3Logger shared] recordHook:@"StateManager::update"
-                               address:addrUpdate
-                                    ok:(orig_state_mgr_update != nullptr)
-                                detail:@"GameSpeed + GameState capture"];
-    } else {
-        [[CW3Logger shared] recordHook:@"StateManager::update"
-                               address:addrUpdate
-                                    ok:NO
-                                detail:@"Unreadable address (binary version mismatch?)"];
+- (void)onMainLoopAfterTick:(id)gameMainView {
+    if (g_inSpeedLoop) return;
+
+    void *stateMgr = readStateManagerFromView(gameMainView);
+    if (!stateMgr) return;
+
+    uintptr_t gs = 0;
+    if (CW3Offsets::safeRead<uintptr_t>((uintptr_t)stateMgr + CW3Offsets::SM_OFF_CURRENT_STATE, gs)) {
+        if (gs != g_snap.gameStatePtr && gs > 0x100000000ULL) {
+            g_snap.gameStatePtr = gs;
+            CW3LogInfo(@"ENGINE", @"Captured GameState* = 0x%lx (pure ObjC)", (unsigned long)gs);
+        }
     }
 
-    uintptr_t addrNet = CW3Offsets::resolveAddress(CW3Offsets::RVA_GAMESTATE_NETCMD);
-    if (CW3Offsets::safeRead<uintptr_t>(addrNet, probe)) {
-        MSHookFunction((void *)addrNet, (void *)hook_send_net_cmd, (void **)&orig_send_net_cmd);
-        [[CW3Logger shared] recordHook:@"GameState::sendNetCmd"
-                               address:addrNet
-                                    ok:(orig_send_net_cmd != nullptr)
-                                detail:@"NetCmd logger + QoL dispatcher"];
-    } else {
-        [[CW3Logger shared] recordHook:@"GameState::sendNetCmd"
-                               address:addrNet
-                                    ok:NO
-                                detail:@"Unreadable address"];
+    if (g_snap.gameStatePtr) {
+        [self onBattleTick:g_snap.gameStatePtr];
+    }
+
+    // Extra ticks for Game Speed (2x..5x) without touching __TEXT / MSHookFunction
+    CW3Config *cfg = [CW3Config shared];
+    int steps = (int)lroundf(fmaxf(1.0f, fminf(cfg.gameSpeed, 5.0f)));
+    if (steps > 1) {
+        uintptr_t addrUpdate = CW3Offsets::resolveAddress(CW3Offsets::RVA_STATE_MGR_UPDATE);
+        uintptr_t probe = 0;
+        if (CW3Offsets::safeRead<uintptr_t>(addrUpdate, probe)) {
+            fn_state_mgr_update_t fnUpdate = (fn_state_mgr_update_t)addrUpdate;
+            g_inSpeedLoop = true;
+            for (int s = 1; s < steps; s++) {
+                fnUpdate(stateMgr, 1.0f / 60.0f);
+                if (g_snap.gameStatePtr) {
+                    [self onBattleTick:g_snap.gameStatePtr];
+                }
+            }
+            g_inSpeedLoop = false;
+        }
     }
 }
 
@@ -154,11 +135,10 @@ static void *hook_send_net_cmd(void *gameState, int32_t cmdId) {
 
         if (team == 0) {
             allies++;
-            // Ally Tower God Mode / HP Restore
             if (cfg.towerGodMode && maxHp > 0 && curHp < maxHp) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, maxHp);
             } else if (cfg.hpMultiplier > 1.01f && etype == 1 && maxHp > 0 && curHp > 0 && curHp == maxHp) {
-                // shortcut: scales freshly spawned full-HP allies once until maxHP cap; refine via spawnUnit hook later
+                // shortcut: scales freshly spawned full-HP allies once until maxHP cap
                 int64_t boosted = (int64_t)((double)maxHp * (double)cfg.hpMultiplier);
                 if (boosted > maxHp && boosted < 100000000000LL) {
                     CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, boosted);
@@ -166,7 +146,6 @@ static void *hook_send_net_cmd(void *gameState, int32_t cmdId) {
                 }
             }
 
-            // Ally Move Speed Multiplier (amplifies forward X delta smoothly)
             if (cfg.moveSpeedMult > 1.01f && etype == 1) {
                 float px = 0.0f;
                 if (CW3Offsets::safeRead<float>(ent + CW3Offsets::ENT_OFF_POS_X, px)) {
@@ -183,7 +162,6 @@ static void *hook_send_net_cmd(void *gameState, int32_t cmdId) {
             }
         } else {
             enemies++;
-            // Enemy Damage Multiplier (amplifies any HP drop observed on enemy entities)
             if (cfg.damageMultiplier > 1.01f && curHp > 0) {
                 int64_t prev = g_prevEnemyHp[i];
                 if (prev > curHp && prev <= maxHp) {
@@ -203,14 +181,18 @@ static void *hook_send_net_cmd(void *gameState, int32_t cmdId) {
 }
 
 - (BOOL)dispatchNetCommand:(int32_t)cmdId reason:(NSString *)reason {
-    if (!orig_send_net_cmd || !g_snap.gameStatePtr) {
-        CW3LogErr(@"NET", @"Cannot dispatch cmd 0x%x (%@): orig=%p gs=0x%lx",
-                  cmdId, reason, (void *)orig_send_net_cmd, (unsigned long)g_snap.gameStatePtr);
+    uintptr_t addrNet = CW3Offsets::resolveAddress(CW3Offsets::RVA_GAMESTATE_NETCMD);
+    uintptr_t probe = 0;
+    if (!g_snap.gameStatePtr || !CW3Offsets::safeRead<uintptr_t>(addrNet, probe)) {
+        CW3LogErr(@"NET", @"Cannot dispatch cmd 0x%x (%@): gs=0x%lx",
+                  cmdId, reason, (unsigned long)g_snap.gameStatePtr);
         return NO;
     }
+    g_snap.lastNetCmdId = cmdId;
     CW3LogNet(@"QOL", @"Dispatching cmd 0x%x (%@)", cmdId, reason);
+    fn_send_net_cmd_t fnNet = (fn_send_net_cmd_t)addrNet;
     dispatch_async(dispatch_get_main_queue(), ^{
-        orig_send_net_cmd((void *)g_snap.gameStatePtr, cmdId);
+        fnNet((void *)g_snap.gameStatePtr, cmdId);
     });
     return YES;
 }

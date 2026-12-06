@@ -1,13 +1,13 @@
 ARCHS = arm64
 TARGET := iphone:clang:latest:12.0
-INSTALL_TARGET_PROCESSES = CW3
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = CW3Client
+LIBRARY_NAME = CW3Client
+CW3Client_INSTALL_PATH = /Library/MobileSubstrate/DynamicLibraries
 
 CW3Client_FILES = \
-	src/Tweak.xm \
+	src/Tweak.mm \
 	src/CW3Logger.mm \
 	src/CW3Config.mm \
 	src/CW3Hooks.mm \
@@ -18,4 +18,4 @@ CW3Client_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-gnu-zero-variadi
 CW3Client_CCFLAGS = -std=gnu++17 -fobjc-arc -Wno-deprecated-declarations -Wno-gnu-zero-variadic-macro-arguments
 CW3Client_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics
 
-include $(THEOS_MAKE_PATH)/tweak.mk
+include $(THEOS_MAKE_PATH)/library.mk

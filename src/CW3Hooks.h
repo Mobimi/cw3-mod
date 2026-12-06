@@ -16,16 +16,16 @@ typedef struct {
 
 + (instancetype)shared;
 
-/// Install native C++ hooks (StateManager::update, GameState::sendNetCmd)
-- (void)installNativeHooks;
+/// Called from swizzled -[bzGameMainView mainLoop] on every frame (pure ObjC, no Substrate).
+- (void)onMainLoopAfterTick:(id)gameMainView;
 
-/// Called from hooked bzGameMainView::mainLoop to step combat modifiers & snapshot telemetry
+/// Step combat modifiers & snapshot telemetry on the live GameState*.
 - (void)onBattleTick:(uintptr_t)gameState;
 
-/// Trigger a native GameState::sendNetCmd(gameState, cmdId) safely on main thread
+/// Trigger native GameState::sendNetCmd(gameState, cmdId) safely on main thread.
 - (BOOL)dispatchNetCommand:(int32_t)cmdId reason:(NSString *)reason;
 
-/// Current live telemetry for the Debug tab
+/// Current live telemetry for the Debug tab.
 - (CW3RuntimeSnapshot)snapshot;
 
 @end

@@ -1,4 +1,4 @@
-name: Build CW3Client (iOS arm64)
+name: Build CW3Client (iOS arm64, No-Substrate)
 
 on:
   push:
@@ -21,47 +21,37 @@ jobs:
           curl -sL https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz | tar -xJ -C "$HOME/theos/sdks"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
-      - name: Build rootful .deb and standalone .dylib
+      - name: Build standalone .dylib (No-Substrate for ESign/Sideload) & rootful .deb
         run: |
-          set +e
-          make package FINALPACKAGE=1 THEOS_DEVICE_IP= > /tmp/build.log 2>&1
-          RC=$?
-          cat /tmp/build.log
-          if [ $RC -ne 0 ]; then
-            python3 -c '
-          text = "\n".join(open("/tmp/build.log", errors="replace").read().splitlines()[-40:])[-3200:]
-          esc = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print(f"::error title=Rootful build error::{esc}")
-          '
-            exit $RC
+          set -o pipefail
+          if ! make package FINALPACKAGE=1 THEOS_DEVICE_IP= 2>&1 | tee /tmp/build.log; then
+            ERR=$(tail -n 40 /tmp/build.log | tail -c 3200 | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::${ERR}"
+            exit 2
           fi
-          set -e
           mkdir -p dist
           cp packages/*.deb dist/
           cp .theos/obj/CW3Client.dylib dist/CW3Client.dylib
 
-      - name: Build rootless .deb (Dopamine / TrollStore)
+      - name: Build rootless .deb (Dopamine / Jailbreak)
         run: |
+          set -o pipefail
           make clean
-          set +e
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless > /tmp/build_rootless.log 2>&1
-          RC=$?
-          cat /tmp/build_rootless.log
-          if [ $RC -ne 0 ]; then
-            python3 -c '
-          text = "\n".join(open("/tmp/build_rootless.log", errors="replace").read().splitlines()[-40:])[-3200:]
-          esc = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print(f"::error title=Rootless build error::{esc}")
-          '
-            exit $RC
+          if ! make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless 2>&1 | tee /tmp/build_rootless.log; then
+            ERR=$(tail -n 40 /tmp/build_rootless.log | tail -c 3200 | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::${ERR}"
+            exit 2
           fi
-          set -e
           cp packages/*.deb dist/
 
-      - name: Verify Mach-O arm64 output
+      - name: Verify Mach-O arm64 & zero CydiaSubstrate dependency
         run: |
           file dist/CW3Client.dylib
           otool -L dist/CW3Client.dylib
+          if otool -L dist/CW3Client.dylib | grep -qi substrate; then
+            echo "::error::CW3Client.dylib still links CydiaSubstrate!"
+            exit 1
+          fi
           ls -lh dist/
 
       - name: Upload build artifacts
