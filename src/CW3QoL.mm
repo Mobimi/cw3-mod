@@ -28,6 +28,34 @@
     }
 }
 
+- (void)executeStepAtIndex:(NSInteger)idx
+                     steps:(NSArray<dispatch_block_t> *)steps
+                     label:(NSString *)label
+                   delayMs:(NSInteger)delayMs
+                  progress:(CW3QoLProgressBlock)progress {
+    NSInteger total = (NSInteger)steps.count;
+    if (self.cancelled || idx >= total) {
+        self.running = NO;
+        NSString *msg = self.cancelled
+            ? [NSString stringWithFormat:@"Đã hủy %@ (%ld/%ld)", label, (long)idx, (long)total]
+            : [NSString stringWithFormat:@"Xong %@ (%ld/%ld)", label, (long)total, (long)total];
+        CW3LogInfo(@"QOL", @"%@", msg);
+        if (progress) progress(idx, total, msg);
+        return;
+    }
+
+    steps[idx]();
+    if (progress) {
+        progress(idx + 1, total, [NSString stringWithFormat:@"%@: %ld/%ld...", label, (long)(idx + 1), (long)total]);
+    }
+
+    __weak CW3QoL *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delayMs * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
+        [weakSelf executeStepAtIndex:idx + 1 steps:steps label:label delayMs:delayMs progress:progress];
+    });
+}
+
 - (void)runPacedSteps:(NSArray<dispatch_block_t> *)steps
                 label:(NSString *)label
              progress:(CW3QoLProgressBlock)progress {
@@ -47,35 +75,10 @@
 
     CW3LogInfo(@"QOL", @"Starting %@: %ld steps (delay=%ldms)", label, (long)total, (long)delayMs);
 
-    __block void (^runAt)(NSInteger) = nil;
     __weak CW3QoL *weakSelf = self;
-    runAt = ^(NSInteger idx) {
-        CW3QoL *strongSelf = weakSelf;
-        if (!strongSelf) return;
-
-        if (strongSelf.cancelled || idx >= total) {
-            strongSelf.running = NO;
-            NSString *msg = strongSelf.cancelled
-                ? [NSString stringWithFormat:@"Đã hủy %@ (%ld/%ld)", label, (long)idx, (long)total]
-                : [NSString stringWithFormat:@"Xong %@ (%ld/%ld)", label, (long)total, (long)total];
-            CW3LogInfo(@"QOL", @"%@", msg);
-            if (progress) progress(idx, total, msg);
-            runAt = nil;
-            return;
-        }
-
-        steps[idx]();
-        if (progress) {
-            progress(idx + 1, total, [NSString stringWithFormat:@"%@: %ld/%ld...", label, (long)(idx + 1), (long)total]);
-        }
-
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delayMs * NSEC_PER_MSEC)),
-                       dispatch_get_main_queue(), ^{
-            runAt(idx + 1);
-        });
-    };
-
-    dispatch_async(dispatch_get_main_queue(), ^{ runAt(0); });
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [weakSelf executeStepAtIndex:0 steps:steps label:label delayMs:delayMs progress:progress];
+    });
 }
 
 - (void)runMultiSell:(NSArray<NSNumber *> *)candidateIds
