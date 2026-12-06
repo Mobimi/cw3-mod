@@ -233,7 +233,7 @@
     [self.contentScroll addSubview:[self makeButton:@"Save logs/"  frame:CGRectMake(8 + btnW, 4, btnW, 28) bg:teal action:@selector(onSaveReport)]];
     [self.contentScroll addSubview:[self makeButton:@"Clear View"  frame:CGRectMake(12 + btnW * 2, 4, btnW, 28) bg:gray action:@selector(onClearLogs)]];
 
-    UITextView *tv = [[UITextView alloc] initWithFrame:CGRectMake(4, 38, w - 8, MAX(140, h - 42))];
+    UITextView *tv = [[UITextView alloc] initWithFrame:CGRectMake(4, 38, w - 8, MAX((CGFloat)140.0, h - 42.0))];
     tv.backgroundColor = [UIColor colorWithWhite:0.04 alpha:1.0];
     tv.textColor = [UIColor colorWithRed:0.78 green:0.95 blue:0.82 alpha:1.0];
     tv.font = [UIFont fontWithName:@"Menlo" size:10] ?: [UIFont systemFontOfSize:10];
@@ -310,7 +310,7 @@
 }
 
 - (void)onBatchClaim {
-    __weak typeof(self) ws = self;
+    __weak CW3MenuUI *ws = self;
     [[CW3QoL shared] runBatchClaimMailAndQuests:^(NSInteger done, NSInteger total, NSString *statusText) {
         ws.qolStatusLabel.text = statusText;
     }];

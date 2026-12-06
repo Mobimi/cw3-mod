@@ -12,9 +12,9 @@ typedef void *(*fn_send_net_cmd_t)(void *gameState, int32_t cmdId);
 static fn_state_mgr_update_t orig_state_mgr_update = nullptr;
 static fn_send_net_cmd_t     orig_send_net_cmd     = nullptr;
 
-static CW3RuntimeSnapshot g_snap = {0};
-static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {0};
-static float   g_prevAllyPosX[CW3Offsets::ENTITY_COUNT] = {0};
+static CW3RuntimeSnapshot g_snap = {};
+static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {};
+static float   g_prevAllyPosX[CW3Offsets::ENTITY_COUNT] = {};
 static bool    g_inSpeedLoop = false;
 
 static void *hook_state_mgr_update(void *stateMgr, float dt) {

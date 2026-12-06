@@ -42,7 +42,7 @@
         BOOL loop = NO;
         @try {
             loop = [[self valueForKey:@"loop"] boolValue];
-        } @catch (NSException *ignored) {}
+        } @catch (NSException *ignored) { (void)ignored; }
         if (!loop) {
             %orig(999.0f);
             return;

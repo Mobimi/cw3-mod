@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <string.h>
+#include <stdio.h>
 
 static const NSUInteger kMaxRingBufferLines = 500;
 static const NSUInteger kMaxSavedLogFiles   = 10;
@@ -76,7 +77,7 @@ static void cw3ExceptionHandler(NSException *exception) {
 }
 
 - (void)setup {
-    NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+    NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
     NSString *docs = paths.firstObject ?: NSTemporaryDirectory();
     self.logsDir = [docs stringByAppendingPathComponent:@"logs"];
 
@@ -170,7 +171,7 @@ static NSString *levelTag(CW3LogLevel lvl) {
             NSData *data = [[line stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding];
             @try {
                 [self.fileHandle writeData:data];
-            } @catch (NSException *ignored) {}
+            } @catch (NSException *ignored) { (void)ignored; }
         }
     });
 }
@@ -205,7 +206,7 @@ static NSString *levelTag(CW3LogLevel lvl) {
 
 - (void)flush {
     dispatch_sync(self.ioQueue, ^{
-        @try { [self.fileHandle synchronizeFile]; } @catch (NSException *ignored) {}
+        @try { [self.fileHandle synchronizeFile]; } @catch (NSException *ignored) { (void)ignored; }
     });
 }
 

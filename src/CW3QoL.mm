@@ -43,14 +43,14 @@
     self.running = YES;
     self.cancelled = NO;
     NSInteger total = (NSInteger)steps.count;
-    NSInteger delayMs = MAX(150, [CW3Config shared].queueDelayMs);
+    NSInteger delayMs = MAX((NSInteger)150, [CW3Config shared].queueDelayMs);
 
     CW3LogInfo(@"QOL", @"Starting %@: %ld steps (delay=%ldms)", label, (long)total, (long)delayMs);
 
     __block void (^runAt)(NSInteger) = nil;
-    __weak typeof(self) weakSelf = self;
+    __weak CW3QoL *weakSelf = self;
     runAt = ^(NSInteger idx) {
-        __strong typeof(weakSelf) strongSelf = weakSelf;
+        CW3QoL *strongSelf = weakSelf;
         if (!strongSelf) return;
 
         if (strongSelf.cancelled || idx >= total) {
