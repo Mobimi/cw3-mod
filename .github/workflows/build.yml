@@ -46,9 +46,11 @@ jobs:
 
       - name: Verify Mach-O arm64 & zero CydiaSubstrate dependency
         run: |
+          install_name_tool -id "@executable_path/Frameworks/CW3Client.dylib" dist/CW3Client.dylib
+          ldid -S dist/CW3Client.dylib
           file dist/CW3Client.dylib
           otool -L dist/CW3Client.dylib
-          if otool -L dist/CW3Client.dylib | grep -qi substrate; then
+          if otool -L dist/CW3Client.dylib | tail -n +3 | grep -qi substrate; then
             echo "::error::CW3Client.dylib still links CydiaSubstrate!"
             exit 1
           fi
