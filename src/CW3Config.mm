@@ -21,10 +21,16 @@
         _hpMultiplier = 1.0f;
         _towerGodMode = NO;
         _noCooldown = NO;
+        _noUnitCooldown = NO;
         _moveSpeedMult = 1.0f;
         _attackSpeedMult = 1.0f;
         _freeManaSpawn = NO;
         _gunnerOverdrive = NO;
+        _targetDeckSlot = 0;
+        _unitMaxLevel = NO;
+        _unitMaxEnchant = NO;
+        _unitMaxPet = NO;
+        _unitMaxGiant = NO;
         _queueDelayMs = 350;
         _verboseNetLog = YES;
         _lockedUnitIds = [NSMutableSet set];
@@ -56,10 +62,16 @@
     if (d[@"hpMultiplier"])     self.hpMultiplier     = [d[@"hpMultiplier"] floatValue];
     if (d[@"towerGodMode"])     self.towerGodMode     = [d[@"towerGodMode"] boolValue];
     if (d[@"noCooldown"])       self.noCooldown       = [d[@"noCooldown"] boolValue];
+    if (d[@"noUnitCooldown"])   self.noUnitCooldown   = [d[@"noUnitCooldown"] boolValue];
     if (d[@"moveSpeedMult"])    self.moveSpeedMult    = [d[@"moveSpeedMult"] floatValue];
     if (d[@"attackSpeedMult"])  self.attackSpeedMult  = [d[@"attackSpeedMult"] floatValue];
     if (d[@"freeManaSpawn"])    self.freeManaSpawn    = [d[@"freeManaSpawn"] boolValue];
     if (d[@"gunnerOverdrive"])  self.gunnerOverdrive  = [d[@"gunnerOverdrive"] boolValue];
+    if (d[@"targetDeckSlot"])   self.targetDeckSlot   = [d[@"targetDeckSlot"] integerValue];
+    if (d[@"unitMaxLevel"])     self.unitMaxLevel     = [d[@"unitMaxLevel"] boolValue];
+    if (d[@"unitMaxEnchant"])   self.unitMaxEnchant   = [d[@"unitMaxEnchant"] boolValue];
+    if (d[@"unitMaxGiant"])     self.unitMaxGiant     = [d[@"unitMaxGiant"] boolValue];
+    if (d[@"unitMaxPet"])       self.unitMaxPet       = [d[@"unitMaxPet"] boolValue];
     if (d[@"queueDelayMs"])     self.queueDelayMs     = [d[@"queueDelayMs"] integerValue];
     if (d[@"verboseNetLog"])    self.verboseNetLog    = [d[@"verboseNetLog"] boolValue];
 
@@ -84,10 +96,16 @@
         @"hpMultiplier": @(self.hpMultiplier),
         @"towerGodMode": @(self.towerGodMode),
         @"noCooldown": @(self.noCooldown),
+        @"noUnitCooldown": @(self.noUnitCooldown),
         @"moveSpeedMult": @(self.moveSpeedMult),
         @"attackSpeedMult": @(self.attackSpeedMult),
         @"freeManaSpawn": @(self.freeManaSpawn),
         @"gunnerOverdrive": @(self.gunnerOverdrive),
+        @"targetDeckSlot": @(self.targetDeckSlot),
+        @"unitMaxLevel": @(self.unitMaxLevel),
+        @"unitMaxEnchant": @(self.unitMaxEnchant),
+        @"unitMaxGiant": @(self.unitMaxGiant),
+        @"unitMaxPet": @(self.unitMaxPet),
         @"queueDelayMs": @(self.queueDelayMs),
         @"verboseNetLog": @(self.verboseNetLog),
         @"lockedUnitIds": [self.lockedUnitIds allObjects],

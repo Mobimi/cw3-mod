@@ -184,9 +184,31 @@
     y = [self addToggle:@"Skip Animation"             initial:c.skipAnimation   y:y tag:10];
     y = [self addToggle:@"Tower / Ally God Mode"      initial:c.towerGodMode    y:y tag:11];
     y = [self addToggle:@"No Cooldown (Skill/Gunner)" initial:c.noCooldown      y:y tag:12];
+    y = [self addToggle:@"No Cooldown Unit (Spam)"    initial:c.noUnitCooldown  y:y tag:15];
     y = [self addToggle:@"Gunner Overdrive"           initial:c.gunnerOverdrive y:y tag:13];
     y = [self addToggle:@"Instant Full Mana"          initial:c.freeManaSpawn   y:y tag:14];
-    self.contentScroll.contentSize = CGSizeMake(self.contentScroll.bounds.size.width, y + 10);
+
+    // Battle Deck Slot selector + Unit Buffs
+    CGFloat w = self.contentScroll.bounds.size.width;
+    UILabel *slotHdr = [[UILabel alloc] initWithFrame:CGRectMake(4, y + 4, w - 8, 18)];
+    slotHdr.text = @"Buff Unit trong trận (chọn ô đội hình):";
+    slotHdr.textColor = [UIColor colorWithRed:0.98 green:0.82 blue:0.42 alpha:1.0];
+    slotHdr.font = [UIFont boldSystemFontOfSize:12];
+    [self.contentScroll addSubview:slotHdr];
+    y += 24;
+
+    UISegmentedControl *slotSeg = [[UISegmentedControl alloc] initWithItems:@[@"All", @"1", @"2", @"3", @"4", @"5", @"6", @"7"]];
+    slotSeg.frame = CGRectMake(4, y, w - 8, 26);
+    slotSeg.selectedSegmentIndex = (c.targetDeckSlot >= 0 && c.targetDeckSlot <= 7) ? c.targetDeckSlot : 0;
+    [slotSeg addTarget:self action:@selector(onDeckSlotChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.contentScroll addSubview:slotSeg];
+    y += 32;
+
+    y = [self addToggle:@"Unit Max Level (Lv30)"      initial:c.unitMaxLevel    y:y tag:16];
+    y = [self addToggle:@"Unit Max Enchant (+20)"     initial:c.unitMaxEnchant  y:y tag:17];
+    y = [self addToggle:@"Unit Giant Max"             initial:c.unitMaxGiant    y:y tag:18];
+    y = [self addToggle:@"Unit Pet Max (trong trận)"  initial:c.unitMaxPet      y:y tag:19];
+    self.contentScroll.contentSize = CGSizeMake(w, y + 10);
 }
 
 - (void)buildQoLTab {
@@ -287,10 +309,22 @@
         case 12: c.noCooldown = sw.on; break;
         case 13: c.gunnerOverdrive = sw.on; break;
         case 14: c.freeManaSpawn = sw.on; break;
+        case 15: c.noUnitCooldown = sw.on; break;
+        case 16: c.unitMaxLevel = sw.on; break;
+        case 17: c.unitMaxEnchant = sw.on; break;
+        case 18: c.unitMaxGiant = sw.on; break;
+        case 19: c.unitMaxPet = sw.on; break;
         case 20: c.verboseNetLog = sw.on; break;
     }
     [c save];
     CW3LogInfo(@"UI", @"Toggle tag=%ld -> %@", (long)sw.tag, sw.on ? @"ON" : @"OFF");
+}
+
+- (void)onDeckSlotChanged:(UISegmentedControl *)seg {
+    CW3Config *c = [CW3Config shared];
+    c.targetDeckSlot = seg.selectedSegmentIndex;
+    [c save];
+    CW3LogInfo(@"UI", @"Target deck slot -> %ld (0=All)", (long)c.targetDeckSlot);
 }
 
 - (void)onSliderChanged:(UISlider *)sl {

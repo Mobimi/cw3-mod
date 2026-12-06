@@ -52,8 +52,22 @@ static constexpr size_t ENT_OFF_UNIT_DEF_ID       = 248;        // int32_t (4960
 
 // Mana & Cooldowns
 static constexpr size_t GS_OFF_PLAYER_MANA        = 1382984;    // 0x151988: EncryptedFloat (vtable + 16 -> float* currentMana)
+static constexpr size_t GS_OFF_UNIT_COOLDOWNS     = 1383056;    // 0x1519D0: EncryptedInt[8] stride 16 (vtable + 40 get, + 48 set)
+static constexpr size_t UNIT_COOLDOWN_SLOTS       = 8;
+static constexpr size_t UNIT_COOLDOWN_STRIDE      = 16;
 static constexpr size_t GS_OFF_SKILL_COOLDOWNS    = 2413792;    // int32_t cooldown timers (8*slot + 4*skill)
 static constexpr size_t SKILL_COOLDOWN_INTS       = 32;         // clearable cooldown timer window
+
+// Battle Player Deck Units: 7 slots x 184 bytes (verified in sub_10002B53C @ 0x10002B53C)
+static constexpr size_t GS_OFF_BATTLE_DECK        = 1922120;    // base of BattleDeck[7]
+static constexpr size_t BATTLE_DECK_SLOTS         = 7;
+static constexpr size_t BATTLE_DECK_STRIDE        = 184;
+static constexpr size_t DECK_OFF_UNIT_DEF_ID      = 4;          // int32_t HIDWORD(__dst[0])
+static constexpr size_t DECK_OFF_ENCHANT          = 8;          // int32_t LODWORD(__dst[1])
+static constexpr size_t DECK_OFF_LEVEL            = 60;         // int32_t HIDWORD(__dst[7]) (0..29)
+static constexpr size_t DECK_OFF_GIANT_GRADE      = 76;         // int32_t HIDWORD(__dst[9])
+static constexpr size_t DECK_OFF_PET_ID           = 148;        // int32_t HIDWORD(__dst[18])
+static constexpr size_t DECK_OFF_PET_LEVEL        = 152;        // int32_t LODWORD(__dst[19])
 
 // Runtime ASLR helpers
 inline uintptr_t getImageSlide() {

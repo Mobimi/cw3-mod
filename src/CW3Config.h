@@ -16,10 +16,18 @@
 @property (nonatomic, assign) float hpMultiplier;     // 1.0 .. 50.0
 @property (nonatomic, assign) BOOL towerGodMode;
 @property (nonatomic, assign) BOOL noCooldown;
+@property (nonatomic, assign) BOOL noUnitCooldown;
 @property (nonatomic, assign) float moveSpeedMult;    // 1.0 .. 5.0
 @property (nonatomic, assign) float attackSpeedMult;  // 1.0 .. 5.0
 @property (nonatomic, assign) BOOL freeManaSpawn;
 @property (nonatomic, assign) BOOL gunnerOverdrive;
+
+// Battle Deck Unit Buff (client-side in-battle override)
+@property (nonatomic, assign) NSInteger targetDeckSlot; // 0 = All 7 slots, 1..7 = specific slot
+@property (nonatomic, assign) BOOL unitMaxLevel;
+@property (nonatomic, assign) BOOL unitMaxEnchant;
+@property (nonatomic, assign) BOOL unitMaxGiant;
+@property (nonatomic, assign) BOOL unitMaxPet;
 
 // QoL & Protection
 @property (nonatomic, assign) NSInteger queueDelayMs; // default 350ms

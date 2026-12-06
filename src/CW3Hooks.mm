@@ -9,6 +9,7 @@
 typedef void *(*fn_state_mgr_update_t)(void *stateMgr, float dt);
 typedef void *(*fn_send_net_cmd_t)(void *gameState, int32_t cmdId);
 typedef float *(*fn_enc_float_ptr_t)(void *encFloatObj);
+typedef void (*fn_enc_int_set_t)(void *encIntObj, int32_t *valPtr);
 
 static void applyInstantFullMana(uintptr_t gs) {
     if (!gs) return;
@@ -23,6 +24,55 @@ static void applyInstantFullMana(uintptr_t gs) {
         float cur = 0.0f;
         if (CW3Offsets::safeRead<float>((uintptr_t)pMana, cur) && cur < 99999.0f) {
             CW3Offsets::safeWrite<float>((uintptr_t)pMana, 99999.0f);
+        }
+    }
+}
+
+static void applyNoUnitCooldown(uintptr_t gs) {
+    if (!gs) return;
+    int32_t zero = 0;
+    for (size_t slot = 0; slot < CW3Offsets::UNIT_COOLDOWN_SLOTS; slot++) {
+        uintptr_t cdObj = gs + CW3Offsets::GS_OFF_UNIT_COOLDOWNS + slot * CW3Offsets::UNIT_COOLDOWN_STRIDE;
+        uintptr_t vtable = 0;
+        uintptr_t setAddr = 0;
+        if (!CW3Offsets::safeRead<uintptr_t>(cdObj, vtable) || vtable < 0x100000000ULL) continue;
+        if (!CW3Offsets::safeRead<uintptr_t>(vtable + 48, setAddr) || setAddr < 0x100000000ULL) continue;
+        fn_enc_int_set_t setFn = (fn_enc_int_set_t)setAddr;
+        setFn((void *)cdObj, &zero);
+    }
+}
+
+static void applyBattleDeckBuffs(uintptr_t gs, CW3Config *cfg) {
+    if (!gs || (!cfg.unitMaxLevel && !cfg.unitMaxEnchant && !cfg.unitMaxGiant && !cfg.unitMaxPet)) return;
+    NSInteger target = cfg.targetDeckSlot; // 0 = all, 1..7 = slot
+    for (size_t slot = 0; slot < CW3Offsets::BATTLE_DECK_SLOTS; slot++) {
+        if (target > 0 && target != (NSInteger)(slot + 1)) continue;
+        uintptr_t unitBase = gs + CW3Offsets::GS_OFF_BATTLE_DECK + slot * CW3Offsets::BATTLE_DECK_STRIDE;
+        int32_t defId = -1;
+        if (!CW3Offsets::safeRead<int32_t>(unitBase + CW3Offsets::DECK_OFF_UNIT_DEF_ID, defId)) continue;
+        if (defId < 0 || defId > 9999) continue;
+
+        if (cfg.unitMaxLevel) {
+            int32_t maxLv = 29;
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_LEVEL, maxLv);
+        }
+        if (cfg.unitMaxEnchant) {
+            int32_t maxEnch = 20;
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_ENCHANT, maxEnch);
+        }
+        if (cfg.unitMaxGiant) {
+            int32_t giantVal = 5;
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_GIANT_GRADE, giantVal);
+        }
+        if (cfg.unitMaxPet) {
+            int32_t petId = -1;
+            CW3Offsets::safeRead<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_ID, petId);
+            if (petId < 0 || ((uint32_t)petId >> 4) > 0x270) {
+                int32_t defaultPetId = 0;
+                CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_ID, defaultPetId);
+            }
+            int32_t maxPetLv = 30;
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_LEVEL, maxPetLv);
         }
     }
 }
@@ -119,7 +169,7 @@ static void *readStateManagerFromView(id gameMainView) {
 
     CW3Config *cfg = [CW3Config shared];
 
-    // 1. No Cooldown: zero skill/gunner cooldown timers
+    // 1. No Cooldown (Skill/Gunner + Unit Spawn) & Battle Deck Unit Buffs
     if (cfg.noCooldown || cfg.gunnerOverdrive) {
         uintptr_t cdBase = gs + CW3Offsets::GS_OFF_SKILL_COOLDOWNS;
         for (size_t i = 0; i < CW3Offsets::SKILL_COOLDOWN_INTS; i++) {
@@ -128,6 +178,12 @@ static void *readStateManagerFromView(id gameMainView) {
                 CW3Offsets::safeWrite<int32_t>(cdBase + i * 4, 0);
             }
         }
+    }
+    if (cfg.noUnitCooldown) {
+        applyNoUnitCooldown(gs);
+    }
+    if (g_snap.tickCount % 15 == 0) {
+        applyBattleDeckBuffs(gs, cfg);
     }
 
     // 2. Entity Pool Scan (600 slots x 408 bytes)
