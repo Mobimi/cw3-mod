@@ -15,8 +15,10 @@ jobs:
 
       - name: Install Theos & tools
         run: |
-          brew install ldid xz
+          brew install ldid xz dpkg
           git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          mkdir -p "$HOME/theos/sdks"
+          curl -sL https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz | tar -xJ -C "$HOME/theos/sdks"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
       - name: Build rootful .deb and standalone .dylib

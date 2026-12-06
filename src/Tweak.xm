@@ -4,6 +4,15 @@
 #import "CW3Hooks.h"
 #import "CW3MenuUI.h"
 
+@interface BrickKeeperAppDelegate : NSObject
+@end
+
+@interface bzAniSprite : NSObject
+@end
+
+@interface ClinetConnector : NSObject
+@end
+
 // ============================================================================
 // 1. App Launch -> Attach Floating Menu Overlay
 // ============================================================================

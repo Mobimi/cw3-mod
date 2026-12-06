@@ -205,7 +205,7 @@ static void *hook_send_net_cmd(void *gameState, int32_t cmdId) {
 - (BOOL)dispatchNetCommand:(int32_t)cmdId reason:(NSString *)reason {
     if (!orig_send_net_cmd || !g_snap.gameStatePtr) {
         CW3LogErr(@"NET", @"Cannot dispatch cmd 0x%x (%@): orig=%p gs=0x%lx",
-                  cmdId, reason, orig_send_net_cmd, (unsigned long)g_snap.gameStatePtr);
+                  cmdId, reason, (void *)orig_send_net_cmd, (unsigned long)g_snap.gameStatePtr);
         return NO;
     }
     CW3LogNet(@"QOL", @"Dispatching cmd 0x%x (%@)", cmdId, reason);

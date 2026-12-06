@@ -302,9 +302,9 @@
         case 3: c.hpMultiplier = sl.value; name = @"Ally HP Mult"; break;
         case 4: c.moveSpeedMult = sl.value; name = @"Move Speed Mult"; break;
     }
-    UILabel *lbl = [self.contentScroll viewWithTag:sl.tag + 1000];
-    if ([lbl isKindOfClass:[UILabel class]]) {
-        lbl.text = [NSString stringWithFormat:@"%@: %.1fx", name, sl.value];
+    UIView *v = [self.contentScroll viewWithTag:sl.tag + 1000];
+    if ([v isKindOfClass:[UILabel class]]) {
+        ((UILabel *)v).text = [NSString stringWithFormat:@"%@: %.1fx", name, sl.value];
     }
     [c save];
 }
