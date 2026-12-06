@@ -133,7 +133,7 @@ static void *readStateManagerFromView(id gameMainView) {
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, maxHp);
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, curHp);
 
-        if (team == 0) {
+        if (team == CW3Offsets::TEAM_ALLY) {
             allies++;
             if (cfg.towerGodMode && maxHp > 0 && curHp < maxHp) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, maxHp);

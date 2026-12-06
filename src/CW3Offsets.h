@@ -42,7 +42,9 @@ static constexpr size_t ENT_OFF_POS_X             = 4;          // float
 static constexpr size_t ENT_OFF_POS_Y             = 8;          // float
 static constexpr size_t ENT_OFF_POS_Z             = 16;         // float
 static constexpr size_t ENT_OFF_TYPE              = 20;         // int32_t (1 = Unit, 16 = Projectile/Effect)
-static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (0 = Ally, 1 = Enemy)
+static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (1 = Ally/Player, 0 = Enemy)
+static constexpr uint8_t TEAM_ENEMY               = 0;
+static constexpr uint8_t TEAM_ALLY                = 1;
 static constexpr size_t ENT_OFF_MAX_HP            = 112;        // int64_t (4960 + 112 = 5072)
 static constexpr size_t ENT_OFF_CUR_HP            = 120;        // int64_t (4960 + 120 = 5080)
 static constexpr size_t ENT_OFF_BUFF_TIMER        = 240;        // int32_t (4960 + 240 = 5200)
