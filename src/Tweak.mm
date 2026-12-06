@@ -65,9 +65,10 @@ static void hook_didFinishLaunching(id self, SEL _cmd, UIApplication *applicatio
     attachMenuIfPossible(self);
 }
 
-// 2. bzGameMainView::mainLoop (GameSpeed + Combat Tick)
+// 2. bzGameMainView::mainLoop (Instant Mana + GameSpeed + Combat Tick)
 static void (*orig_mainLoop)(id, SEL) = nullptr;
 static void hook_mainLoop(id self, SEL _cmd) {
+    [[CW3Hooks shared] onMainLoopBeforeTick:self];
     if (orig_mainLoop) orig_mainLoop(self, _cmd);
     [[CW3Hooks shared] onMainLoopAfterTick:self];
 }

@@ -16,6 +16,9 @@ typedef struct {
 
 + (instancetype)shared;
 
+/// Called right before original -[bzGameMainView mainLoop] (e.g., Instant Full Mana pre-clamp).
+- (void)onMainLoopBeforeTick:(id)gameMainView;
+
 /// Called from swizzled -[bzGameMainView mainLoop] on every frame (pure ObjC, no Substrate).
 - (void)onMainLoopAfterTick:(id)gameMainView;
 

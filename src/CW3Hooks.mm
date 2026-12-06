@@ -8,6 +8,24 @@
 
 typedef void *(*fn_state_mgr_update_t)(void *stateMgr, float dt);
 typedef void *(*fn_send_net_cmd_t)(void *gameState, int32_t cmdId);
+typedef float *(*fn_enc_float_ptr_t)(void *encFloatObj);
+
+static void applyInstantFullMana(uintptr_t gs) {
+    if (!gs) return;
+    uintptr_t manaObj = gs + CW3Offsets::GS_OFF_PLAYER_MANA;
+    uintptr_t vtable = 0;
+    uintptr_t fnAddr = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(manaObj, vtable) || vtable < 0x100000000ULL) return;
+    if (!CW3Offsets::safeRead<uintptr_t>(vtable + 16, fnAddr) || fnAddr < 0x100000000ULL) return;
+    fn_enc_float_ptr_t getPtr = (fn_enc_float_ptr_t)fnAddr;
+    float *pMana = getPtr((void *)manaObj);
+    if (pMana) {
+        float cur = 0.0f;
+        if (CW3Offsets::safeRead<float>((uintptr_t)pMana, cur) && cur < 99999.0f) {
+            CW3Offsets::safeWrite<float>((uintptr_t)pMana, 99999.0f);
+        }
+    }
+}
 
 static CW3RuntimeSnapshot g_snap = {0};
 static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {0};
@@ -39,6 +57,13 @@ static void *readStateManagerFromView(id gameMainView) {
         inst = [[CW3Hooks alloc] init];
     });
     return inst;
+}
+
+- (void)onMainLoopBeforeTick:(id)gameMainView {
+    if (g_inSpeedLoop) return;
+    if ([CW3Config shared].freeManaSpawn && g_snap.gameStatePtr) {
+        applyInstantFullMana(g_snap.gameStatePtr);
+    }
 }
 
 - (void)onMainLoopAfterTick:(id)gameMainView {
@@ -133,7 +158,8 @@ static void *readStateManagerFromView(id gameMainView) {
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, maxHp);
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, curHp);
 
-        if (team == CW3Offsets::TEAM_ALLY) {
+        BOOL isAlly = (team == CW3Offsets::ENT_TEAM_ALLY) || (i == 0);
+        if (isAlly) {
             allies++;
             if (cfg.towerGodMode && maxHp > 0 && curHp < maxHp) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, maxHp);

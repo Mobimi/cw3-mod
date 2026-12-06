@@ -185,7 +185,7 @@
     y = [self addToggle:@"Tower / Ally God Mode"      initial:c.towerGodMode    y:y tag:11];
     y = [self addToggle:@"No Cooldown (Skill/Gunner)" initial:c.noCooldown      y:y tag:12];
     y = [self addToggle:@"Gunner Overdrive"           initial:c.gunnerOverdrive y:y tag:13];
-    y = [self addToggle:@"Free Mana Spawn"            initial:c.freeManaSpawn   y:y tag:14];
+    y = [self addToggle:@"Instant Full Mana"          initial:c.freeManaSpawn   y:y tag:14];
     self.contentScroll.contentSize = CGSizeMake(self.contentScroll.bounds.size.width, y + 10);
 }
 

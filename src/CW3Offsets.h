@@ -42,15 +42,16 @@ static constexpr size_t ENT_OFF_POS_X             = 4;          // float
 static constexpr size_t ENT_OFF_POS_Y             = 8;          // float
 static constexpr size_t ENT_OFF_POS_Z             = 16;         // float
 static constexpr size_t ENT_OFF_TYPE              = 20;         // int32_t (1 = Unit, 16 = Projectile/Effect)
-static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (1 = Ally/Player, 0 = Enemy)
-static constexpr uint8_t TEAM_ENEMY               = 0;
-static constexpr uint8_t TEAM_ALLY                = 1;
+static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (1 = Ally/Player, 0 = Enemy — verified in 0x10002B53C vs 0x10002DAB0)
+static constexpr uint8_t ENT_TEAM_ALLY            = 1;
+static constexpr uint8_t ENT_TEAM_ENEMY           = 0;
 static constexpr size_t ENT_OFF_MAX_HP            = 112;        // int64_t (4960 + 112 = 5072)
 static constexpr size_t ENT_OFF_CUR_HP            = 120;        // int64_t (4960 + 120 = 5080)
 static constexpr size_t ENT_OFF_BUFF_TIMER        = 240;        // int32_t (4960 + 240 = 5200)
 static constexpr size_t ENT_OFF_UNIT_DEF_ID       = 248;        // int32_t (4960 + 248 = 5208)
 
-// Cooldowns & tables
+// Mana & Cooldowns
+static constexpr size_t GS_OFF_PLAYER_MANA        = 1382984;    // 0x151988: EncryptedFloat (vtable + 16 -> float* currentMana)
 static constexpr size_t GS_OFF_SKILL_COOLDOWNS    = 2413792;    // int32_t cooldown timers (8*slot + 4*skill)
 static constexpr size_t SKILL_COOLDOWN_INTS       = 32;         // clearable cooldown timer window
 
