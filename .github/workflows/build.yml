@@ -24,16 +24,14 @@ jobs:
       - name: Build rootful .deb and standalone .dylib
         run: |
           set +e
-          make package FINALPACKAGE=1 THEOS_DEVICE_IP= messages=yes > /tmp/build.log 2>&1
+          make package FINALPACKAGE=1 THEOS_DEVICE_IP= > /tmp/build.log 2>&1
           RC=$?
           cat /tmp/build.log
           if [ $RC -ne 0 ]; then
             python3 -c '
-          lines = open("/tmp/build.log", errors="replace").read().splitlines()[-80:]
-          for i in range(0, len(lines), 40):
-              chunk = "\n".join(lines[i:i+40])
-              esc = chunk.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-              print(f"::error title=Rootful build log ({i+1}-{i+len(lines[i:i+40])})::{esc}")
+          text = "\n".join(open("/tmp/build.log", errors="replace").read().splitlines()[-40:])[-3200:]
+          esc = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Rootful build error::{esc}")
           '
             exit $RC
           fi
@@ -46,16 +44,14 @@ jobs:
         run: |
           make clean
           set +e
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless messages=yes > /tmp/build_rootless.log 2>&1
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless > /tmp/build_rootless.log 2>&1
           RC=$?
           cat /tmp/build_rootless.log
           if [ $RC -ne 0 ]; then
             python3 -c '
-          lines = open("/tmp/build_rootless.log", errors="replace").read().splitlines()[-80:]
-          for i in range(0, len(lines), 40):
-              chunk = "\n".join(lines[i:i+40])
-              esc = chunk.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-              print(f"::error title=Rootless build log ({i+1}-{i+len(lines[i:i+40])})::{esc}")
+          text = "\n".join(open("/tmp/build_rootless.log", errors="replace").read().splitlines()[-40:])[-3200:]
+          esc = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Rootless build error::{esc}")
           '
             exit $RC
           fi
