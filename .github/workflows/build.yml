@@ -1,0 +1,46 @@
+name: Build CW3Client (iOS arm64)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Theos & tools
+        run: |
+          brew install ldid xz
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+      - name: Build rootful .deb and standalone .dylib
+        run: |
+          make package FINALPACKAGE=1 THEOS_DEVICE_IP=
+          mkdir -p dist
+          cp packages/*.deb dist/
+          cp .theos/obj/CW3Client.dylib dist/CW3Client.dylib
+
+      - name: Build rootless .deb (Dopamine / TrollStore)
+        run: |
+          make clean
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          cp packages/*.deb dist/
+
+      - name: Verify Mach-O arm64 output
+        run: |
+          file dist/CW3Client.dylib
+          otool -L dist/CW3Client.dylib
+          ls -lh dist/
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CW3Client-iOS-arm64
+          path: dist/
+          if-no-files-found: error

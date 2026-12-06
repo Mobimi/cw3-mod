@@ -1,0 +1,93 @@
+#pragma once
+
+#include <stdint.h>
+#include <stddef.h>
+#include <mach/mach.h>
+#include <mach-o/dyld.h>
+
+// ============================================================================
+// Cartoon Wars 3 (com.gamevil.cartoonwars3.ios.apple.global.normal, v201, arm64)
+// Verified against Q:\CW3_dump\extracted\Payload\CW3.app\CW3 (imagebase 0x100000000)
+// ============================================================================
+
+namespace CW3Offsets {
+
+// Function RVAs (relative to Mach-O __TEXT base 0x100000000)
+static constexpr uintptr_t RVA_STATE_MGR_UPDATE   = 0x001A98D4; // void StateManager::update(void *stateMgr, float dt)
+static constexpr uintptr_t RVA_STATE_MGR_GETFPS   = 0x001A9934; // int  StateManager::getFps(void *stateMgr)
+static constexpr uintptr_t RVA_GAMESTATE_UPDATE   = 0x0003E124; // void GameState::update(void *gameState)
+static constexpr uintptr_t RVA_GAMESTATE_GETFPS   = 0x0003DEFC; // int  GameState::getFps(void *gameState)
+static constexpr uintptr_t RVA_GAMESTATE_NETCMD   = 0x00024EDC; // void* GameState::sendNetCmd(void *gameState, int cmdId)
+static constexpr uintptr_t RVA_UNIT_SPAWN         = 0x0002DAB0; // GameState::spawnUnit(...)
+static constexpr uintptr_t RVA_SKILL_USE          = 0x00049DBC; // GameState::useSkill(void *gameState, int slot, int skillIdx)
+static constexpr uintptr_t RVA_BATTLE_TICK        = 0x0004AE28; // GameState::battleTick(void *gameState)
+
+// StateManager struct offsets
+static constexpr size_t SM_OFF_CURRENT_STATE      = 80;         // *(void**)(stateMgr + 80) -> GameState*
+
+// GameState struct offsets
+static constexpr size_t GS_OFF_SCENE_ID           = 56;         // int32_t current scene/screen ID
+static constexpr size_t GS_OFF_BATTLE_MODE        = 60;         // int32_t battle mode (33, 39, 41, 131, 132)
+static constexpr size_t GS_OFF_WORLD_SCALE        = 80;         // float world scale
+static constexpr size_t GS_OFF_CUR_FPS            = 148;        // int32_t current FPS
+static constexpr size_t GS_OFF_REQ_FPS            = 152;        // int32_t requested FPS
+
+// Live Battle Entity Pool: 600 entities x 408 bytes (0x198)
+static constexpr size_t GS_OFF_ENTITY_POOL        = 4960;       // base of Entity[600]
+static constexpr size_t ENTITY_COUNT              = 600;
+static constexpr size_t ENTITY_STRIDE             = 408;        // 0x198 bytes per entity
+
+static constexpr size_t ENT_OFF_ACTIVE            = 0;          // uint8_t (1 = active)
+static constexpr size_t ENT_OFF_POS_X             = 4;          // float
+static constexpr size_t ENT_OFF_POS_Y             = 8;          // float
+static constexpr size_t ENT_OFF_POS_Z             = 16;         // float
+static constexpr size_t ENT_OFF_TYPE              = 20;         // int32_t (1 = Unit, 16 = Projectile/Effect)
+static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (0 = Ally, 1 = Enemy)
+static constexpr size_t ENT_OFF_MAX_HP            = 112;        // int64_t (4960 + 112 = 5072)
+static constexpr size_t ENT_OFF_CUR_HP            = 120;        // int64_t (4960 + 120 = 5080)
+static constexpr size_t ENT_OFF_BUFF_TIMER        = 240;        // int32_t (4960 + 240 = 5200)
+static constexpr size_t ENT_OFF_UNIT_DEF_ID       = 248;        // int32_t (4960 + 248 = 5208)
+
+// Cooldowns & tables
+static constexpr size_t GS_OFF_SKILL_COOLDOWNS    = 2413792;    // int32_t cooldown timers (8*slot + 4*skill)
+static constexpr size_t SKILL_COOLDOWN_INTS       = 32;         // clearable cooldown timer window
+
+// Runtime ASLR helpers
+inline uintptr_t getImageSlide() {
+    static uintptr_t slide = 0;
+    static bool init = false;
+    if (!init) {
+        slide = (uintptr_t)_dyld_get_image_vmaddr_slide(0);
+        init = true;
+    }
+    return slide;
+}
+
+inline uintptr_t resolveAddress(uintptr_t rva) {
+    return getImageSlide() + 0x100000000ULL + rva;
+}
+
+// Safe memory probe using vm_read_overwrite to avoid SIGSEGV on invalid pointers
+template <typename T>
+inline bool safeRead(uintptr_t addr, T &out) {
+    if (addr < 0x100000000ULL) return false;
+    vm_size_t outSize = 0;
+    kern_return_t kr = vm_read_overwrite(
+        mach_task_self(),
+        (vm_address_t)addr,
+        (vm_size_t)sizeof(T),
+        (vm_address_t)&out,
+        &outSize
+    );
+    return kr == KERN_SUCCESS && outSize == sizeof(T);
+}
+
+template <typename T>
+inline bool safeWrite(uintptr_t addr, const T &val) {
+    T dummy;
+    if (!safeRead<T>(addr, dummy)) return false;
+    *(T *)addr = val;
+    return true;
+}
+
+} // namespace CW3Offsets

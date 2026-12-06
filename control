@@ -1,0 +1,9 @@
+Package: com.minermc.cw3client
+Name: CW3Client
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Cartoon Wars 3 QoL, Combat Mod, and Debug Logger Client
+Maintainer: MinerMC
+Author: MinerMC
+Section: Tweaks
+Depends: mobilesubstrate (>= 0.9.5000)
