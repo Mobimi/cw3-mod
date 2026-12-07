@@ -327,6 +327,7 @@ static void *readStateManagerFromView(id gameMainView) {
                           cfg.deleteEnemyProj ||
                           cfg.towerGodMode ||
                           (cfg.moveSpeedMult > 1.01f) ||
+                          (cfg.attackSpeedMult > 1.01f) ||
                           (cfg.allyVisualScale > 1.05f) ||
                           cfg.miniEnemies ||
                           (g_snap.tickCount % 30 == 0);
@@ -379,6 +380,21 @@ static void *readStateManagerFromView(id gameMainView) {
                         }
                     }
                     g_prevAllyPosX[i] = px;
+                }
+            }
+
+            if (cfg.attackSpeedMult > 1.01f && (etype == 1 || etype == 18 || i == 0)) {
+                int32_t extraSub = (int32_t)lroundf(cfg.attackSpeedMult - 1.0f);
+                if (extraSub < 1) extraSub = 1;
+                int32_t atkCd = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_COOLDOWN, atkCd) && atkCd > 0) {
+                    int32_t nextCd = (cfg.attackSpeedMult >= 4.9f) ? 0 : ((atkCd > extraSub) ? (atkCd - extraSub) : 0);
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_COOLDOWN, nextCd);
+                }
+                int32_t hitTmr = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_HIT_TIMER, hitTmr) && hitTmr > 1) {
+                    int32_t nextHit = (cfg.attackSpeedMult >= 4.9f) ? 0 : ((hitTmr > extraSub) ? (hitTmr - extraSub) : 0);
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_HIT_TIMER, nextHit);
                 }
             }
 

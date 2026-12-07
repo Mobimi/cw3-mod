@@ -42,10 +42,12 @@ static constexpr size_t ENT_OFF_ACTIVE            = 0;          // uint8_t (1 = 
 static constexpr size_t ENT_OFF_POS_X             = 4;          // float
 static constexpr size_t ENT_OFF_POS_Y             = 8;          // float
 static constexpr size_t ENT_OFF_POS_Z             = 16;         // float
-static constexpr size_t ENT_OFF_TYPE              = 20;         // int32_t (1 = Unit, 3/16 = Projectile/Effect, 4 = Tower)
+static constexpr size_t ENT_OFF_TYPE              = 20;         // int32_t (1 = Unit, 3/16 = Projectile/Effect, 4 = Tower, 18 = Gunner)
 static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (1 = Ally/Player, 0 = Enemy — verified in 0x10002B53C vs 0x10002DAB0)
 static constexpr uint8_t ENT_TEAM_ALLY            = 1;
 static constexpr uint8_t ENT_TEAM_ENEMY           = 0;
+static constexpr size_t ENT_OFF_ATK_COOLDOWN      = 52;         // int32_t (0x1394 - 0x1360: attack cooldown timer for Unit + Gunner)
+static constexpr size_t ENT_OFF_ATK_HIT_TIMER     = 104;        // int32_t (0x13C8 - 0x1360: attack hit-frame delay timer)
 static constexpr size_t ENT_OFF_MAX_HP            = 112;        // int64_t (4960 + 112 = 5072)
 static constexpr size_t ENT_OFF_CUR_HP            = 120;        // int64_t (4960 + 120 = 5080)
 static constexpr size_t ENT_OFF_ATK               = 128;        // int64_t (4960 + 128 = 5088)

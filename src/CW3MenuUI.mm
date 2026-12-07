@@ -194,6 +194,7 @@
     y = [self addSlider:@"Damage Mult"     min:1.0f max:100.0f val:c.damageMultiplier y:y tag:2];
     y = [self addSlider:@"Ally HP Mult"    min:1.0f max:50.0f  val:c.hpMultiplier     y:y tag:3];
     y = [self addSlider:@"Move Speed Mult" min:1.0f max:5.0f   val:c.moveSpeedMult    y:y tag:4];
+    y = [self addSlider:@"Attack Speed (Unit+Gun)" min:1.0f max:5.0f val:c.attackSpeedMult y:y tag:7];
     y = [self addToggle:@"Kill Aura (Quái tự chết)"   initial:c.killAura        y:y tag:34];
     y = [self addToggle:@"1-Hit Kill (Enemy HP = 1)"  initial:c.oneHitKill      y:y tag:21];
     y = [self addToggle:@"Tower / Ally God Mode"      initial:c.towerGodMode    y:y tag:11];
@@ -393,6 +394,7 @@
         case 4: c.moveSpeedMult = sl.value; name = @"Move Speed Mult"; break;
         case 5: c.cameraZoom = sl.value; name = @"Camera Zoom"; break;
         case 6: c.allyVisualScale = sl.value; name = @"Ally Giant Scale"; break;
+        case 7: c.attackSpeedMult = sl.value; name = @"Attack Speed (Unit+Gun)"; break;
     }
     UIView *v = [self.contentScroll viewWithTag:sl.tag + 1000];
     if ([v isKindOfClass:[UILabel class]]) {
