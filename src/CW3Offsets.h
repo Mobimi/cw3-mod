@@ -7,7 +7,7 @@
 
 // ============================================================================
 // Cartoon Wars 3 (com.gamevil.cartoonwars3.ios.apple.global.normal, v201, arm64)
-// Verified against Q:\CW3_dump\extracted\Payload\CW3.app\CW3 (imagebase 0x100000000)
+// 100% Verified against Q:\CW3_dump\extracted\Payload\CW3.app\CW3.i64 (base 0x100000000)
 // ============================================================================
 
 namespace CW3Offsets {
@@ -20,67 +20,110 @@ static constexpr uintptr_t RVA_GAMESTATE_GETFPS   = 0x0003DEFC; // int  GameStat
 static constexpr uintptr_t RVA_GAMESTATE_NETCMD   = 0x00024EDC; // void* GameState::sendNetCmd(void *gameState, int cmdId)
 static constexpr uintptr_t RVA_PLAYER_SPAWN       = 0x0002B53C; // int64_t GameState::spawnPlayerUnit(void *gs, int slotPlus4, int mode)
 static constexpr uintptr_t RVA_UNIT_SPAWN         = 0x0002DAB0; // GameState::spawnEnemyUnit(...)
-static constexpr uintptr_t RVA_SKILL_USE          = 0x00049DBC; // void GameState::useSkill(void *gameState, int entityIdx, int skillIdx)
-static constexpr uintptr_t RVA_BATTLE_TICK        = 0x0004AE28; // GameState::battleTick(void *gameState)
+static constexpr uintptr_t RVA_SKILL_USE          = 0x00049DBC; // void GameState::useSkill(void *gs, int entityIdx, int skillIdx) [modes 33,39,41,131]
+static constexpr uintptr_t RVA_UPDATE_ENTITY      = 0x0004AE28; // void GameState::updateEntity(void *gs, int entityIdx)
+static constexpr uintptr_t RVA_USE_SPEC_SKILL     = 0x0005FED8; // int64_t GameState::useSpecialSkill(void *gs, int skillId, int isPlayer)
 
 // StateManager struct offsets
 static constexpr size_t SM_OFF_CURRENT_STATE      = 80;         // *(void**)(stateMgr + 80) -> GameState*
 
-// GameState struct offsets
+// GameState core offsets
 static constexpr size_t GS_OFF_SCENE_ID           = 56;         // int32_t current scene/screen ID
-static constexpr size_t GS_OFF_BATTLE_MODE        = 60;         // int32_t battle mode (33, 39, 41, 131, 132)
+static constexpr size_t GS_OFF_BATTLE_MODE        = 60;         // int32_t battle mode (3=Stage, 24=PvP/Def, 33/39/41/131=Hero/Raid/Siege, 106/132=Dungeon/Raid)
 static constexpr size_t GS_OFF_WORLD_SCALE        = 80;         // float world scale
 static constexpr size_t GS_OFF_CUR_FPS            = 148;        // int32_t current FPS
-static constexpr size_t GS_OFF_REQ_FPS            = 152;        // int32_t requested FPS
+static constexpr size_t GS_OFF_REQ_FPS            = 152;        // int32_t requested FPS (read by GameState::getFps)
 
 // Live Battle Entity Pool: 600 entities x 408 bytes (0x198)
-static constexpr size_t GS_OFF_ENTITY_POOL        = 4960;       // base of Entity[600]
+static constexpr size_t GS_OFF_ENTITY_POOL        = 4960;       // 0x1360: base of Entity[600]
 static constexpr size_t ENTITY_COUNT              = 600;
 static constexpr size_t ENTITY_STRIDE             = 408;        // 0x198 bytes per entity
 
+// Verified Entity field offsets (relative to Entity base = GS + 4960 + i * 408)
 static constexpr size_t ENT_OFF_ACTIVE            = 0;          // uint8_t (1 = active)
 static constexpr size_t ENT_OFF_POS_X             = 4;          // float
 static constexpr size_t ENT_OFF_POS_Y             = 8;          // float
 static constexpr size_t ENT_OFF_POS_Z             = 16;         // float
-static constexpr size_t ENT_OFF_TYPE              = 20;         // int32_t (1 = Unit, 3/16 = Projectile/Effect, 4 = Tower, 18 = Gunner)
-static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (1 = Ally/Player, 0 = Enemy — verified in 0x10002B53C vs 0x10002DAB0)
+static constexpr size_t ENT_OFF_TYPE              = 20;         // int32_t (1=Unit, 2=Arrow, 3=Proj/AoE, 4=Tower, 15=Shield, 16=Effect, 18=Gunner, 19=Pet)
+static constexpr size_t ENT_OFF_SPRITE_ID         = 24;         // int32_t sprite/npc ID
+static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (1=Ally/Player, 0=Enemy)
 static constexpr uint8_t ENT_TEAM_ALLY            = 1;
 static constexpr uint8_t ENT_TEAM_ENEMY           = 0;
-static constexpr size_t ENT_OFF_ATK_COOLDOWN      = 52;         // int32_t (0x1394 - 0x1360: attack cooldown timer for Unit + Gunner)
-static constexpr size_t ENT_OFF_ATK_HIT_TIMER     = 104;        // int32_t (0x13C8 - 0x1360: attack hit-frame delay timer)
-static constexpr size_t ENT_OFF_MAX_HP            = 112;        // int64_t (4960 + 112 = 5072)
-static constexpr size_t ENT_OFF_CUR_HP            = 120;        // int64_t (4960 + 120 = 5080)
-static constexpr size_t ENT_OFF_ATK               = 128;        // int64_t (4960 + 128 = 5088)
+static constexpr size_t ENT_OFF_ANIM_STATE        = 36;         // int32_t (0=idle, 1=walk, 4=skillAtk, 5=normalAtk, 10=die) [sub_10002A634]
+static constexpr size_t ENT_OFF_CUR_FRAME         = 52;         // int32_t current frame index in animation (DO NOT ZERO — freezes attack!)
+static constexpr size_t ENT_OFF_TOTAL_FRAMES      = 56;         // int32_t total frames in current animation
+static constexpr size_t ENT_OFF_ANIM_TICK         = 60;         // int32_t frame tick accumulator (+20/tick in sub_100161974 -> REAL attack speed!)
+static constexpr size_t ENT_OFF_HIT_TRIGGER       = 64;         // int32_t hit trigger flag set by frame table (1=melee, 2/3=ranged, 4=special)
+static constexpr size_t ENT_OFF_SLOW_DEBUFF       = 68;         // int32_t (2 = slowed: halves animTick to +10/tick)
+static constexpr size_t ENT_OFF_HIT_FLASH_TMR     = 104;        // int32_t victim hit-flash timer (15 frames)
+static constexpr size_t ENT_OFF_MAX_HP            = 112;        // int64_t (5072 - 4960)
+static constexpr size_t ENT_OFF_CUR_HP            = 120;        // int64_t (5080 - 4960)
+static constexpr size_t ENT_OFF_ATK               = 128;        // int64_t (5088 - 4960)
 static constexpr size_t ENT_OFF_SCALE_X           = 140;        // float (1.0f = 0x3F800000)
 static constexpr size_t ENT_OFF_SCALE_Y           = 144;        // float
-static constexpr size_t ENT_OFF_BUFF_TIMER        = 240;        // int32_t (4960 + 240 = 5200)
-static constexpr size_t ENT_OFF_UNIT_DEF_ID       = 248;        // int32_t (4960 + 248 = 5208)
+static constexpr size_t ENT_OFF_UNIT_DEF_ID       = 248;        // int32_t (5208 - 4960)
+static constexpr size_t ENT_OFF_STATUS_TYPE       = 260;        // int32_t (0=none, 1=burn, 2=poison, 3=stun, 4=slow, 6=freeze -> blocks attack!)
+static constexpr size_t ENT_OFF_STATUS_TIMER      = 264;        // int32_t status duration frames [sub_1000CEF98]
+static constexpr size_t ENT_OFF_PASSIVE_CD        = 272;        // int32_t unit special/passive attack cooldown (<=59 allows ult trigger in sub_10002A634)
+static constexpr size_t ENT_OFF_KB_POWER          = 284;        // int32_t knockback power [sub_1000592E0 @ 0x10005C290]
+static constexpr size_t ENT_OFF_KB_RESIST         = 288;        // int32_t knockback resistance / poise [sub_1000592E0 @ 0x10005C2DC]
 
-// Mana, Gunner Arrows & Cooldowns
-static constexpr size_t GS_OFF_PLAYER_MANA        = 1382984;    // 0x151A48: EncryptedFloat (vtable + 16 -> float* currentMana)
-static constexpr size_t GS_OFF_ENEMY_MANA         = 1383000;    // 0x151A58: EncryptedFloat (vtable + 16 -> float* enemyMana)
-static constexpr size_t GS_OFF_PLAYER_MAX_MANA    = 1383016;    // 0x151A68: EncryptedFloat (vtable + 16 -> float* maxMana)
-static constexpr size_t GS_OFF_UNIT_COOLDOWNS     = 1383056;    // 0x151A90: EncryptedInt[8] stride 16 (vtable + 40 get, + 48 set)
+// Animation table & UnitDef table (live RAM tables in GameState)
+static constexpr size_t GS_OFF_ANIM_TABLE         = 1374084;    // 52 bytes/spriteId: valid if [0] > 0 [sub_10002A634]
+static constexpr size_t ANIM_TABLE_STRIDE         = 52;
+static constexpr size_t GS_OFF_UNITDEF_TABLE      = 1472336;    // 0x167750: 272 bytes (0x110) per defId [sub_10002B53C]
+static constexpr size_t UNITDEF_STRIDE            = 272;        // 0x110
+static constexpr size_t UNITDEF_OFF_SPRITE_ID     = 0;          // EncryptedInt (vtable + 40 -> int32_t*)
+static constexpr size_t UNITDEF_OFF_STAR_GRADE    = 96;         // 0x60: EncryptedInt (vtable + 40 -> 1..7 stars)
+static constexpr size_t UNITDEF_SCAN_MAX          = 1000;       // Safe upper bound for live UnitDef scan
+
+// Tower Turret / Bow Gunner (verified in sub_100062ADC & sub_100065870)
+static constexpr size_t GS_OFF_PLAYER_TURRET_FIRE = 1380944;    // uint8_t (1 = firing continuously)
+static constexpr size_t GS_OFF_ENEMY_TURRET_FIRE  = 1380945;    // uint8_t (0 = silence enemy turret)
+static constexpr size_t GS_OFF_GUNNER_ARROWS      = 1405768;    // 0x157348: EncryptedInt (vtable + 16 -> int32_t* player arrows)
+static constexpr size_t GS_OFF_ENEMY_ARROWS       = 1405800;    // EncryptedInt (vtable + 16 -> int32_t* enemy arrows)
+static constexpr size_t GS_OFF_AUTO_BATTLE        = 1953024;    // uint8_t (1 = native Auto-Aim + Auto-Battle)
+static constexpr size_t GS_OFF_TURRET_SPLIT_LV    = 2179504;    // 0x2141B0: EncryptedInt (vtable + 40 get, + 48 set; >=3 => 5-way spread!)
+static constexpr size_t GS_OFF_TURRET_DMG         = 2179664;    // 0x214250: float player turret arrow ATK
+static constexpr size_t GS_OFF_TURRET_FIRE_RATE   = 2179672;    // 0x214258: float fire-delay reduction (15.0 - val, clamped >= 2 frames)
+
+// Mana, Cooldowns & Unit Limits
+static constexpr size_t GS_OFF_PLAYER_MANA        = 1382984;    // 0x151A48: EncryptedFloat (vtable + 16 -> float*)
+static constexpr size_t GS_OFF_ENEMY_MANA         = 1383000;    // 0x151A58: EncryptedFloat (vtable + 16 -> float*)
+static constexpr size_t GS_OFF_PLAYER_MAX_MANA    = 1383016;    // 0x151A68: EncryptedFloat (vtable + 16 -> float*)
+static constexpr size_t GS_OFF_UNIT_COOLDOWNS     = 1383056;    // 0x151A90: EncryptedInt[8] stride 16 (vtable + 48 set)
 static constexpr size_t UNIT_COOLDOWN_SLOTS       = 8;
 static constexpr size_t UNIT_COOLDOWN_STRIDE      = 16;
-static constexpr size_t GS_OFF_GUNNER_ARROWS      = 1405768;    // 0x157348: EncryptedInt (vtable + 16 -> int32_t* arrows)
 static constexpr size_t GS_OFF_SPAWN_COUNT        = 2307700;    // int32_t player spawned unit counter (cap 200)
-static constexpr size_t GS_OFF_ENEMY_FREEZE_TMR   = 2384892;    // int32_t native enemy team freeze timer (sub_100064954)
-static constexpr size_t GS_OFF_PLAYER_FREEZE_TMR  = 2384896;    // int32_t native player team freeze timer (sub_100064954)
-static constexpr size_t GS_OFF_SKILL_COOLDOWNS    = 2413792;    // int32_t cooldown timers (8*slot + 4*skill)
-static constexpr size_t SKILL_COOLDOWN_INTS       = 32;         // clearable cooldown timer window
-static constexpr size_t GS_OFF_SKILL_BUFF_FLAGS   = 2413840;    // uint8_t active player skill buff flags[buffId] (sub_100049DBC)
-static constexpr size_t GS_OFF_SKILL_BUFF_TIMERS  = 2413900;    // int32_t active player skill buff timers[buffId] (sub_100049DBC)
-static constexpr size_t GS_OFF_SPEC_SKILL_BASE    = 1970844;    // struct { int32_t active; int32_t timer; } stride 8 (idx 15..26 = player)
+static constexpr size_t GS_OFF_UNIT_SKILL_CDS     = 2366560;    // int32_t[7] stride 8: player unit active skill cooldowns [sub_10002A634]
+static constexpr size_t GS_OFF_ENEMY_FREEZE_TMR   = 2384892;    // int32_t native enemy team freeze timer [sub_100064954]
+static constexpr size_t GS_OFF_PLAYER_FREEZE_TMR  = 2384896;    // int32_t native player team freeze timer [sub_100064954]
 
-// Battle Player Deck Units: 7 slots x 184 bytes (verified in sub_10002B53C @ 0x10002B53C)
-static constexpr size_t GS_OFF_BATTLE_DECK        = 1922120;    // base of BattleDeck[7]
+// Hero / Gunner Mode Skills & Buffs (modes 33, 39, 41, 131)
+static constexpr size_t GS_OFF_SKILL_COOLDOWNS    = 2413792;    // int32_t[32] hero/gunner skill cooldowns
+static constexpr size_t SKILL_COOLDOWN_INTS       = 32;
+static constexpr size_t GS_OFF_SKILL_BUFF_FLAGS   = 2413840;    // uint8_t active player hero/gunner buff flags[buffId]
+static constexpr size_t GS_OFF_SKILL_BUFF_TIMERS  = 2413900;    // int32_t active player hero/gunner buff timers[buffId]
+
+// Special Skills: Active Table (GS + 1970844 + idx*8) & Star-Cap Definitions (GS + 1937960 + idx*96)
+static constexpr size_t GS_OFF_SPEC_DEF_BASE      = 1937960;    // stride 96; EncryptedInt star cap at +0 (vtable + 40 get, + 48 set)
+static constexpr size_t SPEC_DEF_STRIDE           = 96;
+static constexpr size_t GS_OFF_SPEC_SKILL_BASE    = 1970844;    // struct { int32_t active; int32_t timer; } stride 8
+// Verified Player Special Skill Indices:
+//   3  = ATK +30% Aura         6  = Move Speed +50% Aura    9  = DEF Aura
+//   15..26 = Player Storms (15=Meteor, 16=Lightning, 18=GiantMeteor, 19=Barrage, 20=Blizzard, 24=SkyStrike)
+//   27 = Infinite Turret Ammo  33 = Bonus/Crit DMG Aura     45 = Turret Multi-Shot + 1.5x DMG
+//   49 = Mana Regen Aura       61 = Mana Leech on Kill      68 = Double Unit Spawn (x2 per tap!)
+//   71 = Free Zero-Mana Spawn  86 = Spawn Energy Shield Bubble
+
+// Battle Player Deck Units (in-battle copy only — safe, does not touch persistent inventory at 1885264)
+static constexpr size_t GS_OFF_BATTLE_DECK        = 1922120;    // 0x1D5448: BattleDeck[7] stride 184
 static constexpr size_t BATTLE_DECK_SLOTS         = 7;
 static constexpr size_t BATTLE_DECK_STRIDE        = 184;
 static constexpr size_t DECK_OFF_UNIT_DEF_ID      = 4;          // int32_t HIDWORD(__dst[0])
 static constexpr size_t DECK_OFF_ENCHANT          = 8;          // int32_t LODWORD(__dst[1])
 static constexpr size_t DECK_OFF_LEVEL            = 60;         // int32_t HIDWORD(__dst[7]) (0..29)
-static constexpr size_t DECK_OFF_GIANT_GRADE      = 76;         // int32_t HIDWORD(__dst[9])
+static constexpr size_t DECK_OFF_GIANT_GRADE      = 76;         // int32_t HIDWORD(__dst[9]) (>=100 -> tier = val/100: 500 = Giant Tier 5!)
 static constexpr size_t DECK_OFF_PET_ID           = 148;        // int32_t HIDWORD(__dst[18])
 static constexpr size_t DECK_OFF_PET_LEVEL        = 152;        // int32_t LODWORD(__dst[19])
 

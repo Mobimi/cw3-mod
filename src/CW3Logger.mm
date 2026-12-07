@@ -102,7 +102,7 @@ static void cw3ExceptionHandler(NSException *exception) {
     [self pruneOldLogs];
     [self installCrashHandlers];
 
-    [self log:CW3LogLevelInfo tag:@"INIT" format:@"=== CW3Client v1.0.0 session started ==="];
+    [self log:CW3LogLevelInfo tag:@"INIT" format:@"=== CW3Client v3.0.0 ULTIMATE session started ==="];
     [self log:CW3LogLevelInfo tag:@"INIT" format:@"Logs dir: %@", self.logsDir];
     [self log:CW3LogLevelInfo tag:@"INIT" format:@"ASLR slide: 0x%lx | ImageBase: 0x%lx",
         (unsigned long)CW3Offsets::getImageSlide(),

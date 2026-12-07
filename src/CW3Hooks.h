@@ -8,7 +8,8 @@ typedef struct {
     int32_t battleMode;
     int32_t activeAllies;
     int32_t activeEnemies;
-    int32_t lastNetCmdId;
+    int32_t sevenStarCount;
+    int32_t current7StarDefId;
     uint64_t tickCount;
 } CW3RuntimeSnapshot;
 
@@ -16,25 +17,26 @@ typedef struct {
 
 + (instancetype)shared;
 
-/// Called right before original -[bzGameMainView mainLoop] (e.g., Instant Full Mana pre-clamp).
+/// Called right before original -[bzGameMainView mainLoop].
 - (void)onMainLoopBeforeTick:(id)gameMainView;
 
-/// Called from swizzled -[bzGameMainView mainLoop] on every frame (pure ObjC, no Substrate).
+/// Called right after original -[bzGameMainView mainLoop] (pure ObjC, no Substrate).
 - (void)onMainLoopAfterTick:(id)gameMainView;
 
-/// Step combat modifiers & snapshot telemetry on the live GameState*.
+/// Step all client-side combat, turret, army, and world modifiers on live GameState*.
 - (void)onBattleTick:(uintptr_t)gameState;
 
-/// Trigger native GameState::sendNetCmd(gameState, cmdId) safely on main thread.
-- (BOOL)dispatchNetCommand:(int32_t)cmdId reason:(NSString *)reason;
-
-/// One-tap battle actions (client-side).
+/// One-tap battle actions (all verified against CW3.i64).
 - (void)instantWinBattle;
+- (void)healAllAllies;
 - (void)pushbackEnemies;
-- (void)triggerMeteorStorm;
+- (void)pullEnemiesFront;
+- (void)triggerStormPreset:(NSInteger)preset; // 0=Meteor, 1=Lightning+Ice, 2=Apocalypse (All 12)
 - (void)resetCameraZoom;
+- (void)restoreOriginalDeckIfNeeded;
+- (void)step7StarUnit:(NSInteger)delta;
 
-/// Current live telemetry for the Debug tab.
+/// Current live telemetry for Debug & Army UI.
 - (CW3RuntimeSnapshot)snapshot;
 
 @end

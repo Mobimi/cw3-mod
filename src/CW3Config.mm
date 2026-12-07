@@ -15,45 +15,70 @@
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _gameSpeed = 1.0f;
-        _skipAnimation = NO;
-        _cameraZoom = 1.0f;
-        _damageMultiplier = 1.0f;
-        _hpMultiplier = 1.0f;
-        _oneHitKill = NO;
-        _killAura = NO;
-        _enemyZeroAtk = NO;
-        _enemyFreeze = NO;
-        _deleteEnemyProj = NO;
-        _antiFreeze = NO;
-        _towerGodMode = NO;
-        _noCooldown = NO;
-        _noUnitCooldown = NO;
-        _noUnitLimit = NO;
-        _moveSpeedMult = 1.0f;
-        _attackSpeedMult = 1.0f;
-        _freeManaSpawn = NO;
-        _lockEnemyMana = NO;
-        _infiniteArrows = NO;
-        _gunnerOverdrive = NO;
-        _autoSpamUnits = NO;
-        _autoCastSkills = NO;
-        _permSkillBuffs = NO;
-        _permSpecStorm = NO;
-        _allyVisualScale = 1.0f;
-        _miniEnemies = NO;
-        _targetDeckSlot = 0;
-        _unitMaxLevel = NO;
-        _unitMaxEnchant = NO;
-        _unitMaxPet = NO;
-        _unitMaxGiant = NO;
-        _queueDelayMs = 350;
-        _verboseNetLog = YES;
-        _lockedUnitIds = [NSMutableSet set];
-        _lockedSkillIds = [NSMutableSet set];
-        _teamPresets = [NSMutableDictionary dictionary];
+        [self applyDefaults];
     }
     return self;
+}
+
+- (void)applyDefaults {
+    _damageMultiplier   = 1.0f;
+    _hpMultiplier       = 1.0f;
+    _attackSpeedMult    = 1.0f;
+    _moveSpeedMult      = 1.0f;
+    _killAura           = NO;
+    _oneHitKill         = NO;
+    _towerGodMode       = NO;
+    _enemyZeroAtk       = NO;
+    _enemyFreeze        = NO;
+    _deleteEnemyProj    = NO;
+    _antiFreeze         = NO;
+    _alwaysUnitUlt      = NO;
+    _megaKnockback      = NO;
+    _superArmor         = NO;
+    _noCooldown         = NO;
+    _autoCastSkills     = NO;
+
+    _turretAutoAim      = NO;
+    _turretAutoFire     = NO;
+    _turretRapidFire    = NO;
+    _turretMultiShot    = NO;
+    _infiniteArrows     = NO;
+    _turretDmgMult      = 1.0f;
+    _disableEnemyTurret = NO;
+    _permSpecStorm      = NO;
+
+    _freeManaSpawn      = NO;
+    _zeroManaCost       = NO;
+    _lockEnemyMana      = NO;
+    _noUnitCooldown     = NO;
+    _doubleSpawn        = NO;
+    _spawnShield        = NO;
+    _noUnitLimit        = NO;
+    _autoSpamUnits      = NO;
+    _allCombatAuras     = NO;
+    _permSkillBuffs     = NO;
+    _targetDeckSlot     = 0;
+    _unitMaxLevel       = NO;
+    _unitMaxEnchant     = NO;
+    _unitMaxGiant       = NO;
+    _unitMaxPet         = NO;
+    _swap7StarUnit      = NO;
+    _sevenStarIndex     = 0;
+
+    _gameSpeed          = 1.0f;
+    _cameraZoom         = 1.0f;
+    _allyVisualScale    = 1.0f;
+    _unlock60Fps        = NO;
+    _skipAnimation      = NO;
+    _miniEnemies        = NO;
+    _autoWinFarm        = NO;
+    _verboseNetLog      = NO;
+}
+
+- (void)resetAll {
+    [self applyDefaults];
+    [self save];
+    CW3LogInfo(@"CFG", @"Reset all settings to defaults");
 }
 
 - (NSString *)configPath {
@@ -72,93 +97,116 @@
         return;
     }
 
-    if (d[@"gameSpeed"])        self.gameSpeed        = [d[@"gameSpeed"] floatValue];
-    if (d[@"skipAnimation"])    self.skipAnimation    = [d[@"skipAnimation"] boolValue];
-    if (d[@"cameraZoom"])       self.cameraZoom       = [d[@"cameraZoom"] floatValue];
-    if (d[@"damageMultiplier"]) self.damageMultiplier = [d[@"damageMultiplier"] floatValue];
-    if (d[@"hpMultiplier"])     self.hpMultiplier     = [d[@"hpMultiplier"] floatValue];
-    if (d[@"oneHitKill"])       self.oneHitKill       = [d[@"oneHitKill"] boolValue];
-    if (d[@"killAura"])         self.killAura         = [d[@"killAura"] boolValue];
-    if (d[@"enemyZeroAtk"])     self.enemyZeroAtk     = [d[@"enemyZeroAtk"] boolValue];
-    if (d[@"enemyFreeze"])      self.enemyFreeze      = [d[@"enemyFreeze"] boolValue];
-    if (d[@"deleteEnemyProj"])  self.deleteEnemyProj  = [d[@"deleteEnemyProj"] boolValue];
-    if (d[@"antiFreeze"])       self.antiFreeze       = [d[@"antiFreeze"] boolValue];
-    if (d[@"towerGodMode"])     self.towerGodMode     = [d[@"towerGodMode"] boolValue];
-    if (d[@"noCooldown"])       self.noCooldown       = [d[@"noCooldown"] boolValue];
-    if (d[@"noUnitCooldown"])   self.noUnitCooldown   = [d[@"noUnitCooldown"] boolValue];
-    if (d[@"noUnitLimit"])      self.noUnitLimit      = [d[@"noUnitLimit"] boolValue];
-    if (d[@"moveSpeedMult"])    self.moveSpeedMult    = [d[@"moveSpeedMult"] floatValue];
-    if (d[@"attackSpeedMult"])  self.attackSpeedMult  = [d[@"attackSpeedMult"] floatValue];
-    if (d[@"freeManaSpawn"])    self.freeManaSpawn    = [d[@"freeManaSpawn"] boolValue];
-    if (d[@"lockEnemyMana"])    self.lockEnemyMana    = [d[@"lockEnemyMana"] boolValue];
-    if (d[@"infiniteArrows"])   self.infiniteArrows   = [d[@"infiniteArrows"] boolValue];
-    if (d[@"gunnerOverdrive"])  self.gunnerOverdrive  = [d[@"gunnerOverdrive"] boolValue];
-    if (d[@"autoSpamUnits"])    self.autoSpamUnits    = [d[@"autoSpamUnits"] boolValue];
-    if (d[@"autoCastSkills"])   self.autoCastSkills   = [d[@"autoCastSkills"] boolValue];
-    if (d[@"permSkillBuffs"])   self.permSkillBuffs   = [d[@"permSkillBuffs"] boolValue];
-    if (d[@"permSpecStorm"])    self.permSpecStorm    = [d[@"permSpecStorm"] boolValue];
-    if (d[@"allyVisualScale"])  self.allyVisualScale  = [d[@"allyVisualScale"] floatValue];
-    if (d[@"miniEnemies"])      self.miniEnemies      = [d[@"miniEnemies"] boolValue];
-    if (d[@"targetDeckSlot"])   self.targetDeckSlot   = [d[@"targetDeckSlot"] integerValue];
-    if (d[@"unitMaxLevel"])     self.unitMaxLevel     = [d[@"unitMaxLevel"] boolValue];
-    if (d[@"unitMaxEnchant"])   self.unitMaxEnchant   = [d[@"unitMaxEnchant"] boolValue];
-    if (d[@"unitMaxGiant"])     self.unitMaxGiant     = [d[@"unitMaxGiant"] boolValue];
-    if (d[@"unitMaxPet"])       self.unitMaxPet       = [d[@"unitMaxPet"] boolValue];
-    if (d[@"queueDelayMs"])     self.queueDelayMs     = [d[@"queueDelayMs"] integerValue];
-    if (d[@"verboseNetLog"])    self.verboseNetLog    = [d[@"verboseNetLog"] boolValue];
+    if (d[@"damageMultiplier"])   self.damageMultiplier   = [d[@"damageMultiplier"] floatValue];
+    if (d[@"hpMultiplier"])       self.hpMultiplier       = [d[@"hpMultiplier"] floatValue];
+    if (d[@"attackSpeedMult"])    self.attackSpeedMult    = [d[@"attackSpeedMult"] floatValue];
+    if (d[@"moveSpeedMult"])      self.moveSpeedMult      = [d[@"moveSpeedMult"] floatValue];
+    if (d[@"killAura"])           self.killAura           = [d[@"killAura"] boolValue];
+    if (d[@"oneHitKill"])         self.oneHitKill         = [d[@"oneHitKill"] boolValue];
+    if (d[@"towerGodMode"])       self.towerGodMode       = [d[@"towerGodMode"] boolValue];
+    if (d[@"enemyZeroAtk"])       self.enemyZeroAtk       = [d[@"enemyZeroAtk"] boolValue];
+    if (d[@"enemyFreeze"])        self.enemyFreeze        = [d[@"enemyFreeze"] boolValue];
+    if (d[@"deleteEnemyProj"])    self.deleteEnemyProj    = [d[@"deleteEnemyProj"] boolValue];
+    if (d[@"antiFreeze"])         self.antiFreeze         = [d[@"antiFreeze"] boolValue];
+    if (d[@"alwaysUnitUlt"])      self.alwaysUnitUlt      = [d[@"alwaysUnitUlt"] boolValue];
+    if (d[@"megaKnockback"])      self.megaKnockback      = [d[@"megaKnockback"] boolValue];
+    if (d[@"superArmor"])         self.superArmor         = [d[@"superArmor"] boolValue];
+    if (d[@"noCooldown"])         self.noCooldown         = [d[@"noCooldown"] boolValue];
+    if (d[@"autoCastSkills"])     self.autoCastSkills     = [d[@"autoCastSkills"] boolValue];
 
-    if ([d[@"lockedUnitIds"] isKindOfClass:[NSArray class]]) {
-        self.lockedUnitIds = [NSMutableSet setWithArray:d[@"lockedUnitIds"]];
-    }
-    if ([d[@"lockedSkillIds"] isKindOfClass:[NSArray class]]) {
-        self.lockedSkillIds = [NSMutableSet setWithArray:d[@"lockedSkillIds"]];
-    }
-    if ([d[@"teamPresets"] isKindOfClass:[NSDictionary class]]) {
-        self.teamPresets = [d[@"teamPresets"] mutableCopy];
-    }
-    CW3LogInfo(@"CFG", @"Loaded config (%lu locked units, %lu presets)",
-               (unsigned long)self.lockedUnitIds.count, (unsigned long)self.teamPresets.count);
+    if (d[@"turretAutoAim"])      self.turretAutoAim      = [d[@"turretAutoAim"] boolValue];
+    if (d[@"turretAutoFire"])     self.turretAutoFire     = [d[@"turretAutoFire"] boolValue];
+    if (d[@"turretRapidFire"])    self.turretRapidFire    = [d[@"turretRapidFire"] boolValue];
+    if (d[@"turretMultiShot"])    self.turretMultiShot    = [d[@"turretMultiShot"] boolValue];
+    if (d[@"infiniteArrows"])     self.infiniteArrows     = [d[@"infiniteArrows"] boolValue];
+    if (d[@"turretDmgMult"])      self.turretDmgMult      = [d[@"turretDmgMult"] floatValue];
+    if (d[@"disableEnemyTurret"]) self.disableEnemyTurret = [d[@"disableEnemyTurret"] boolValue];
+    if (d[@"permSpecStorm"])      self.permSpecStorm      = [d[@"permSpecStorm"] boolValue];
+
+    if (d[@"freeManaSpawn"])      self.freeManaSpawn      = [d[@"freeManaSpawn"] boolValue];
+    if (d[@"zeroManaCost"])       self.zeroManaCost       = [d[@"zeroManaCost"] boolValue];
+    if (d[@"lockEnemyMana"])      self.lockEnemyMana      = [d[@"lockEnemyMana"] boolValue];
+    if (d[@"noUnitCooldown"])     self.noUnitCooldown     = [d[@"noUnitCooldown"] boolValue];
+    if (d[@"doubleSpawn"])        self.doubleSpawn        = [d[@"doubleSpawn"] boolValue];
+    if (d[@"spawnShield"])        self.spawnShield        = [d[@"spawnShield"] boolValue];
+    if (d[@"noUnitLimit"])        self.noUnitLimit        = [d[@"noUnitLimit"] boolValue];
+    if (d[@"autoSpamUnits"])      self.autoSpamUnits      = [d[@"autoSpamUnits"] boolValue];
+    if (d[@"allCombatAuras"])     self.allCombatAuras     = [d[@"allCombatAuras"] boolValue];
+    if (d[@"permSkillBuffs"])     self.permSkillBuffs     = [d[@"permSkillBuffs"] boolValue];
+    if (d[@"targetDeckSlot"])     self.targetDeckSlot     = [d[@"targetDeckSlot"] integerValue];
+    if (d[@"unitMaxLevel"])       self.unitMaxLevel       = [d[@"unitMaxLevel"] boolValue];
+    if (d[@"unitMaxEnchant"])     self.unitMaxEnchant     = [d[@"unitMaxEnchant"] boolValue];
+    if (d[@"unitMaxGiant"])       self.unitMaxGiant       = [d[@"unitMaxGiant"] boolValue];
+    if (d[@"unitMaxPet"])         self.unitMaxPet         = [d[@"unitMaxPet"] boolValue];
+    if (d[@"swap7StarUnit"])      self.swap7StarUnit      = [d[@"swap7StarUnit"] boolValue];
+    if (d[@"sevenStarIndex"])     self.sevenStarIndex     = [d[@"sevenStarIndex"] integerValue];
+
+    if (d[@"gameSpeed"])          self.gameSpeed          = [d[@"gameSpeed"] floatValue];
+    if (d[@"cameraZoom"])         self.cameraZoom         = [d[@"cameraZoom"] floatValue];
+    if (d[@"allyVisualScale"])    self.allyVisualScale    = [d[@"allyVisualScale"] floatValue];
+    if (d[@"unlock60Fps"])        self.unlock60Fps        = [d[@"unlock60Fps"] boolValue];
+    if (d[@"skipAnimation"])      self.skipAnimation      = [d[@"skipAnimation"] boolValue];
+    if (d[@"miniEnemies"])        self.miniEnemies        = [d[@"miniEnemies"] boolValue];
+    if (d[@"autoWinFarm"])        self.autoWinFarm        = [d[@"autoWinFarm"] boolValue];
+    if (d[@"verboseNetLog"])      self.verboseNetLog      = [d[@"verboseNetLog"] boolValue];
+
+    CW3LogInfo(@"CFG", @"Loaded CW3Client v3.0 config");
 }
 
 - (void)save {
     NSDictionary *d = @{
-        @"gameSpeed": @(self.gameSpeed),
-        @"skipAnimation": @(self.skipAnimation),
-        @"cameraZoom": @(self.cameraZoom),
-        @"damageMultiplier": @(self.damageMultiplier),
-        @"hpMultiplier": @(self.hpMultiplier),
-        @"oneHitKill": @(self.oneHitKill),
-        @"killAura": @(self.killAura),
-        @"enemyZeroAtk": @(self.enemyZeroAtk),
-        @"enemyFreeze": @(self.enemyFreeze),
-        @"deleteEnemyProj": @(self.deleteEnemyProj),
-        @"antiFreeze": @(self.antiFreeze),
-        @"towerGodMode": @(self.towerGodMode),
-        @"noCooldown": @(self.noCooldown),
-        @"noUnitCooldown": @(self.noUnitCooldown),
-        @"noUnitLimit": @(self.noUnitLimit),
-        @"moveSpeedMult": @(self.moveSpeedMult),
-        @"attackSpeedMult": @(self.attackSpeedMult),
-        @"freeManaSpawn": @(self.freeManaSpawn),
-        @"lockEnemyMana": @(self.lockEnemyMana),
-        @"infiniteArrows": @(self.infiniteArrows),
-        @"gunnerOverdrive": @(self.gunnerOverdrive),
-        @"autoSpamUnits": @(self.autoSpamUnits),
-        @"autoCastSkills": @(self.autoCastSkills),
-        @"permSkillBuffs": @(self.permSkillBuffs),
-        @"permSpecStorm": @(self.permSpecStorm),
-        @"allyVisualScale": @(self.allyVisualScale),
-        @"miniEnemies": @(self.miniEnemies),
-        @"targetDeckSlot": @(self.targetDeckSlot),
-        @"unitMaxLevel": @(self.unitMaxLevel),
-        @"unitMaxEnchant": @(self.unitMaxEnchant),
-        @"unitMaxGiant": @(self.unitMaxGiant),
-        @"unitMaxPet": @(self.unitMaxPet),
-        @"queueDelayMs": @(self.queueDelayMs),
-        @"verboseNetLog": @(self.verboseNetLog),
-        @"lockedUnitIds": [self.lockedUnitIds allObjects],
-        @"lockedSkillIds": [self.lockedSkillIds allObjects],
-        @"teamPresets": self.teamPresets ?: @{}
+        @"damageMultiplier":   @(self.damageMultiplier),
+        @"hpMultiplier":       @(self.hpMultiplier),
+        @"attackSpeedMult":    @(self.attackSpeedMult),
+        @"moveSpeedMult":      @(self.moveSpeedMult),
+        @"killAura":           @(self.killAura),
+        @"oneHitKill":         @(self.oneHitKill),
+        @"towerGodMode":       @(self.towerGodMode),
+        @"enemyZeroAtk":       @(self.enemyZeroAtk),
+        @"enemyFreeze":        @(self.enemyFreeze),
+        @"deleteEnemyProj":    @(self.deleteEnemyProj),
+        @"antiFreeze":         @(self.antiFreeze),
+        @"alwaysUnitUlt":      @(self.alwaysUnitUlt),
+        @"megaKnockback":      @(self.megaKnockback),
+        @"superArmor":         @(self.superArmor),
+        @"noCooldown":         @(self.noCooldown),
+        @"autoCastSkills":     @(self.autoCastSkills),
+
+        @"turretAutoAim":      @(self.turretAutoAim),
+        @"turretAutoFire":     @(self.turretAutoFire),
+        @"turretRapidFire":    @(self.turretRapidFire),
+        @"turretMultiShot":    @(self.turretMultiShot),
+        @"infiniteArrows":     @(self.infiniteArrows),
+        @"turretDmgMult":      @(self.turretDmgMult),
+        @"disableEnemyTurret": @(self.disableEnemyTurret),
+        @"permSpecStorm":      @(self.permSpecStorm),
+
+        @"freeManaSpawn":      @(self.freeManaSpawn),
+        @"zeroManaCost":       @(self.zeroManaCost),
+        @"lockEnemyMana":      @(self.lockEnemyMana),
+        @"noUnitCooldown":     @(self.noUnitCooldown),
+        @"doubleSpawn":        @(self.doubleSpawn),
+        @"spawnShield":        @(self.spawnShield),
+        @"noUnitLimit":        @(self.noUnitLimit),
+        @"autoSpamUnits":      @(self.autoSpamUnits),
+        @"allCombatAuras":     @(self.allCombatAuras),
+        @"permSkillBuffs":     @(self.permSkillBuffs),
+        @"targetDeckSlot":     @(self.targetDeckSlot),
+        @"unitMaxLevel":       @(self.unitMaxLevel),
+        @"unitMaxEnchant":     @(self.unitMaxEnchant),
+        @"unitMaxGiant":       @(self.unitMaxGiant),
+        @"unitMaxPet":         @(self.unitMaxPet),
+        @"swap7StarUnit":      @(self.swap7StarUnit),
+        @"sevenStarIndex":     @(self.sevenStarIndex),
+
+        @"gameSpeed":          @(self.gameSpeed),
+        @"cameraZoom":         @(self.cameraZoom),
+        @"allyVisualScale":    @(self.allyVisualScale),
+        @"unlock60Fps":        @(self.unlock60Fps),
+        @"skipAnimation":      @(self.skipAnimation),
+        @"miniEnemies":        @(self.miniEnemies),
+        @"autoWinFarm":        @(self.autoWinFarm),
+        @"verboseNetLog":      @(self.verboseNetLog)
     };
     NSError *err = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:&err];
@@ -167,38 +215,6 @@
         return;
     }
     [data writeToFile:[self configPath] atomically:YES];
-}
-
-- (BOOL)isUnitLocked:(NSInteger)unitId {
-    return [self.lockedUnitIds containsObject:@(unitId)];
-}
-
-- (void)toggleUnitLock:(NSInteger)unitId {
-    NSNumber *key = @(unitId);
-    if ([self.lockedUnitIds containsObject:key]) {
-        [self.lockedUnitIds removeObject:key];
-        CW3LogInfo(@"LOCK", @"Unlocked unit ID=%ld", (long)unitId);
-    } else {
-        [self.lockedUnitIds addObject:key];
-        CW3LogInfo(@"LOCK", @"Locked unit ID=%ld", (long)unitId);
-    }
-    [self save];
-}
-
-- (BOOL)isSkillLocked:(NSInteger)skillId {
-    return [self.lockedSkillIds containsObject:@(skillId)];
-}
-
-- (void)toggleSkillLock:(NSInteger)skillId {
-    NSNumber *key = @(skillId);
-    if ([self.lockedSkillIds containsObject:key]) {
-        [self.lockedSkillIds removeObject:key];
-        CW3LogInfo(@"LOCK", @"Unlocked skill ID=%ld", (long)skillId);
-    } else {
-        [self.lockedSkillIds addObject:key];
-        CW3LogInfo(@"LOCK", @"Locked skill ID=%ld", (long)skillId);
-    }
-    [self save];
 }
 
 @end

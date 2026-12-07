@@ -65,7 +65,7 @@ static void hook_didFinishLaunching(id self, SEL _cmd, UIApplication *applicatio
     attachMenuIfPossible(self);
 }
 
-// 2. bzGameMainView::mainLoop (Instant Mana + GameSpeed + Combat Tick)
+// 2. bzGameMainView::mainLoop (Instant Mana + GameSpeed + Combat/Turret/Army Tick)
 static void (*orig_mainLoop)(id, SEL) = nullptr;
 static void hook_mainLoop(id self, SEL _cmd) {
     [[CW3Hooks shared] onMainLoopBeforeTick:self];
@@ -73,13 +73,17 @@ static void hook_mainLoop(id self, SEL _cmd) {
     [[CW3Hooks shared] onMainLoopAfterTick:self];
 }
 
-// 3. bzAniSprite::update: (Skip Animation)
+// 3. bzAniSprite::update: (Skip Animation — fast direct ivar lookup for `loop` at +0x2c)
+static ptrdiff_t g_aniLoopIvarOff = -1;
 static void (*orig_aniUpdate)(id, SEL, float) = nullptr;
 static void hook_aniUpdate(id self, SEL _cmd, float dt) {
     if ([CW3Config shared].skipAnimation) {
-        BOOL loop = NO;
-        @try { loop = [[self valueForKey:@"loop"] boolValue]; } @catch (NSException *ignored) {}
-        if (!loop) {
+        if (g_aniLoopIvarOff < 0) {
+            Ivar iv = class_getInstanceVariable(object_getClass(self), "loop");
+            g_aniLoopIvarOff = iv ? ivar_getOffset(iv) : 0x2c;
+        }
+        bool isLoop = *(bool *)((uintptr_t)(__bridge void *)self + (uintptr_t)g_aniLoopIvarOff);
+        if (!isLoop) {
             if (orig_aniUpdate) orig_aniUpdate(self, _cmd, 999.0f);
             return;
         }
@@ -91,7 +95,15 @@ static void hook_aniUpdate(id self, SEL _cmd, float dt) {
 static void (*orig_sockSend)(id, SEL, const void *, int) = nullptr;
 static void hook_sockSend(id self, SEL _cmd, const void *buf, int len) {
     if ([CW3Config shared].verboseNetLog) {
-        CW3LogNet(@"SOCK", @"ClinetConnector::Send(len=%d)", len);
+        if (buf && len > 0) {
+            const uint8_t *b = (const uint8_t *)buf;
+            int n = len < 12 ? len : 12;
+            NSMutableString *hex = [NSMutableString stringWithCapacity:n * 3];
+            for (int i = 0; i < n; i++) [hex appendFormat:@"%02x ", b[i]];
+            CW3LogNet(@"SOCK", @"Send(len=%d): %@", len, hex);
+        } else {
+            CW3LogNet(@"SOCK", @"Send(len=%d)", len);
+        }
     }
     if (orig_sockSend) orig_sockSend(self, _cmd, buf, len);
 }
@@ -111,15 +123,14 @@ static void cw3client_init(void) {
         cw3_hookMethod("BrickKeeperAppDelegate", @selector(applicationDidFinishLaunching:),
                        (IMP)hook_didFinishLaunching, (IMP *)&orig_didFinishLaunching, @"Menu attach");
         cw3_hookMethod("bzGameMainView", @selector(mainLoop),
-                       (IMP)hook_mainLoop, (IMP *)&orig_mainLoop, @"GameSpeed + Combat tick");
+                       (IMP)hook_mainLoop, (IMP *)&orig_mainLoop, @"GameSpeed + Combat/Turret tick");
         cw3_hookMethod("bzAniSprite", @selector(update:),
-                       (IMP)hook_aniUpdate, (IMP *)&orig_aniUpdate, @"Skip Animation");
+                       (IMP)hook_aniUpdate, (IMP *)&orig_aniUpdate, @"Skip Animation (fast ivar)");
         cw3_hookMethod("ClinetConnector", @selector(Send:length:),
                        (IMP)hook_sockSend, (IMP *)&orig_sockSend, @"Socket Send logger");
         cw3_hookMethod("ClinetConnector", @selector(OnError),
                        (IMP)hook_sockError, (IMP *)&orig_sockError, @"Socket Error logger");
 
-        // Fallback observer in case launch hook fired before dylib constructor
         [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]
@@ -127,6 +138,6 @@ static void cw3client_init(void) {
             attachMenuIfPossible([UIApplication sharedApplication].delegate);
         }];
 
-        CW3LogInfo(@"CTOR", @"CW3Client (No-Substrate Pure ObjC) initialized cleanly");
+        CW3LogInfo(@"CTOR", @"CW3Client v3.0 ULTIMATE (No-Substrate Pure ObjC) initialized");
     }
 }

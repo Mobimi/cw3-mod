@@ -7,12 +7,52 @@
 #include <string.h>
 
 typedef void *(*fn_state_mgr_update_t)(void *stateMgr, float dt);
-typedef void *(*fn_send_net_cmd_t)(void *gameState, int32_t cmdId);
 typedef float *(*fn_enc_float_ptr_t)(void *encFloatObj);
 typedef int32_t *(*fn_enc_int_ptr_t)(void *encIntObj);
 typedef void (*fn_enc_int_set_t)(void *encIntObj, int32_t *valPtr);
 typedef int64_t (*fn_spawn_player_unit_t)(void *gameState, int32_t slotPlus4, int32_t mode);
 typedef void (*fn_use_skill_t)(void *gameState, int32_t entityIdx, int32_t skillIdx);
+
+// ============================================================================
+// Safe EncryptedInt / EncryptedFloat helpers (verified vtable layouts)
+// ============================================================================
+
+static bool readEncryptedIntAt(uintptr_t objAddr, size_t vtableOff, int32_t &outVal) {
+    if (!objAddr) return false;
+    uintptr_t vtable = 0, fnAddr = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(objAddr, vtable) || vtable < 0x100000000ULL) return false;
+    if (!CW3Offsets::safeRead<uintptr_t>(vtable + vtableOff, fnAddr) || fnAddr < 0x100000000ULL) return false;
+    fn_enc_int_ptr_t getPtr = (fn_enc_int_ptr_t)fnAddr;
+    int32_t *pVal = getPtr((void *)objAddr);
+    if (!pVal) return false;
+    return CW3Offsets::safeRead<int32_t>((uintptr_t)pVal, outVal);
+}
+
+static bool writeEncryptedIntPtr16(uintptr_t objAddr, int32_t value, bool onlyIfLess, bool onlyIfGreater) {
+    if (!objAddr) return false;
+    uintptr_t vtable = 0, fnAddr = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(objAddr, vtable) || vtable < 0x100000000ULL) return false;
+    if (!CW3Offsets::safeRead<uintptr_t>(vtable + 16, fnAddr) || fnAddr < 0x100000000ULL) return false;
+    fn_enc_int_ptr_t getPtr = (fn_enc_int_ptr_t)fnAddr;
+    int32_t *pVal = getPtr((void *)objAddr);
+    if (!pVal) return false;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>((uintptr_t)pVal, cur)) return false;
+    if (onlyIfLess && cur >= value) return false;
+    if (onlyIfGreater && cur <= value) return false;
+    return CW3Offsets::safeWrite<int32_t>((uintptr_t)pVal, value);
+}
+
+static bool writeEncryptedIntSet48(uintptr_t objAddr, int32_t value) {
+    if (!objAddr) return false;
+    uintptr_t vtable = 0, setAddr = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(objAddr, vtable) || vtable < 0x100000000ULL) return false;
+    if (!CW3Offsets::safeRead<uintptr_t>(vtable + 48, setAddr) || setAddr < 0x100000000ULL) return false;
+    fn_enc_int_set_t setFn = (fn_enc_int_set_t)setAddr;
+    int32_t v = value;
+    setFn((void *)objAddr, &v);
+    return true;
+}
 
 static void writeEncryptedFloat(uintptr_t objAddr, float value, bool onlyIfLess, bool onlyIfGreater) {
     if (!objAddr) return;
@@ -29,6 +69,93 @@ static void writeEncryptedFloat(uintptr_t objAddr, float value, bool onlyIfLess,
     CW3Offsets::safeWrite<float>((uintptr_t)pVal, value);
 }
 
+static void setSpecSkillActive(uintptr_t gs, size_t idx, int32_t active, int32_t timer) {
+    uintptr_t base = gs + CW3Offsets::GS_OFF_SPEC_SKILL_BASE + idx * 8;
+    CW3Offsets::safeWrite<int32_t>(base, active);
+    CW3Offsets::safeWrite<int32_t>(base + 4, timer);
+}
+
+static void ensureSpecStarCap(uintptr_t gs, size_t idx, int32_t minStars) {
+    uintptr_t capObj = gs + CW3Offsets::GS_OFF_SPEC_DEF_BASE + idx * CW3Offsets::SPEC_DEF_STRIDE;
+    int32_t cur = 0;
+    if (readEncryptedIntAt(capObj, 40, cur) && cur < minStars) {
+        writeEncryptedIntSet48(capObj, minStars);
+    }
+}
+
+static BOOL isHeroGunnerMode(int32_t bMode) {
+    return (bMode == 33 || bMode == 39 || bMode == 41 || bMode == 131);
+}
+
+// ============================================================================
+// Runtime state & per-battle backups (clean restore on OFF or scene change)
+// ============================================================================
+
+static CW3RuntimeSnapshot g_snap = {0};
+static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {0};
+static int64_t g_allyBaseMaxHp[CW3Offsets::ENTITY_COUNT] = {0};
+static float   g_allyAppliedHpMult[CW3Offsets::ENTITY_COUNT] = {0};
+static float   g_prevAllyPosX[CW3Offsets::ENTITY_COUNT] = {0};
+static float   g_frozenEnemyPosX[CW3Offsets::ENTITY_COUNT] = {0};
+
+static float   g_savedWorldScale = 0.0f;
+static float   g_savedTurretDmg = -1.0f;
+static float   g_savedTurretRate = -999.0f;
+static int32_t g_savedTurretSplit = -1;
+static int32_t g_savedFps = 0;
+
+static bool    g_deckBackupValid = false;
+static int32_t g_savedDeckDefIds[CW3Offsets::BATTLE_DECK_SLOTS] = {-1, -1, -1, -1, -1, -1, -1};
+static bool    g_sevenStarScanned = false;
+static int32_t g_sevenStarDefIds[256] = {0};
+static int32_t g_sevenStarCount = 0;
+
+static uint32_t g_battleTicks = 0;
+static size_t   g_autoSpawnCursor = 0;
+static bool     g_inSpeedLoop = false;
+static ptrdiff_t g_stateMgrIvarOff = -1;
+
+static void resetPerBattleBackups(void) {
+    memset(g_prevEnemyHp, 0, sizeof(g_prevEnemyHp));
+    memset(g_allyBaseMaxHp, 0, sizeof(g_allyBaseMaxHp));
+    memset(g_allyAppliedHpMult, 0, sizeof(g_allyAppliedHpMult));
+    memset(g_prevAllyPosX, 0, sizeof(g_prevAllyPosX));
+    memset(g_frozenEnemyPosX, 0, sizeof(g_frozenEnemyPosX));
+    g_savedWorldScale = 0.0f;
+    g_savedTurretDmg = -1.0f;
+    g_savedTurretRate = -999.0f;
+    g_savedTurretSplit = -1;
+    g_deckBackupValid = false;
+    g_battleTicks = 0;
+}
+
+static void scanSevenStarUnitsIfNeeded(uintptr_t gs) {
+    if (!gs || g_sevenStarScanned) return;
+    int32_t found = 0;
+    for (int32_t defId = 1; defId < (int32_t)CW3Offsets::UNITDEF_SCAN_MAX && found < 256; defId++) {
+        uintptr_t ubase = gs + CW3Offsets::GS_OFF_UNITDEF_TABLE + (size_t)defId * CW3Offsets::UNITDEF_STRIDE;
+        int32_t starGrade = 0;
+        if (!readEncryptedIntAt(ubase + CW3Offsets::UNITDEF_OFF_STAR_GRADE, 40, starGrade)) continue;
+        if (starGrade != 7) continue;
+
+        int32_t spriteId = 0;
+        if (!readEncryptedIntAt(ubase + CW3Offsets::UNITDEF_OFF_SPRITE_ID, 40, spriteId)) continue;
+        if (spriteId <= 0 || spriteId >= 2000) continue;
+
+        int32_t animCheck = 0;
+        if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_ANIM_TABLE + (size_t)spriteId * CW3Offsets::ANIM_TABLE_STRIDE, animCheck)) continue;
+        if (animCheck <= 0) continue;
+
+        g_sevenStarDefIds[found++] = defId;
+    }
+    if (found > 0) {
+        g_sevenStarCount = found;
+        g_sevenStarScanned = true;
+        g_snap.sevenStarCount = found;
+        CW3LogInfo(@"DECK", @"Scanned UnitDef table: found %d valid 7-star units (first=%d)", found, g_sevenStarDefIds[0]);
+    }
+}
+
 static void applyInstantFullMana(uintptr_t gs) {
     writeEncryptedFloat(gs + CW3Offsets::GS_OFF_PLAYER_MANA, 99999.0f, true, false);
 }
@@ -37,23 +164,15 @@ static void applyLockEnemyMana(uintptr_t gs) {
     writeEncryptedFloat(gs + CW3Offsets::GS_OFF_ENEMY_MANA, 0.0f, false, true);
 }
 
-static void applyInfiniteGunnerArrows(uintptr_t gs) {
+static void applyNoUnitCooldown(uintptr_t gs) {
     if (!gs) return;
-    uintptr_t arrowObj = gs + CW3Offsets::GS_OFF_GUNNER_ARROWS;
-    uintptr_t vtable = 0, fnAddr = 0;
-    if (!CW3Offsets::safeRead<uintptr_t>(arrowObj, vtable) || vtable < 0x100000000ULL) return;
-    if (!CW3Offsets::safeRead<uintptr_t>(vtable + 16, fnAddr) || fnAddr < 0x100000000ULL) return;
-    fn_enc_int_ptr_t getPtr = (fn_enc_int_ptr_t)fnAddr;
-    int32_t *pArrows = getPtr((void *)arrowObj);
-    if (pArrows) {
-        int32_t cur = 0;
-        if (CW3Offsets::safeRead<int32_t>((uintptr_t)pArrows, cur) && cur < 999) {
-            CW3Offsets::safeWrite<int32_t>((uintptr_t)pArrows, 999);
-        }
+    for (size_t slot = 0; slot < CW3Offsets::UNIT_COOLDOWN_SLOTS; slot++) {
+        uintptr_t cdObj = gs + CW3Offsets::GS_OFF_UNIT_COOLDOWNS + slot * CW3Offsets::UNIT_COOLDOWN_STRIDE;
+        writeEncryptedIntSet48(cdObj, 0);
     }
 }
 
-static void applyPermanentSkillBuffs(uintptr_t gs) {
+static void applyHeroSkillBuffs(uintptr_t gs) {
     static const int kBuffIds[] = {2, 3, 4, 5, 6, 8, 9, 12, 16};
     for (size_t i = 0; i < sizeof(kBuffIds) / sizeof(kBuffIds[0]); i++) {
         int id = kBuffIds[i];
@@ -65,75 +184,170 @@ static void applyPermanentSkillBuffs(uintptr_t gs) {
 }
 
 static void applyPermanentSpecStorm(uintptr_t gs) {
-    // Keep any already-active player special skill (idx 15..26) running continuously
     for (size_t idx = 15; idx <= 26; idx++) {
         uintptr_t base = gs + CW3Offsets::GS_OFF_SPEC_SKILL_BASE + idx * 8;
         int32_t active = 0, timer = 0;
         if (CW3Offsets::safeRead<int32_t>(base, active) && active == 1) {
             if (CW3Offsets::safeRead<int32_t>(base + 4, timer) && timer < 120) {
-                CW3Offsets::safeWrite<int32_t>(base + 4, 180);
+                CW3Offsets::safeWrite<int32_t>(base + 4, 240);
             }
         }
     }
 }
 
-static void applyNoUnitCooldown(uintptr_t gs) {
-    if (!gs) return;
-    int32_t zero = 0;
-    for (size_t slot = 0; slot < CW3Offsets::UNIT_COOLDOWN_SLOTS; slot++) {
-        uintptr_t cdObj = gs + CW3Offsets::GS_OFF_UNIT_COOLDOWNS + slot * CW3Offsets::UNIT_COOLDOWN_STRIDE;
-        uintptr_t vtable = 0;
-        uintptr_t setAddr = 0;
-        if (!CW3Offsets::safeRead<uintptr_t>(cdObj, vtable) || vtable < 0x100000000ULL) continue;
-        if (!CW3Offsets::safeRead<uintptr_t>(vtable + 48, setAddr) || setAddr < 0x100000000ULL) continue;
-        fn_enc_int_set_t setFn = (fn_enc_int_set_t)setAddr;
-        setFn((void *)cdObj, &zero);
+static void applyAllCombatAuras(uintptr_t gs) {
+    // Verified native player aura indices: 3=ATK+30%, 6=SPD+50%, 9=DEF, 33=Crit/Bonus, 49=ManaRegen, 61=ManaLeech
+    static const size_t kAuraIds[] = {3, 6, 9, 33, 49, 61};
+    for (size_t i = 0; i < sizeof(kAuraIds) / sizeof(kAuraIds[0]); i++) {
+        setSpecSkillActive(gs, kAuraIds[i], 1, 300);
+    }
+}
+
+static void applyTurretModifiers(uintptr_t gs, CW3Config *cfg) {
+    if (cfg.turretAutoAim) {
+        CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_AUTO_BATTLE, 1);
+    }
+    if (cfg.turretAutoFire) {
+        CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_PLAYER_TURRET_FIRE, 1);
+    }
+    if (cfg.infiniteArrows) {
+        setSpecSkillActive(gs, 27, 1, 300); // Native infinite turret ammo buff
+        writeEncryptedIntPtr16(gs + CW3Offsets::GS_OFF_GUNNER_ARROWS, 999, true, false);
+    }
+
+    // Turret fire-rate (GS + 2179672): used by BOTH Turret Rapid-Fire AND Attack Speed slider!
+    float curRate = 0.0f;
+    if (CW3Offsets::safeRead<float>(gs + CW3Offsets::GS_OFF_TURRET_FIRE_RATE, curRate) && curRate > -10.0f && curRate < 50.0f) {
+        if (g_savedTurretRate < -500.0f) {
+            g_savedTurretRate = curRate;
+        }
+        float desiredRate = g_savedTurretRate;
+        if (cfg.turretRapidFire) {
+            desiredRate = g_savedTurretRate + 15.0f; // clamps v40 to 2 frames = max machine-gun
+        } else if (cfg.attackSpeedMult > 1.01f) {
+            desiredRate = g_savedTurretRate + (cfg.attackSpeedMult - 1.0f) * 3.5f;
+        }
+        if (fabsf(curRate - desiredRate) > 0.05f) {
+            CW3Offsets::safeWrite<float>(gs + CW3Offsets::GS_OFF_TURRET_FIRE_RATE, desiredRate);
+        }
+    }
+
+    // Turret 5-way Multi-Shot + 1.5x DMG (Spec[45] + split level >= 3)
+    if (cfg.turretMultiShot) {
+        setSpecSkillActive(gs, 45, 1, 300);
+        int32_t curSplit = 0;
+        if (readEncryptedIntAt(gs + CW3Offsets::GS_OFF_TURRET_SPLIT_LV, 40, curSplit)) {
+            if (g_savedTurretSplit < 0) g_savedTurretSplit = curSplit;
+            if (curSplit < 3) writeEncryptedIntSet48(gs + CW3Offsets::GS_OFF_TURRET_SPLIT_LV, 3);
+        }
+    } else if (g_savedTurretSplit >= 0) {
+        writeEncryptedIntSet48(gs + CW3Offsets::GS_OFF_TURRET_SPLIT_LV, g_savedTurretSplit);
+        g_savedTurretSplit = -1;
+    }
+
+    // Turret Arrow DMG multiplier (GS + 2179664)
+    float curDmg = 0.0f;
+    if (CW3Offsets::safeRead<float>(gs + CW3Offsets::GS_OFF_TURRET_DMG, curDmg) && curDmg > 0.1f && curDmg < 1e9f) {
+        if (g_savedTurretDmg < 0.0f) {
+            g_savedTurretDmg = curDmg;
+        }
+        float desiredDmg = g_savedTurretDmg * fmaxf(1.0f, cfg.turretDmgMult);
+        if (fabsf(curDmg - desiredDmg) > 0.5f) {
+            CW3Offsets::safeWrite<float>(gs + CW3Offsets::GS_OFF_TURRET_DMG, desiredDmg);
+        }
+    }
+
+    // Disable Enemy Turret
+    if (cfg.disableEnemyTurret) {
+        CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_ENEMY_TURRET_FIRE, 0);
+        writeEncryptedIntPtr16(gs + CW3Offsets::GS_OFF_ENEMY_ARROWS, 0, false, true);
     }
 }
 
 static void applyBattleDeckBuffs(uintptr_t gs, CW3Config *cfg) {
-    if (!gs || (!cfg.unitMaxLevel && !cfg.unitMaxEnchant && !cfg.unitMaxGiant && !cfg.unitMaxPet)) return;
-    NSInteger target = cfg.targetDeckSlot; // 0 = all, 1..7 = slot
+    if (!gs) return;
+
+    // Backup original BattleDeck defIds once per battle before any 7-star swap
+    if (!g_deckBackupValid) {
+        bool anyValid = false;
+        for (size_t slot = 0; slot < CW3Offsets::BATTLE_DECK_SLOTS; slot++) {
+            uintptr_t unitBase = gs + CW3Offsets::GS_OFF_BATTLE_DECK + slot * CW3Offsets::BATTLE_DECK_STRIDE;
+            int32_t defId = -1;
+            if (CW3Offsets::safeRead<int32_t>(unitBase + CW3Offsets::DECK_OFF_UNIT_DEF_ID, defId) && defId >= 0 && defId <= 9999) {
+                g_savedDeckDefIds[slot] = defId;
+                anyValid = true;
+            } else {
+                g_savedDeckDefIds[slot] = -1;
+            }
+        }
+        if (anyValid) g_deckBackupValid = true;
+    }
+
+    if (cfg.swap7StarUnit) {
+        scanSevenStarUnitsIfNeeded(gs);
+    }
+
+    int32_t active7StarId = -1;
+    if (cfg.swap7StarUnit && g_sevenStarCount > 0) {
+        NSInteger idx = cfg.sevenStarIndex % g_sevenStarCount;
+        if (idx < 0) idx += g_sevenStarCount;
+        active7StarId = g_sevenStarDefIds[idx];
+        g_snap.current7StarDefId = active7StarId;
+    } else {
+        g_snap.current7StarDefId = -1;
+    }
+
+    NSInteger target = cfg.targetDeckSlot; // 0 = all, 1..7 = specific slot
     for (size_t slot = 0; slot < CW3Offsets::BATTLE_DECK_SLOTS; slot++) {
-        if (target > 0 && target != (NSInteger)(slot + 1)) continue;
         uintptr_t unitBase = gs + CW3Offsets::GS_OFF_BATTLE_DECK + slot * CW3Offsets::BATTLE_DECK_STRIDE;
+        int32_t origDef = g_deckBackupValid ? g_savedDeckDefIds[slot] : -1;
+        bool isTargetSlot = (target == 0 || target == (NSInteger)(slot + 1));
+
+        // 7-star in-battle swap (or clean restore when toggled OFF / slot changed)
+        if (g_deckBackupValid && origDef >= 0 && origDef <= 9999) {
+            if (cfg.swap7StarUnit && active7StarId > 0 && isTargetSlot) {
+                CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_UNIT_DEF_ID, active7StarId);
+            } else {
+                int32_t curDef = -1;
+                if (CW3Offsets::safeRead<int32_t>(unitBase + CW3Offsets::DECK_OFF_UNIT_DEF_ID, curDef) && curDef != origDef) {
+                    CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_UNIT_DEF_ID, origDef);
+                }
+            }
+        }
+
+        if (!isTargetSlot) continue;
+        if (!cfg.unitMaxLevel && !cfg.unitMaxEnchant && !cfg.unitMaxGiant && !cfg.unitMaxPet) continue;
+
         int32_t defId = -1;
         if (!CW3Offsets::safeRead<int32_t>(unitBase + CW3Offsets::DECK_OFF_UNIT_DEF_ID, defId)) continue;
         if (defId < 0 || defId > 9999) continue;
 
         if (cfg.unitMaxLevel) {
-            int32_t maxLv = 29;
-            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_LEVEL, maxLv);
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_LEVEL, 29);
         }
         if (cfg.unitMaxEnchant) {
-            int32_t maxEnch = 20;
-            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_ENCHANT, maxEnch);
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_ENCHANT, 20);
         }
         if (cfg.unitMaxGiant) {
-            int32_t giantVal = 5;
-            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_GIANT_GRADE, giantVal);
+            // FIXED: sub_10002B53C checks >= 100 and divides by 100 (500 = Giant Tier 5!)
+            int32_t curGiant = 0;
+            CW3Offsets::safeRead<int32_t>(unitBase + CW3Offsets::DECK_OFF_GIANT_GRADE, curGiant);
+            int32_t lowAttr = (curGiant > 0) ? (curGiant % 100) : 0;
+            int32_t giantTier5 = 500 + lowAttr;
+            if (curGiant != giantTier5) {
+                CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_GIANT_GRADE, giantTier5);
+            }
         }
         if (cfg.unitMaxPet) {
             int32_t petId = -1;
             CW3Offsets::safeRead<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_ID, petId);
             if (petId < 0 || ((uint32_t)petId >> 4) > 0x270) {
-                int32_t defaultPetId = 0;
-                CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_ID, defaultPetId);
+                CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_ID, 0);
             }
-            int32_t maxPetLv = 30;
-            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_LEVEL, maxPetLv);
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_PET_LEVEL, 30);
         }
     }
 }
-
-static CW3RuntimeSnapshot g_snap = {0};
-static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {0};
-static float   g_prevAllyPosX[CW3Offsets::ENTITY_COUNT] = {0};
-static float   g_frozenEnemyPosX[CW3Offsets::ENTITY_COUNT] = {0};
-static float   g_savedWorldScale = 0.0f;
-static size_t  g_autoSpawnCursor = 0;
-static bool    g_inSpeedLoop = false;
-static ptrdiff_t g_stateMgrIvarOff = -1;
 
 static void *readStateManagerFromView(id gameMainView) {
     if (!gameMainView) return nullptr;
@@ -163,16 +377,17 @@ static void *readStateManagerFromView(id gameMainView) {
 
 - (void)onMainLoopBeforeTick:(id)gameMainView {
     if (g_inSpeedLoop) return;
-    if (!g_snap.gameStatePtr) return;
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return;
     CW3Config *cfg = [CW3Config shared];
     if (cfg.freeManaSpawn) {
-        applyInstantFullMana(g_snap.gameStatePtr);
+        applyInstantFullMana(gs);
     }
     if (cfg.lockEnemyMana) {
-        applyLockEnemyMana(g_snap.gameStatePtr);
+        applyLockEnemyMana(gs);
     }
     if (cfg.infiniteArrows) {
-        applyInfiniteGunnerArrows(g_snap.gameStatePtr);
+        writeEncryptedIntPtr16(gs + CW3Offsets::GS_OFF_GUNNER_ARROWS, 999, true, false);
     }
 }
 
@@ -186,6 +401,9 @@ static void *readStateManagerFromView(id gameMainView) {
     if (CW3Offsets::safeRead<uintptr_t>((uintptr_t)stateMgr + CW3Offsets::SM_OFF_CURRENT_STATE, gs)) {
         if (gs != g_snap.gameStatePtr && gs > 0x100000000ULL) {
             g_snap.gameStatePtr = gs;
+            g_sevenStarScanned = false;
+            g_sevenStarCount = 0;
+            resetPerBattleBackups();
             CW3LogInfo(@"ENGINE", @"Captured GameState* = 0x%lx (pure ObjC)", (unsigned long)gs);
         }
     }
@@ -221,25 +439,48 @@ static void *readStateManagerFromView(id gameMainView) {
     CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_BATTLE_MODE, bMode);
     if (sceneId != g_snap.sceneId) {
         CW3LogInfo(@"SCENE", @"Scene changed: %d -> %d (battleMode=%d)", g_snap.sceneId, sceneId, bMode);
-        memset(g_prevEnemyHp, 0, sizeof(g_prevEnemyHp));
-        memset(g_prevAllyPosX, 0, sizeof(g_prevAllyPosX));
-        memset(g_frozenEnemyPosX, 0, sizeof(g_frozenEnemyPosX));
-        g_savedWorldScale = 0.0f;
+        resetPerBattleBackups();
     }
     g_snap.sceneId = sceneId;
     g_snap.battleMode = bMode;
 
     CW3Config *cfg = [CW3Config shared];
 
-    // Check if an actual battle is running (Player Tower Entity[0] active with valid HP)
+    // Unlock 60 FPS (global — works in menus and battle!)
+    int32_t curFps = 0;
+    if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_CUR_FPS, curFps) && curFps > 0 && curFps <= 120) {
+        if (cfg.unlock60Fps) {
+            if (g_savedFps == 0) g_savedFps = curFps;
+            if (curFps != 60) CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_REQ_FPS, 60);
+        } else if (g_savedFps > 0) {
+            CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_REQ_FPS, g_savedFps);
+            g_savedFps = 0;
+        }
+    }
+
+    // Check if an actual battle is running (Player Tower/Hero Entity[0] active with valid HP)
     uint8_t towerActive = 0;
     int64_t towerMaxHp = 0;
     CW3Offsets::safeRead<uint8_t>(gs + CW3Offsets::GS_OFF_ENTITY_POOL + CW3Offsets::ENT_OFF_ACTIVE, towerActive);
     CW3Offsets::safeRead<int64_t>(gs + CW3Offsets::GS_OFF_ENTITY_POOL + CW3Offsets::ENT_OFF_MAX_HP, towerMaxHp);
     BOOL inBattle = (towerActive != 0 && towerMaxHp > 0);
 
-    // 1. Cooldowns, Limits, Freeze Timers, Buffs & Camera Zoom
-    if (cfg.noCooldown || cfg.gunnerOverdrive) {
+    if (inBattle) {
+        if (!g_inSpeedLoop) g_battleTicks++;
+        if (!g_sevenStarScanned && (g_snap.tickCount % 30 == 0)) {
+            scanSevenStarUnitsIfNeeded(gs);
+        }
+    } else {
+        g_battleTicks = 0;
+    }
+
+    // Auto-Win Farm: triggers once ~3s after battle starts so server/stage init finishes cleanly
+    if (inBattle && cfg.autoWinFarm && !g_inSpeedLoop && g_battleTicks == 90) {
+        [self instantWinBattle];
+    }
+
+    // 1. Cooldowns, Limits, Native Buffs, Turret & Camera Zoom
+    if (cfg.noCooldown) {
         uintptr_t cdBase = gs + CW3Offsets::GS_OFF_SKILL_COOLDOWNS;
         for (size_t i = 0; i < CW3Offsets::SKILL_COOLDOWN_INTS; i++) {
             int32_t cd = 0;
@@ -263,13 +504,47 @@ static void *readStateManagerFromView(id gameMainView) {
             CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_PLAYER_FREEZE_TMR, 0);
         }
     }
-    if (inBattle && cfg.permSkillBuffs && (g_snap.tickCount % 15 == 0)) {
-        applyPermanentSkillBuffs(gs);
+    if (inBattle && cfg.alwaysUnitUlt) {
+        // Zero all 7 player unit active skill cooldown slots (GS + 2366560, stride 8)
+        for (size_t slot = 0; slot < CW3Offsets::BATTLE_DECK_SLOTS; slot++) {
+            uintptr_t cdAddr = gs + CW3Offsets::GS_OFF_UNIT_SKILL_CDS + slot * 8;
+            int32_t cd = 0;
+            if (CW3Offsets::safeRead<int32_t>(cdAddr, cd) && cd > 0) {
+                CW3Offsets::safeWrite<int32_t>(cdAddr, 0);
+            }
+        }
     }
-    if (inBattle && cfg.permSpecStorm && (g_snap.tickCount % 10 == 0)) {
-        applyPermanentSpecStorm(gs);
+
+    // Native Special Skill Buffs (paced every 10-15 ticks)
+    if (inBattle && (g_snap.tickCount % 12 == 0)) {
+        if (cfg.allCombatAuras) {
+            applyAllCombatAuras(gs);
+        }
+        if (cfg.doubleSpawn) {
+            ensureSpecStarCap(gs, 68, 7);
+            setSpecSkillActive(gs, 68, 1, 300);
+        }
+        if (cfg.zeroManaCost) {
+            ensureSpecStarCap(gs, 71, 7);
+            setSpecSkillActive(gs, 71, 1, 300);
+        }
+        if (cfg.spawnShield) {
+            ensureSpecStarCap(gs, 86, 7);
+            setSpecSkillActive(gs, 86, 1, 300);
+        }
+        if (cfg.permSkillBuffs && isHeroGunnerMode(bMode)) {
+            applyHeroSkillBuffs(gs);
+        }
+        if (cfg.permSpecStorm) {
+            applyPermanentSpecStorm(gs);
+        }
     }
-    if (g_snap.tickCount % 15 == 0) {
+
+    if (inBattle) {
+        applyTurretModifiers(gs, cfg);
+    }
+
+    if (inBattle && (g_snap.tickCount % 15 == 0)) {
         applyBattleDeckBuffs(gs, cfg);
     }
 
@@ -277,9 +552,7 @@ static void *readStateManagerFromView(id gameMainView) {
     if (fabsf(cfg.cameraZoom - 1.0f) > 0.02f) {
         float curScale = 0.0f;
         if (CW3Offsets::safeRead<float>(gs + CW3Offsets::GS_OFF_WORLD_SCALE, curScale) && curScale > 0.1f && curScale < 10.0f) {
-            if (g_savedWorldScale <= 0.1f) {
-                g_savedWorldScale = curScale;
-            }
+            if (g_savedWorldScale <= 0.1f) g_savedWorldScale = curScale;
             float desired = g_savedWorldScale * cfg.cameraZoom;
             if (fabsf(curScale - desired) > 0.01f) {
                 CW3Offsets::safeWrite<float>(gs + CW3Offsets::GS_OFF_WORLD_SCALE, desired);
@@ -306,8 +579,8 @@ static void *readStateManagerFromView(id gameMainView) {
         }
     }
 
-    // Auto-Cast Skills (paced every 30 ticks)
-    if (inBattle && cfg.autoCastSkills && !g_inSpeedLoop && (g_snap.tickCount % 30 == 0)) {
+    // Auto-Cast Skills: FIXED — only in Hero/Gunner modes (33, 39, 41, 131) where useSkill is valid!
+    if (inBattle && cfg.autoCastSkills && isHeroGunnerMode(bMode) && !g_inSpeedLoop && (g_snap.tickCount % 25 == 0)) {
         uintptr_t addrSkill = CW3Offsets::resolveAddress(CW3Offsets::RVA_SKILL_USE);
         uintptr_t probe = 0;
         if (CW3Offsets::safeRead<uintptr_t>(addrSkill, probe)) {
@@ -326,6 +599,10 @@ static void *readStateManagerFromView(id gameMainView) {
                           cfg.enemyFreeze ||
                           cfg.deleteEnemyProj ||
                           cfg.towerGodMode ||
+                          cfg.antiFreeze ||
+                          cfg.alwaysUnitUlt ||
+                          cfg.megaKnockback ||
+                          cfg.superArmor ||
                           (cfg.moveSpeedMult > 1.01f) ||
                           (cfg.attackSpeedMult > 1.01f) ||
                           (cfg.allyVisualScale > 1.05f) ||
@@ -341,6 +618,8 @@ static void *readStateManagerFromView(id gameMainView) {
         uint8_t active = 0;
         if (!CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_ACTIVE, active) || !active) {
             g_prevEnemyHp[i] = 0;
+            g_allyBaseMaxHp[i] = 0;
+            g_allyAppliedHpMult[i] = 0.0f;
             g_prevAllyPosX[i] = 0.0f;
             g_frozenEnemyPosX[i] = 0.0f;
             continue;
@@ -357,17 +636,69 @@ static void *readStateManagerFromView(id gameMainView) {
         BOOL isAlly = (team == CW3Offsets::ENT_TEAM_ALLY) || (i == 0);
         if (isAlly) {
             allies++;
+
+            // God Mode or FIXED Ally HP Multiplier (exact scaling from baseMaxHp, zero overflow)
             if (cfg.towerGodMode && maxHp > 0 && curHp < maxHp) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, maxHp);
-            } else if (cfg.hpMultiplier > 1.01f && etype == 1 && maxHp > 0 && curHp > 0 && curHp == maxHp) {
-                // shortcut: scales freshly spawned full-HP allies once until maxHP cap
-                int64_t boosted = (int64_t)((double)maxHp * (double)cfg.hpMultiplier);
-                if (boosted > maxHp && boosted < 100000000000LL) {
-                    CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, boosted);
-                    CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, boosted);
+                curHp = maxHp;
+            }
+            if (etype == 1 && maxHp > 0) {
+                if (g_allyBaseMaxHp[i] <= 0) {
+                    g_allyBaseMaxHp[i] = maxHp;
+                    g_allyAppliedHpMult[i] = 1.0f;
+                }
+                float desiredMult = fmaxf(1.0f, cfg.hpMultiplier);
+                if (fabsf(g_allyAppliedHpMult[i] - desiredMult) > 0.05f) {
+                    int64_t targetMax = (int64_t)((double)g_allyBaseMaxHp[i] * (double)desiredMult);
+                    if (targetMax > 0 && targetMax < 100000000000LL) {
+                        double ratio = (maxHp > 0) ? ((double)curHp / (double)maxHp) : 1.0;
+                        int64_t targetCur = (int64_t)(ratio * (double)targetMax);
+                        if (curHp > 0 && targetCur < 1) targetCur = 1;
+                        if (targetCur > targetMax) targetCur = targetMax;
+                        CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, targetMax);
+                        CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, targetCur);
+                        g_allyAppliedHpMult[i] = desiredMult;
+                    }
                 }
             }
 
+            // Full CC Immunity (clear Burn/Poison/Stun/Slow/Freeze status on allies)
+            if (cfg.antiFreeze && (etype == 1 || etype == 18 || i == 0)) {
+                int32_t stType = 0, slowDeb = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TYPE, stType) && stType != 0) {
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TYPE, 0);
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TIMER, 0);
+                }
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, slowDeb) && slowDeb == 2) {
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, 0);
+                }
+            }
+
+            // Always Unit Ult (zero passive/special attack cooldown at +272)
+            if (cfg.alwaysUnitUlt && etype == 1) {
+                int32_t pcd = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_PASSIVE_CD, pcd) && pcd > 0) {
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_PASSIVE_CD, 0);
+                }
+            }
+
+            // Mega Knockback (ally units + arrows + projectiles)
+            if (cfg.megaKnockback && (etype == 1 || etype == 2 || etype == 3)) {
+                int32_t kb = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_KB_POWER, kb) && kb < 999999) {
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_KB_POWER, 999999);
+                }
+            }
+
+            // Super Armor / Anti-Knockback (poise = 9999999)
+            if (cfg.superArmor && etype == 1) {
+                int32_t poise = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_KB_RESIST, poise) && poise < 9999999) {
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_KB_RESIST, 9999999);
+                }
+            }
+
+            // Move Speed multiplier (ally units)
             if (cfg.moveSpeedMult > 1.01f && etype == 1) {
                 float px = 0.0f;
                 if (CW3Offsets::safeRead<float>(ent + CW3Offsets::ENT_OFF_POS_X, px)) {
@@ -383,21 +714,26 @@ static void *readStateManagerFromView(id gameMainView) {
                 }
             }
 
-            if (cfg.attackSpeedMult > 1.01f && (etype == 1 || etype == 18 || i == 0)) {
-                int32_t extraSub = (int32_t)lroundf(cfg.attackSpeedMult - 1.0f);
-                if (extraSub < 1) extraSub = 1;
-                int32_t atkCd = 0;
-                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_COOLDOWN, atkCd) && atkCd > 0) {
-                    int32_t nextCd = (cfg.attackSpeedMult >= 4.9f) ? 0 : ((atkCd > extraSub) ? (atkCd - extraSub) : 0);
-                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_COOLDOWN, nextCd);
-                }
-                int32_t hitTmr = 0;
-                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_HIT_TIMER, hitTmr) && hitTmr > 1) {
-                    int32_t nextHit = (cfg.attackSpeedMult >= 4.9f) ? 0 : ((hitTmr > extraSub) ? (hitTmr - extraSub) : 0);
-                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ATK_HIT_TIMER, nextHit);
+            // FIXED Attack Speed (Unit + Hero/Gunner): advance ENT_OFF_ANIM_TICK (+60) during attack states 4 & 5!
+            // Never touches ENT_OFF_CUR_FRAME (+52), so curFrame steps cleanly 0->1->hitFrame->end with ZERO freezing!
+            if (cfg.attackSpeedMult > 1.01f && !g_inSpeedLoop && (etype == 1 || etype == 18 || i == 0)) {
+                int32_t animState = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_STATE, animState) &&
+                    (animState == 4 || animState == 5)) {
+                    int32_t slowDeb = 0;
+                    if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, slowDeb) && slowDeb == 2) {
+                        CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, 0);
+                    }
+                    int32_t animTick = 0;
+                    if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_TICK, animTick) && animTick >= 0 && animTick < 1000) {
+                        int32_t extra = (int32_t)lroundf(20.0f * (cfg.attackSpeedMult - 1.0f));
+                        if (extra < 1) extra = 1;
+                        CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_TICK, animTick + extra);
+                    }
                 }
             }
 
+            // Visual Scale (Ally Giant)
             if (cfg.allyVisualScale > 1.05f && etype == 1) {
                 float sx = 0.0f;
                 if (CW3Offsets::safeRead<float>(ent + CW3Offsets::ENT_OFF_SCALE_X, sx) && fabsf(sx - cfg.allyVisualScale) > 0.05f) {
@@ -407,23 +743,30 @@ static void *readStateManagerFromView(id gameMainView) {
             }
         } else {
             enemies++;
-            // Delete enemy projectiles / AoE effects mid-air
-            if (cfg.deleteEnemyProj && (etype == 16 || etype == 3)) {
-                uint8_t off = 0;
-                CW3Offsets::safeWrite<uint8_t>(ent + CW3Offsets::ENT_OFF_ACTIVE, off);
+
+            // Delete enemy arrows / projectiles / AoE mid-air
+            if (cfg.deleteEnemyProj && (etype == 2 || etype == 3 || etype == 16)) {
+                CW3Offsets::safeWrite<uint8_t>(ent + CW3Offsets::ENT_OFF_ACTIVE, 0);
                 continue;
             }
 
             // Enemy Zero Attack (1 DMG)
-            if (cfg.enemyZeroAtk && etype == 1) {
+            if (cfg.enemyZeroAtk && (etype == 1 || etype == 2 || etype == 3)) {
                 int64_t atk = 0;
                 if (CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_ATK, atk) && atk > 1) {
                     CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_ATK, (int64_t)1);
                 }
             }
 
-            // Enemy Freeze (lock posX)
+            // UPGRADED True Enemy Freeze: Native Freeze status (6 -> blocks attack in sub_10002A634!) + posX lock
             if (cfg.enemyFreeze && etype == 1) {
+                int32_t stType = 0, stTmr = 0;
+                CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TYPE, stType);
+                CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TIMER, stTmr);
+                if (stType != 6 || stTmr < 30) {
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TYPE, 6);
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TIMER, 120);
+                }
                 float px = 0.0f;
                 if (CW3Offsets::safeRead<float>(ent + CW3Offsets::ENT_OFF_POS_X, px)) {
                     if (g_frozenEnemyPosX[i] == 0.0f) {
@@ -445,14 +788,12 @@ static void *readStateManagerFromView(id gameMainView) {
                 }
             }
 
-            // Kill Aura (instant-kill enemy units), 1-Hit Kill (HP=1), or Damage Multiplier
+            // Kill Aura, 1-Hit Kill, or Damage Multiplier
             if (cfg.killAura && etype == 1 && curHp > 0) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, (int64_t)0);
-                curHp = 0;
                 g_prevEnemyHp[i] = 0;
             } else if (cfg.oneHitKill && etype == 1 && curHp > 1) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, (int64_t)1);
-                curHp = 1;
                 g_prevEnemyHp[i] = 1;
             } else if (cfg.damageMultiplier > 1.01f && curHp > 0) {
                 int64_t prev = g_prevEnemyHp[i];
@@ -472,6 +813,8 @@ static void *readStateManagerFromView(id gameMainView) {
     g_snap.activeEnemies = enemies;
 }
 
+#pragma mark - One-Tap Actions
+
 - (void)instantWinBattle {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs) return;
@@ -490,6 +833,29 @@ static void *readStateManagerFromView(id gameMainView) {
         }
     }
     CW3LogInfo(@"ACTION", @"Instant Win triggered (enemy towers zeroed=%d)", destroyed);
+}
+
+- (void)healAllAllies {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return;
+    uintptr_t poolBase = gs + CW3Offsets::GS_OFF_ENTITY_POOL;
+    int healed = 0;
+    for (size_t i = 0; i < CW3Offsets::ENTITY_COUNT; i++) {
+        uintptr_t ent = poolBase + i * CW3Offsets::ENTITY_STRIDE;
+        uint8_t active = 0, team = 0;
+        if (!CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_ACTIVE, active) || !active) continue;
+        CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_TEAM, team);
+        if (team == CW3Offsets::ENT_TEAM_ALLY || i == 0) {
+            int64_t maxHp = 0;
+            if (CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, maxHp) && maxHp > 0) {
+                CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, maxHp);
+                CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TYPE, 0);
+                CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_STATUS_TIMER, 0);
+                healed++;
+            }
+        }
+    }
+    CW3LogInfo(@"ACTION", @"Healed all allies & tower (count=%d)", healed);
 }
 
 - (void)pushbackEnemies {
@@ -517,17 +883,56 @@ static void *readStateManagerFromView(id gameMainView) {
     CW3LogInfo(@"ACTION", @"Pushback Enemies triggered (pushed=%d)", pushed);
 }
 
-- (void)triggerMeteorStorm {
+- (void)pullEnemiesFront {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs) return;
-    // Activate player Special Skills #15 (Meteor), #18 (Heavy AoE), #19 (Barrage) for 180 frames
-    static const size_t kStormIds[] = {15, 18, 19};
-    for (size_t k = 0; k < sizeof(kStormIds) / sizeof(kStormIds[0]); k++) {
-        uintptr_t base = gs + CW3Offsets::GS_OFF_SPEC_SKILL_BASE + kStormIds[k] * 8;
-        CW3Offsets::safeWrite<int32_t>(base, 1);
-        CW3Offsets::safeWrite<int32_t>(base + 4, 180);
+    float towerX = 0.0f, worldScale = 1.0f;
+    CW3Offsets::safeRead<float>(gs + CW3Offsets::GS_OFF_ENTITY_POOL + CW3Offsets::ENT_OFF_POS_X, towerX);
+    CW3Offsets::safeRead<float>(gs + CW3Offsets::GS_OFF_WORLD_SCALE, worldScale);
+    if (worldScale < 0.1f || worldScale > 10.0f) worldScale = 1.0f;
+    float targetX = towerX + 260.0f * worldScale;
+
+    uintptr_t poolBase = gs + CW3Offsets::GS_OFF_ENTITY_POOL;
+    int pulled = 0;
+    for (size_t i = 1; i < CW3Offsets::ENTITY_COUNT; i++) {
+        uintptr_t ent = poolBase + i * CW3Offsets::ENTITY_STRIDE;
+        uint8_t active = 0, team = 0;
+        int32_t etype = 0;
+        if (!CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_ACTIVE, active) || !active) continue;
+        CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_TEAM, team);
+        CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_TYPE, etype);
+        if (team == CW3Offsets::ENT_TEAM_ENEMY && etype == 1) {
+            CW3Offsets::safeWrite<float>(ent + CW3Offsets::ENT_OFF_POS_X, targetX);
+            g_frozenEnemyPosX[i] = targetX;
+            pulled++;
+        }
     }
-    CW3LogInfo(@"ACTION", @"Meteor Storm triggered (skills #15, #18, #19)");
+    CW3LogInfo(@"ACTION", @"Pulled enemies to front x=%.1f (count=%d)", targetX, pulled);
+}
+
+- (void)triggerStormPreset:(NSInteger)preset {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return;
+    if (preset == 0) {
+        // Meteor Storm (#15 Meteor Rain, #18 Giant Meteor, #19 Heavy Barrage)
+        setSpecSkillActive(gs, 15, 1, 240);
+        setSpecSkillActive(gs, 18, 1, 240);
+        setSpecSkillActive(gs, 19, 1, 240);
+        CW3LogInfo(@"ACTION", @"Triggered Meteor Storm (#15, #18, #19)");
+    } else if (preset == 1) {
+        // Lightning & Ice Storm (#16, #20, #24, #25)
+        setSpecSkillActive(gs, 16, 1, 240);
+        setSpecSkillActive(gs, 20, 1, 240);
+        setSpecSkillActive(gs, 24, 1, 240);
+        setSpecSkillActive(gs, 25, 1, 240);
+        CW3LogInfo(@"ACTION", @"Triggered Lightning & Ice Storm (#16, #20, #24, #25)");
+    } else {
+        // Apocalypse: ALL 12 player special storms simultaneously (#15..#26)!
+        for (size_t idx = 15; idx <= 26; idx++) {
+            setSpecSkillActive(gs, idx, 1, 240);
+        }
+        CW3LogInfo(@"ACTION", @"Triggered APOCALYPSE (ALL 12 storms #15..#26)");
+    }
 }
 
 - (void)resetCameraZoom {
@@ -541,21 +946,36 @@ static void *readStateManagerFromView(id gameMainView) {
     CW3LogInfo(@"ACTION", @"Camera Zoom reset to 1.0x");
 }
 
-- (BOOL)dispatchNetCommand:(int32_t)cmdId reason:(NSString *)reason {
-    uintptr_t addrNet = CW3Offsets::resolveAddress(CW3Offsets::RVA_GAMESTATE_NETCMD);
-    uintptr_t probe = 0;
-    if (!g_snap.gameStatePtr || !CW3Offsets::safeRead<uintptr_t>(addrNet, probe)) {
-        CW3LogErr(@"NET", @"Cannot dispatch cmd 0x%x (%@): gs=0x%lx",
-                  cmdId, reason, (unsigned long)g_snap.gameStatePtr);
-        return NO;
+- (void)restoreOriginalDeckIfNeeded {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || !g_deckBackupValid) return;
+    for (size_t slot = 0; slot < CW3Offsets::BATTLE_DECK_SLOTS; slot++) {
+        if (g_savedDeckDefIds[slot] >= 0) {
+            uintptr_t unitBase = gs + CW3Offsets::GS_OFF_BATTLE_DECK + slot * CW3Offsets::BATTLE_DECK_STRIDE;
+            CW3Offsets::safeWrite<int32_t>(unitBase + CW3Offsets::DECK_OFF_UNIT_DEF_ID, g_savedDeckDefIds[slot]);
+        }
     }
-    g_snap.lastNetCmdId = cmdId;
-    CW3LogNet(@"QOL", @"Dispatching cmd 0x%x (%@)", cmdId, reason);
-    fn_send_net_cmd_t fnNet = (fn_send_net_cmd_t)addrNet;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        fnNet((void *)g_snap.gameStatePtr, cmdId);
-    });
-    return YES;
+    g_snap.current7StarDefId = -1;
+}
+
+- (void)step7StarUnit:(NSInteger)delta {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (gs && !g_sevenStarScanned) {
+        scanSevenStarUnitsIfNeeded(gs);
+    }
+    CW3Config *cfg = [CW3Config shared];
+    if (g_sevenStarCount > 0) {
+        NSInteger next = (cfg.sevenStarIndex + delta) % g_sevenStarCount;
+        if (next < 0) next += g_sevenStarCount;
+        cfg.sevenStarIndex = next;
+        g_snap.current7StarDefId = g_sevenStarDefIds[next];
+    } else {
+        cfg.sevenStarIndex = MAX(0, cfg.sevenStarIndex + delta);
+    }
+    [cfg save];
+    if (gs && cfg.swap7StarUnit) {
+        applyBattleDeckBuffs(gs, cfg);
+    }
 }
 
 - (CW3RuntimeSnapshot)snapshot {

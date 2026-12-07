@@ -6,59 +6,63 @@
 + (instancetype)shared;
 - (void)load;
 - (void)save;
+- (void)resetAll;
 
-// Engine & World
-@property (nonatomic, assign) float gameSpeed;        // 1.0 .. 5.0
-@property (nonatomic, assign) BOOL skipAnimation;
-@property (nonatomic, assign) float cameraZoom;       // 0.6 .. 1.6 (1.0 = default untouched)
-
-// Combat
+// === Combat ===
 @property (nonatomic, assign) float damageMultiplier; // 1.0 .. 100.0
 @property (nonatomic, assign) float hpMultiplier;     // 1.0 .. 50.0
-@property (nonatomic, assign) BOOL oneHitKill;
-@property (nonatomic, assign) BOOL killAura;
-@property (nonatomic, assign) BOOL enemyZeroAtk;
-@property (nonatomic, assign) BOOL enemyFreeze;
-@property (nonatomic, assign) BOOL deleteEnemyProj;
-@property (nonatomic, assign) BOOL antiFreeze;
-@property (nonatomic, assign) BOOL towerGodMode;
-@property (nonatomic, assign) BOOL noCooldown;
-@property (nonatomic, assign) BOOL noUnitCooldown;
-@property (nonatomic, assign) BOOL noUnitLimit;
+@property (nonatomic, assign) float attackSpeedMult;  // 1.0 .. 5.0 (Units animTick + Turret fire rate)
 @property (nonatomic, assign) float moveSpeedMult;    // 1.0 .. 5.0
-@property (nonatomic, assign) float attackSpeedMult;  // 1.0 .. 5.0
-@property (nonatomic, assign) BOOL freeManaSpawn;
-@property (nonatomic, assign) BOOL lockEnemyMana;
-@property (nonatomic, assign) BOOL infiniteArrows;
-@property (nonatomic, assign) BOOL gunnerOverdrive;
+@property (nonatomic, assign) BOOL killAura;
+@property (nonatomic, assign) BOOL oneHitKill;
+@property (nonatomic, assign) BOOL towerGodMode;
+@property (nonatomic, assign) BOOL enemyZeroAtk;
+@property (nonatomic, assign) BOOL enemyFreeze;       // Native Freeze status (6) + posX lock
+@property (nonatomic, assign) BOOL deleteEnemyProj;
+@property (nonatomic, assign) BOOL antiFreeze;        // Full CC Immunity (Stun/Freeze/Burn/Poison/Slow)
+@property (nonatomic, assign) BOOL alwaysUnitUlt;     // Zero unit skill CD + passive CD
+@property (nonatomic, assign) BOOL megaKnockback;     // Ally knockback power = 999999
+@property (nonatomic, assign) BOOL superArmor;        // Ally knockback resist = 9999999
+@property (nonatomic, assign) BOOL noCooldown;        // Hero/Gunner skill CD = 0
+@property (nonatomic, assign) BOOL autoCastSkills;    // Hero/Gunner auto-cast (modes 33/39/41/131)
 
-// Auto & Buffs
-@property (nonatomic, assign) BOOL autoSpamUnits;
-@property (nonatomic, assign) BOOL autoCastSkills;
-@property (nonatomic, assign) BOOL permSkillBuffs;
-@property (nonatomic, assign) BOOL permSpecStorm;
+// === Turret & Storms ===
+@property (nonatomic, assign) BOOL turretAutoAim;     // Native GS+1953024 Auto-Aim/Battle
+@property (nonatomic, assign) BOOL turretAutoFire;    // Keep GS+1380944 = 1
+@property (nonatomic, assign) BOOL turretRapidFire;   // Max turret fire rate (every 2 frames)
+@property (nonatomic, assign) BOOL turretMultiShot;   // Spec[45] + 5-way arrow spread + 1.5x DMG
+@property (nonatomic, assign) BOOL infiniteArrows;    // Native Spec[27] + arrow refill
+@property (nonatomic, assign) float turretDmgMult;    // 1.0 .. 50.0 (GS+2179664)
+@property (nonatomic, assign) BOOL disableEnemyTurret;// Silence enemy turret + 0 enemy arrows
+@property (nonatomic, assign) BOOL permSpecStorm;     // Keep active storms running forever
 
-// Visual Scale
-@property (nonatomic, assign) float allyVisualScale;  // 1.0 .. 3.0 (1.0 = default)
-@property (nonatomic, assign) BOOL miniEnemies;
-
-// Battle Deck Unit Buff (client-side in-battle override)
+// === Army, Auras & 7-Star Deck ===
+@property (nonatomic, assign) BOOL freeManaSpawn;     // Instant 100% mana
+@property (nonatomic, assign) BOOL zeroManaCost;      // Native Spec[71] free spawn
+@property (nonatomic, assign) BOOL lockEnemyMana;     // Enemy mana = 0
+@property (nonatomic, assign) BOOL noUnitCooldown;    // Unit spawn CD = 0
+@property (nonatomic, assign) BOOL doubleSpawn;       // Native Spec[68]: x2 units per spawn!
+@property (nonatomic, assign) BOOL spawnShield;       // Native Spec[86]: shield bubble on spawn!
+@property (nonatomic, assign) BOOL noUnitLimit;       // Spawn counter = 0 (200+ cap removed)
+@property (nonatomic, assign) BOOL autoSpamUnits;     // Auto-spawn selected slot(s)
+@property (nonatomic, assign) BOOL allCombatAuras;    // Native Spec[3,6,9,33,49,61]
+@property (nonatomic, assign) BOOL permSkillBuffs;    // Hero/Gunner 9 buffs (modes 33/39/41/131)
 @property (nonatomic, assign) NSInteger targetDeckSlot; // 0 = All 7 slots, 1..7 = specific slot
-@property (nonatomic, assign) BOOL unitMaxLevel;
-@property (nonatomic, assign) BOOL unitMaxEnchant;
-@property (nonatomic, assign) BOOL unitMaxGiant;
-@property (nonatomic, assign) BOOL unitMaxPet;
+@property (nonatomic, assign) BOOL unitMaxLevel;      // Lv30 (29)
+@property (nonatomic, assign) BOOL unitMaxEnchant;    // +20
+@property (nonatomic, assign) BOOL unitMaxGiant;      // Giant Tier 5 (500!)
+@property (nonatomic, assign) BOOL unitMaxPet;        // Pet Lv30 (on 7-star units)
+@property (nonatomic, assign) BOOL swap7StarUnit;     // Swap BattleDeck defId to live 7-star unit
+@property (nonatomic, assign) NSInteger sevenStarIndex; // Index into discovered 7-star unit list
 
-// QoL & Protection
-@property (nonatomic, assign) NSInteger queueDelayMs; // default 350ms
+// === World & Farm ===
+@property (nonatomic, assign) float gameSpeed;        // 1.0 .. 5.0
+@property (nonatomic, assign) float cameraZoom;       // 0.6 .. 1.6
+@property (nonatomic, assign) float allyVisualScale;  // 1.0 .. 3.0
+@property (nonatomic, assign) BOOL unlock60Fps;       // Request 60 FPS (GS+152)
+@property (nonatomic, assign) BOOL skipAnimation;     // Skip non-loop UI/effect animations
+@property (nonatomic, assign) BOOL miniEnemies;       // Shrink enemies to 0.4x
+@property (nonatomic, assign) BOOL autoWinFarm;       // Auto-destroy enemy tower 3s after battle start
 @property (nonatomic, assign) BOOL verboseNetLog;
-@property (nonatomic, strong) NSMutableSet<NSNumber *> *lockedUnitIds;
-@property (nonatomic, strong) NSMutableSet<NSNumber *> *lockedSkillIds;
-@property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *teamPresets;
-
-- (BOOL)isUnitLocked:(NSInteger)unitId;
-- (void)toggleUnitLock:(NSInteger)unitId;
-- (BOOL)isSkillLocked:(NSInteger)skillId;
-- (void)toggleSkillLock:(NSInteger)skillId;
 
 @end

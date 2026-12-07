@@ -11,7 +11,6 @@ CW3Client_FILES = \
 	src/CW3Logger.mm \
 	src/CW3Config.mm \
 	src/CW3Hooks.mm \
-	src/CW3QoL.mm \
 	src/CW3MenuUI.mm
 
 CW3Client_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-gnu-zero-variadic-macro-arguments
