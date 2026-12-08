@@ -112,12 +112,16 @@ static constexpr size_t GS_OFF_SKILL_BUFF_TIMERS  = 2413900;    // int32_t activ
 static constexpr size_t GS_OFF_SPEC_DEF_BASE      = 1937960;    // stride 96; EncryptedInt star cap at +0 (vtable + 40 get, + 48 set)
 static constexpr size_t SPEC_DEF_STRIDE           = 96;
 static constexpr size_t GS_OFF_SPEC_SKILL_BASE    = 1970844;    // struct { int32_t active; int32_t timer; } stride 8
-// Verified Player Special Skill Indices:
-//   3  = ATK +30% Aura         6  = Move Speed +50% Aura    9  = DEF Aura
-//   15..26 = Player Storms (15=Meteor, 16=Lightning, 18=GiantMeteor, 19=Barrage, 20=Blizzard, 24=SkyStrike)
-//   27 = Infinite Turret Ammo  33 = Bonus/Crit DMG Aura     45 = Turret Multi-Shot + 1.5x DMG
-//   49 = Mana Regen Aura       61 = Mana Leech on Kill      68 = Double Unit Spawn (x2 per tap!)
-//   71 = Free Zero-Mana Spawn  86 = Spawn Energy Shield Bubble
+// Verified Player Special Skill Indices (triplets T1/T2/T3 + Secret Ultra 93,94,99,100,101):
+//   3/4/5 + 99   = Ally ATK +30% Aura         6/7/8 + 100   = Ally Move Speed +50% Aura
+//   9/10/11      = Ally DEF Aura              12/13/14      = Enemy Curse (-20% ATK, +20% DMG Taken)
+//   15..26       = Player Storms (Meteor, Lightning, GiantMeteor, Barrage, Blizzard, SkyStrike...)
+//   27/28/29     = Infinite Turret Ammo       33/34/35      = Ally Bonus/Crit DMG Aura
+//   45/46/47+101 = Turret Multi-Shot 1.5x     49/50/51      = Mana Regen Aura
+//   55/56/57+93  = Enemy Kill Bounty Bonus    61/62/63 + 94 = Mana Leech / Drop Bonus on Kill
+//   65/66/67     = Half Unit Cost/CD (0.5x)   68/69/70      = Double Unit Spawn (x2 per tap!)
+//   71/72/73     = Free Zero-Mana Spawn       86/87/88      = Spawn Energy Shield Bubble
+//   89/90/91/92  = Native Seal Enemy Spawn (blocks enemy tower spawning across star tiers!)
 
 // Battle Player Deck Units (in-battle copy only — safe, does not touch persistent inventory at 1885264)
 static constexpr size_t GS_OFF_BATTLE_DECK        = 1922120;    // 0x1D5448: BattleDeck[7] stride 184

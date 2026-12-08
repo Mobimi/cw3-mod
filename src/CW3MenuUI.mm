@@ -276,8 +276,10 @@
     y = [self addToggle:@"Không Giới Hạn Quân (200+)"    initial:c.noUnitLimit    y:y tag:28];
     y = [self addToggle:@"Auto-Spam Units (Tự Thả)"      initial:c.autoSpamUnits  y:y tag:29];
 
-    y = [self addSectionHeader:@"— Hào Quang Buff Toàn Đội —" y:y];
-    y = [self addToggle:@"Full Combat Auras (ATK/SPD/DEF)" initial:c.allCombatAuras y:y tag:46];
+    y = [self addSectionHeader:@"— Hào Quang Tier-3 & Buff Ẩn Engine —" y:y];
+    y = [self addToggle:@"Full Buff Ẩn + Tier-3 (93..101)" initial:c.allCombatAuras y:y tag:46];
+    y = [self addToggle:@"Nguyền Phá Giáp Địch (Spec 14)"  initial:c.enemyCurseAura y:y tag:50];
+    y = [self addToggle:@"Phong Ấn Trụ Địch (Khóa Đẻ)"    initial:c.sealEnemySpawn y:y tag:51];
     y = [self addToggle:@"Hero/Gunner Buffs (9 Buff)"      initial:c.permSkillBuffs y:y tag:31];
 
     y = [self addSectionHeader:@"— Đội Hình, Giant Max & Biến Hóa 7★ —" y:y];
@@ -458,6 +460,8 @@
             if (!sw.on) [[CW3Hooks shared] restoreOriginalDeckIfNeeded];
             break;
         case 49: c.autoWinFarm        = sw.on; break;
+        case 50: c.enemyCurseAura     = sw.on; break;
+        case 51: c.sealEnemySpawn     = sw.on; break;
     }
     [c save];
     CW3LogInfo(@"UI", @"Toggle tag=%ld -> %@", (long)sw.tag, sw.on ? @"ON" : @"OFF");

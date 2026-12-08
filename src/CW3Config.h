@@ -45,7 +45,9 @@
 @property (nonatomic, assign) BOOL spawnShield;       // Native Spec[86]: shield bubble on spawn!
 @property (nonatomic, assign) BOOL noUnitLimit;       // Spawn counter = 0 (200+ cap removed)
 @property (nonatomic, assign) BOOL autoSpamUnits;     // Auto-spawn selected slot(s)
-@property (nonatomic, assign) BOOL allCombatAuras;    // Native Spec[3,6,9,33,49,61]
+@property (nonatomic, assign) BOOL allCombatAuras;    // Full Tier-3 + Secret Ultra Spec[5,8,11,35,51,57,63,67,93,94,99,100,101]
+@property (nonatomic, assign) BOOL enemyCurseAura;    // Native Spec[14]: Enemy -20% ATK & +20% DMG taken
+@property (nonatomic, assign) BOOL sealEnemySpawn;    // Native Spec[89..92]: Seal enemy tower unit spawning
 @property (nonatomic, assign) BOOL permSkillBuffs;    // Hero/Gunner 9 buffs (modes 33/39/41/131)
 @property (nonatomic, assign) NSInteger targetDeckSlot; // 0 = All 7 slots, 1..7 = specific slot
 @property (nonatomic, assign) BOOL unitMaxLevel;      // Lv30 (29)

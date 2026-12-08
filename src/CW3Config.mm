@@ -56,6 +56,8 @@
     _noUnitLimit        = NO;
     _autoSpamUnits      = NO;
     _allCombatAuras     = NO;
+    _enemyCurseAura     = NO;
+    _sealEnemySpawn     = NO;
     _permSkillBuffs     = NO;
     _targetDeckSlot     = 0;
     _unitMaxLevel       = NO;
@@ -132,6 +134,8 @@
     if (d[@"noUnitLimit"])        self.noUnitLimit        = [d[@"noUnitLimit"] boolValue];
     if (d[@"autoSpamUnits"])      self.autoSpamUnits      = [d[@"autoSpamUnits"] boolValue];
     if (d[@"allCombatAuras"])     self.allCombatAuras     = [d[@"allCombatAuras"] boolValue];
+    if (d[@"enemyCurseAura"])     self.enemyCurseAura     = [d[@"enemyCurseAura"] boolValue];
+    if (d[@"sealEnemySpawn"])     self.sealEnemySpawn     = [d[@"sealEnemySpawn"] boolValue];
     if (d[@"permSkillBuffs"])     self.permSkillBuffs     = [d[@"permSkillBuffs"] boolValue];
     if (d[@"targetDeckSlot"])     self.targetDeckSlot     = [d[@"targetDeckSlot"] integerValue];
     if (d[@"unitMaxLevel"])       self.unitMaxLevel       = [d[@"unitMaxLevel"] boolValue];
@@ -195,6 +199,8 @@
         @"noUnitLimit":        @(self.noUnitLimit),
         @"autoSpamUnits":      @(self.autoSpamUnits),
         @"allCombatAuras":     @(self.allCombatAuras),
+        @"enemyCurseAura":     @(self.enemyCurseAura),
+        @"sealEnemySpawn":     @(self.sealEnemySpawn),
         @"permSkillBuffs":     @(self.permSkillBuffs),
         @"targetDeckSlot":     @(self.targetDeckSlot),
         @"unitMaxLevel":       @(self.unitMaxLevel),

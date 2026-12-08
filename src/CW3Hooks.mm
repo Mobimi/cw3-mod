@@ -196,10 +196,25 @@ static void applyPermanentSpecStorm(uintptr_t gs) {
 }
 
 static void applyAllCombatAuras(uintptr_t gs) {
-    // Verified native player aura indices: 3=ATK+30%, 6=SPD+50%, 9=DEF, 33=Crit/Bonus, 49=ManaRegen, 61=ManaLeech
-    static const size_t kAuraIds[] = {3, 6, 9, 33, 49, 61};
+    // Full Tier-3 MAX + Secret Ultra Buffs verified in CW3.i64:
+    // 5/99=ATK+30%, 8/100=SPD+50%, 11=DEF, 35=Crit/Bonus, 51=ManaRegen,
+    // 57/93=Kill Bounty Bonus, 63/94=Mana Leech, 67=Half Cost/CD, 101=Secret Turret 1.5x Multi-Shot
+    ensureSpecStarCap(gs, 67, 7);
+    static const size_t kAuraIds[] = {5, 8, 11, 35, 51, 57, 63, 67, 93, 94, 99, 100, 101};
     for (size_t i = 0; i < sizeof(kAuraIds) / sizeof(kAuraIds[0]); i++) {
         setSpecSkillActive(gs, kAuraIds[i], 1, 300);
+    }
+}
+
+static void applyEnemyCurseAura(uintptr_t gs) {
+    // Native Spec[14]: Enemy -20% ATK (0.8x) & +20% Damage Taken (1.2x) + native curse visual
+    setSpecSkillActive(gs, 14, 1, 300);
+}
+
+static void applySealEnemySpawn(uintptr_t gs) {
+    // Native Spec[89..92]: Seals enemy tower spawning across all star tiers in sub_10003E124
+    for (size_t idx = 89; idx <= 92; idx++) {
+        setSpecSkillActive(gs, idx, 1, 300);
     }
 }
 
@@ -524,6 +539,12 @@ static void *readStateManagerFromView(id gameMainView) {
     if (inBattle && (g_snap.tickCount % 12 == 0)) {
         if (cfg.allCombatAuras) {
             applyAllCombatAuras(gs);
+        }
+        if (cfg.enemyCurseAura) {
+            applyEnemyCurseAura(gs);
+        }
+        if (cfg.sealEnemySpawn) {
+            applySealEnemySpawn(gs);
         }
         if (cfg.doubleSpawn) {
             ensureSpecStarCap(gs, 68, 7);
