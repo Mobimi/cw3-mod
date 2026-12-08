@@ -23,6 +23,8 @@ static constexpr uintptr_t RVA_UNIT_SPAWN         = 0x0002DAB0; // GameState::sp
 static constexpr uintptr_t RVA_SKILL_USE          = 0x00049DBC; // void GameState::useSkill(void *gs, int entityIdx, int skillIdx) [modes 33,39,41,131]
 static constexpr uintptr_t RVA_UPDATE_ENTITY      = 0x0004AE28; // void GameState::updateEntity(void *gs, int entityIdx)
 static constexpr uintptr_t RVA_USE_SPEC_SKILL     = 0x0005FED8; // int64_t GameState::useSpecialSkill(void *gs, int skillId, int isPlayer)
+static constexpr uintptr_t RVA_GET_BATTLE_GOLD    = 0x0003C488; // int64_t GameState::getBattleGold(void *gs) [8-slot obfuscated]
+static constexpr uintptr_t RVA_SET_BATTLE_GOLD    = 0x001663D8; // void*   GameState::setBattleGold(void *gs, int64_t gold)
 
 // StateManager struct offsets
 static constexpr size_t SM_OFF_CURRENT_STATE      = 80;         // *(void**)(stateMgr + 80) -> GameState*
@@ -33,6 +35,7 @@ static constexpr size_t GS_OFF_BATTLE_MODE        = 60;         // int32_t battl
 static constexpr size_t GS_OFF_WORLD_SCALE        = 80;         // float world scale
 static constexpr size_t GS_OFF_CUR_FPS            = 148;        // int32_t current FPS
 static constexpr size_t GS_OFF_REQ_FPS            = 152;        // int32_t requested FPS (read by GameState::getFps)
+static constexpr size_t GS_OFF_GOLD_SALT          = 2380768;    // 0x2453E0: int64_t[10] random salt [217..343] for battle gold [sub_100029B98]
 
 // Live Battle Entity Pool: 600 entities x 408 bytes (0x198)
 static constexpr size_t GS_OFF_ENTITY_POOL        = 4960;       // 0x1360: base of Entity[600]

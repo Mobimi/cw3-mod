@@ -12,6 +12,8 @@ typedef int32_t *(*fn_enc_int_ptr_t)(void *encIntObj);
 typedef void (*fn_enc_int_set_t)(void *encIntObj, int32_t *valPtr);
 typedef int64_t (*fn_spawn_player_unit_t)(void *gameState, int32_t slotPlus4, int32_t mode);
 typedef void (*fn_use_skill_t)(void *gameState, int32_t entityIdx, int32_t skillIdx);
+typedef int64_t (*fn_get_battle_gold_t)(void *gameState);
+typedef void *(*fn_set_battle_gold_t)(void *gameState, int64_t gold);
 
 // ============================================================================
 // Safe EncryptedInt / EncryptedFloat helpers (verified vtable layouts)
@@ -111,6 +113,7 @@ static int32_t g_sevenStarDefIds[256] = {0};
 static int32_t g_sevenStarCount = 0;
 
 static uint32_t g_battleTicks = 0;
+static int64_t  g_lastBattleGold = 0;
 static size_t   g_autoSpawnCursor = 0;
 static bool     g_inSpeedLoop = false;
 static ptrdiff_t g_stateMgrIvarOff = -1;
@@ -127,6 +130,35 @@ static void resetPerBattleBackups(void) {
     g_savedTurretSplit = -1;
     g_deckBackupValid = false;
     g_battleTicks = 0;
+    g_lastBattleGold = 0;
+    g_snap.battleGold = 0;
+}
+
+static bool isBattleGoldInitialized(uintptr_t gs) {
+    int64_t salt0 = 0;
+    if (!CW3Offsets::safeRead<int64_t>(gs + CW3Offsets::GS_OFF_GOLD_SALT, salt0)) return false;
+    return (salt0 >= 217 && salt0 <= 343);
+}
+
+static bool readBattleGoldSafe(uintptr_t gs, int64_t &outGold) {
+    if (!gs || !isBattleGoldInitialized(gs)) return false;
+    uintptr_t addrGet = CW3Offsets::resolveAddress(CW3Offsets::RVA_GET_BATTLE_GOLD);
+    uintptr_t probe = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(addrGet, probe)) return false;
+    int64_t val = ((fn_get_battle_gold_t)addrGet)((void *)gs);
+    if (val < 0 || val == -181818) return false;
+    outGold = val;
+    return true;
+}
+
+static bool writeBattleGoldSafe(uintptr_t gs, int64_t newGold) {
+    if (!gs || newGold < 0 || !isBattleGoldInitialized(gs)) return false;
+    uintptr_t addrSet = CW3Offsets::resolveAddress(CW3Offsets::RVA_SET_BATTLE_GOLD);
+    uintptr_t probe = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(addrSet, probe)) return false;
+    ((fn_set_battle_gold_t)addrSet)((void *)gs, newGold);
+    g_snap.battleGold = newGold;
+    return true;
 }
 
 static void scanSevenStarUnitsIfNeeded(uintptr_t gs) {
@@ -492,6 +524,35 @@ static void *readStateManagerFromView(id gameMainView) {
         }
     } else {
         g_battleTicks = 0;
+    }
+
+    // Battle Gold Modifier (uses native sub_1001663D8 8-slot encoder so checksum sub_100036B14 matches 100%)
+    if (inBattle && !g_inSpeedLoop && g_battleTicks >= 15) {
+        int64_t curGold = 0;
+        if (readBattleGoldSafe(gs, curGold)) {
+            g_snap.battleGold = curGold;
+            if (cfg.battleGoldMode == 3) {
+                static const int64_t kMaxGold = 9999999LL;
+                if (curGold < kMaxGold) {
+                    writeBattleGoldSafe(gs, kMaxGold);
+                    g_lastBattleGold = kMaxGold;
+                }
+            } else if (cfg.battleGoldMode == 1 || cfg.battleGoldMode == 2) {
+                int64_t mult = (cfg.battleGoldMode == 2) ? 100LL : 10LL;
+                if (curGold > g_lastBattleGold) {
+                    int64_t delta = curGold - g_lastBattleGold;
+                    int64_t target = g_lastBattleGold + delta * mult;
+                    if (target > 9999999LL) target = 9999999LL;
+                    if (target > curGold) {
+                        writeBattleGoldSafe(gs, target);
+                        curGold = target;
+                    }
+                }
+                g_lastBattleGold = curGold;
+            } else {
+                g_lastBattleGold = curGold;
+            }
+        }
     }
 
     // Auto-Win Farm: triggers once ~3s after battle starts so server/stage init finishes cleanly
@@ -1027,6 +1088,20 @@ static void *readStateManagerFromView(id gameMainView) {
     [cfg save];
     if (gs && cfg.swap7StarUnit) {
         applyBattleDeckBuffs(gs, cfg);
+    }
+}
+
+- (void)injectBattleGold:(int64_t)amount {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || amount < 0) return;
+    int64_t curGold = 0;
+    if (!readBattleGoldSafe(gs, curGold)) {
+        CW3LogWarn(@"GOLD", @"Cannot inject battle gold: not in active battle / salt uninitialized");
+        return;
+    }
+    if (writeBattleGoldSafe(gs, amount)) {
+        g_lastBattleGold = amount;
+        CW3LogInfo(@"GOLD", @"Injected native battle gold: %lld -> %lld", (long long)curGold, (long long)amount);
     }
 }
 

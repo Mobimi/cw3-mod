@@ -65,6 +65,7 @@
 @property (nonatomic, assign) BOOL skipAnimation;     // Skip non-loop UI/effect animations
 @property (nonatomic, assign) BOOL miniEnemies;       // Shrink enemies to 0.4x
 @property (nonatomic, assign) BOOL autoWinFarm;       // Auto-destroy enemy tower 3s after battle start
+@property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=x10, 2=x100, 3=9,999,999
 @property (nonatomic, assign) BOOL verboseNetLog;
 
 @end

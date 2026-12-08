@@ -348,6 +348,20 @@
     y += 36;
 
     y = [self addToggle:@"Auto-Win Farm (Tự Phá Trụ 3s)" initial:c.autoWinFarm   y:y tag:49];
+
+    y = [self addSectionHeader:@"— Vàng Thắng Trận (Native Encrypted Gold) —" y:y];
+    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"x10", @"x100", @"9,999,999"]];
+    goldSeg.frame = CGRectMake(4, y, w - 8, 28);
+    goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 3) ? c.battleGoldMode : 0;
+    [goldSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
+    [goldSeg addTarget:self action:@selector(onBattleGoldModeChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.contentScroll addSubview:goldSeg];
+    y += 33;
+
+    UIColor *goldBtn = [UIColor colorWithRed:0.76 green:0.54 blue:0.08 alpha:1.0];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay 9,999,999 Vàng (Trận Này)" frame:CGRectMake(4, y, w - 8, 29) bg:goldBtn action:@selector(onInjectMaxGold)]];
+    y += 35;
+
     y = [self addToggle:@"Skip Animation (2x Anim)"      initial:c.skipAnimation y:y tag:10];
     y = [self addToggle:@"Mini Enemies (Quái tí hon)"    initial:c.miniEnemies   y:y tag:33];
     y = [self addToggle:@"Verbose Network Log"           initial:c.verboseNetLog y:y tag:20];
@@ -396,8 +410,8 @@
 
     [txt appendFormat:@"GameState*: 0x%lx | Scene: %d | Mode: %d\n",
         (unsigned long)s.gameStatePtr, s.sceneId, s.battleMode];
-    [txt appendFormat:@"Entities: Ally=%d Enemy=%d | 7*Found=%d (Cur=%d) | Ticks=%llu\n",
-        s.activeAllies, s.activeEnemies, s.sevenStarCount, s.current7StarDefId, (unsigned long long)s.tickCount];
+    [txt appendFormat:@"Entities: Ally=%d Enemy=%d | 7*Found=%d (Cur=%d) | Gold=%lld | Ticks=%llu\n",
+        s.activeAllies, s.activeEnemies, s.sevenStarCount, s.current7StarDefId, (long long)s.battleGold, (unsigned long long)s.tickCount];
     [txt appendFormat:@"Log dir: %@\n", [[CW3Logger shared] logsDirectoryPath]];
     [txt appendString:@"Hooks:"];
     for (NSString *k in [[hooks allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
@@ -473,6 +487,17 @@
     c.targetFps = (idx == 2) ? 120 : ((idx == 1) ? 60 : 0);
     [c save];
     CW3LogInfo(@"UI", @"Target FPS -> %ld (0=Default)", (long)c.targetFps);
+}
+
+- (void)onBattleGoldModeChanged:(UISegmentedControl *)seg {
+    CW3Config *c = [CW3Config shared];
+    c.battleGoldMode = seg.selectedSegmentIndex;
+    [c save];
+    CW3LogInfo(@"UI", @"Battle Gold mode -> %ld (0=Off,1=x10,2=x100,3=9999999)", (long)c.battleGoldMode);
+}
+
+- (void)onInjectMaxGold {
+    [[CW3Hooks shared] injectBattleGold:9999999LL];
 }
 
 - (void)onDeckSlotChanged:(UISegmentedControl *)seg {

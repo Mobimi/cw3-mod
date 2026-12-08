@@ -10,6 +10,7 @@ typedef struct {
     int32_t activeEnemies;
     int32_t sevenStarCount;
     int32_t current7StarDefId;
+    int64_t battleGold;
     uint64_t tickCount;
 } CW3RuntimeSnapshot;
 
@@ -35,6 +36,7 @@ typedef struct {
 - (void)resetCameraZoom;
 - (void)restoreOriginalDeckIfNeeded;
 - (void)step7StarUnit:(NSInteger)delta;
+- (void)injectBattleGold:(int64_t)amount;
 
 /// Current live telemetry for Debug & Army UI.
 - (CW3RuntimeSnapshot)snapshot;

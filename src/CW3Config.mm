@@ -74,6 +74,7 @@
     _skipAnimation      = NO;
     _miniEnemies        = NO;
     _autoWinFarm        = NO;
+    _battleGoldMode     = 0;
     _verboseNetLog      = NO;
 }
 
@@ -157,6 +158,10 @@
     if (d[@"skipAnimation"])      self.skipAnimation      = [d[@"skipAnimation"] boolValue];
     if (d[@"miniEnemies"])        self.miniEnemies        = [d[@"miniEnemies"] boolValue];
     if (d[@"autoWinFarm"])        self.autoWinFarm        = [d[@"autoWinFarm"] boolValue];
+    if (d[@"battleGoldMode"]) {
+        NSInteger gm = [d[@"battleGoldMode"] integerValue];
+        self.battleGoldMode = (gm >= 0 && gm <= 3) ? gm : 0;
+    }
     if (d[@"verboseNetLog"])      self.verboseNetLog      = [d[@"verboseNetLog"] boolValue];
 
     CW3LogInfo(@"CFG", @"Loaded CW3Client v3.0 config");
@@ -217,6 +222,7 @@
         @"skipAnimation":      @(self.skipAnimation),
         @"miniEnemies":        @(self.miniEnemies),
         @"autoWinFarm":        @(self.autoWinFarm),
+        @"battleGoldMode":     @(self.battleGoldMode),
         @"verboseNetLog":      @(self.verboseNetLog)
     };
     NSError *err = nil;
