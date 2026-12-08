@@ -71,11 +71,12 @@
     [closeBtn addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
     [panel addSubview:closeBtn];
 
-    // 5 Clean Tabs: Combat / Turret / Army / World / Debug
-    UISegmentedControl *tabs = [[UISegmentedControl alloc] initWithItems:@[@"Combat", @"Turret", @"Army", @"World", @"Debug"]];
-    tabs.frame = CGRectMake(8, 34, pw - 16, 28);
+    // 6 Clean Tabs: Combat / Turret / Army / Buff Best / World / Debug
+    UISegmentedControl *tabs = [[UISegmentedControl alloc] initWithItems:@[@"Combat", @"Turret", @"Army", @"Buff Best", @"World", @"Debug"]];
+    tabs.frame = CGRectMake(6, 34, pw - 12, 28);
+    tabs.apportionsSegmentWidthsByContent = YES;
     tabs.selectedSegmentIndex = 0;
-    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
+    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:10]} forState:UIControlStateNormal];
     [tabs addTarget:self action:@selector(rebuildTabContent) forControlEvents:UIControlEventValueChanged];
     [panel addSubview:tabs];
     self.tabControl = tabs;
@@ -185,7 +186,8 @@
     if (idx == 0) [self buildCombatTab];
     else if (idx == 1) [self buildTurretTab];
     else if (idx == 2) [self buildArmyTab];
-    else if (idx == 3) [self buildWorldTab];
+    else if (idx == 3) [self buildBuffBestTab];
+    else if (idx == 4) [self buildWorldTab];
     else [self buildDebugTab];
 }
 
@@ -317,6 +319,48 @@
     self.contentScroll.contentSize = CGSizeMake(w, y + 10);
 }
 
+- (void)buildBuffBestTab {
+    CW3Config *c = [CW3Config shared];
+    CGFloat w = self.contentScroll.bounds.size.width;
+    CGFloat y = 4;
+
+    UIColor *goldBtn   = [UIColor colorWithRed:0.76 green:0.54 blue:0.08 alpha:1.0];
+    UIColor *purpleBtn = [UIColor colorWithRed:0.54 green:0.20 blue:0.78 alpha:1.0];
+
+    y = [self addSectionHeader:@"— Vàng Thắng Trận (Adventure & Raid) —" y:y];
+    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"x10", @"x100", @"9,999,999"]];
+    goldSeg.frame = CGRectMake(4, y, w - 8, 28);
+    goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 3) ? c.battleGoldMode : 0;
+    [goldSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
+    [goldSeg addTarget:self action:@selector(onBattleGoldModeChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.contentScroll addSubview:goldSeg];
+    y += 33;
+
+    [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay 9,999,999 Vàng (Trận Này)" frame:CGRectMake(4, y, w - 8, 29) bg:goldBtn action:@selector(onInjectMaxGold)]];
+    y += 36;
+
+    y = [self addSectionHeader:@"— 5 Ô Loot Rơi Trong Trận (Crystal / Drops) —" y:y];
+    UISegmentedControl *dropSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"+5", @"+50", @"+500", @"+9999"]];
+    dropSeg.frame = CGRectMake(4, y, w - 8, 28);
+    dropSeg.selectedSegmentIndex = (c.dropAmountIdx >= 0 && c.dropAmountIdx <= 4) ? c.dropAmountIdx : 0;
+    [dropSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
+    [dropSeg addTarget:self action:@selector(onDropAmountChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.contentScroll addSubview:dropSeg];
+    y += 34;
+
+    y = [self addToggle:@"Loot #1: Rương Vàng Rơi (x100)"     initial:c.dropSlot0Gold    y:y tag:52];
+    y = [self addToggle:@"Loot #2: Crystal / Ngọc Rơi"        initial:c.dropSlot1Crystal y:y tag:53];
+    y = [self addToggle:@"Loot #3: Vật Phẩm Rơi #3"           initial:c.dropSlot2Item3   y:y tag:54];
+    y = [self addToggle:@"Loot #4: Vật Phẩm Rơi #4"           initial:c.dropSlot3Item4   y:y tag:55];
+    y = [self addToggle:@"Loot #5: Mảnh / Gunner Drop"        initial:c.dropSlot4Piece   y:y tag:56];
+    y += 4;
+
+    [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay Cả 5 Ô Loot (Trận Này)" frame:CGRectMake(4, y, w - 8, 30) bg:purpleBtn action:@selector(onInjectDropsNow)]];
+    y += 36;
+
+    self.contentScroll.contentSize = CGSizeMake(w, y + 10);
+}
+
 - (void)buildWorldTab {
     CW3Config *c = [CW3Config shared];
     CGFloat w = self.contentScroll.bounds.size.width;
@@ -348,20 +392,6 @@
     y += 36;
 
     y = [self addToggle:@"Auto-Win Farm (Tự Phá Trụ 3s)" initial:c.autoWinFarm   y:y tag:49];
-
-    y = [self addSectionHeader:@"— Vàng Thắng Trận (Native Encrypted Gold) —" y:y];
-    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"x10", @"x100", @"9,999,999"]];
-    goldSeg.frame = CGRectMake(4, y, w - 8, 28);
-    goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 3) ? c.battleGoldMode : 0;
-    [goldSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
-    [goldSeg addTarget:self action:@selector(onBattleGoldModeChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.contentScroll addSubview:goldSeg];
-    y += 33;
-
-    UIColor *goldBtn = [UIColor colorWithRed:0.76 green:0.54 blue:0.08 alpha:1.0];
-    [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay 9,999,999 Vàng (Trận Này)" frame:CGRectMake(4, y, w - 8, 29) bg:goldBtn action:@selector(onInjectMaxGold)]];
-    y += 35;
-
     y = [self addToggle:@"Skip Animation (2x Anim)"      initial:c.skipAnimation y:y tag:10];
     y = [self addToggle:@"Mini Enemies (Quái tí hon)"    initial:c.miniEnemies   y:y tag:33];
     y = [self addToggle:@"Verbose Network Log"           initial:c.verboseNetLog y:y tag:20];
@@ -412,6 +442,8 @@
         (unsigned long)s.gameStatePtr, s.sceneId, s.battleMode];
     [txt appendFormat:@"Entities: Ally=%d Enemy=%d | 7*Found=%d (Cur=%d) | Gold=%lld | Ticks=%llu\n",
         s.activeAllies, s.activeEnemies, s.sevenStarCount, s.current7StarDefId, (long long)s.battleGold, (unsigned long long)s.tickCount];
+    [txt appendFormat:@"Drops[0..4]: [%d, %d, %d, %d, %d]\n",
+        s.battleDrops[0], s.battleDrops[1], s.battleDrops[2], s.battleDrops[3], s.battleDrops[4]];
     [txt appendFormat:@"Log dir: %@\n", [[CW3Logger shared] logsDirectoryPath]];
     [txt appendString:@"Hooks:"];
     for (NSString *k in [[hooks allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
@@ -476,6 +508,11 @@
         case 49: c.autoWinFarm        = sw.on; break;
         case 50: c.enemyCurseAura     = sw.on; break;
         case 51: c.sealEnemySpawn     = sw.on; break;
+        case 52: c.dropSlot0Gold      = sw.on; break;
+        case 53: c.dropSlot1Crystal   = sw.on; break;
+        case 54: c.dropSlot2Item3     = sw.on; break;
+        case 55: c.dropSlot3Item4     = sw.on; break;
+        case 56: c.dropSlot4Piece     = sw.on; break;
     }
     [c save];
     CW3LogInfo(@"UI", @"Toggle tag=%ld -> %@", (long)sw.tag, sw.on ? @"ON" : @"OFF");
@@ -498,6 +535,17 @@
 
 - (void)onInjectMaxGold {
     [[CW3Hooks shared] injectBattleGold:9999999LL];
+}
+
+- (void)onDropAmountChanged:(UISegmentedControl *)seg {
+    CW3Config *c = [CW3Config shared];
+    c.dropAmountIdx = seg.selectedSegmentIndex;
+    [c save];
+    CW3LogInfo(@"UI", @"Drop boost amount idx -> %ld (0=Off,1=5,2=50,3=500,4=9999)", (long)c.dropAmountIdx);
+}
+
+- (void)onInjectDropsNow {
+    [[CW3Hooks shared] injectBattleDropsNow];
 }
 
 - (void)onDeckSlotChanged:(UISegmentedControl *)seg {

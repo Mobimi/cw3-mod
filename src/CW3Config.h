@@ -65,7 +65,15 @@
 @property (nonatomic, assign) BOOL skipAnimation;     // Skip non-loop UI/effect animations
 @property (nonatomic, assign) BOOL miniEnemies;       // Shrink enemies to 0.4x
 @property (nonatomic, assign) BOOL autoWinFarm;       // Auto-destroy enemy tower 3s after battle start
-@property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=x10, 2=x100, 3=9,999,999
 @property (nonatomic, assign) BOOL verboseNetLog;
+
+// === Buff Best (Battle Gold & 5 In-Battle Drop Slots) ===
+@property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=x10, 2=x100, 3=9,999,999
+@property (nonatomic, assign) NSInteger dropAmountIdx;  // 0=Off, 1=+5, 2=+50, 3=+500, 4=+9999
+@property (nonatomic, assign) BOOL dropSlot0Gold;       // GS+0x21D090 (Gold Box, x100 per unit)
+@property (nonatomic, assign) BOOL dropSlot1Crystal;    // GS+0x21D0A0 (Crystal / Gem drop)
+@property (nonatomic, assign) BOOL dropSlot2Item3;      // GS+0x21D0B0 (In-battle drop #3)
+@property (nonatomic, assign) BOOL dropSlot3Item4;      // GS+0x21D0C0 (In-battle drop #4)
+@property (nonatomic, assign) BOOL dropSlot4Piece;      // GS+0x21D0D0 (In-battle drop #5 / Gunner piece)
 
 @end

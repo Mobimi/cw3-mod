@@ -74,8 +74,15 @@
     _skipAnimation      = NO;
     _miniEnemies        = NO;
     _autoWinFarm        = NO;
-    _battleGoldMode     = 0;
     _verboseNetLog      = NO;
+
+    _battleGoldMode     = 0;
+    _dropAmountIdx      = 0;
+    _dropSlot0Gold      = NO;
+    _dropSlot1Crystal   = NO;
+    _dropSlot2Item3     = NO;
+    _dropSlot3Item4     = NO;
+    _dropSlot4Piece     = NO;
 }
 
 - (void)resetAll {
@@ -158,11 +165,21 @@
     if (d[@"skipAnimation"])      self.skipAnimation      = [d[@"skipAnimation"] boolValue];
     if (d[@"miniEnemies"])        self.miniEnemies        = [d[@"miniEnemies"] boolValue];
     if (d[@"autoWinFarm"])        self.autoWinFarm        = [d[@"autoWinFarm"] boolValue];
+    if (d[@"verboseNetLog"])      self.verboseNetLog      = [d[@"verboseNetLog"] boolValue];
+
     if (d[@"battleGoldMode"]) {
         NSInteger gm = [d[@"battleGoldMode"] integerValue];
         self.battleGoldMode = (gm >= 0 && gm <= 3) ? gm : 0;
     }
-    if (d[@"verboseNetLog"])      self.verboseNetLog      = [d[@"verboseNetLog"] boolValue];
+    if (d[@"dropAmountIdx"]) {
+        NSInteger di = [d[@"dropAmountIdx"] integerValue];
+        self.dropAmountIdx = (di >= 0 && di <= 4) ? di : 0;
+    }
+    if (d[@"dropSlot0Gold"])      self.dropSlot0Gold      = [d[@"dropSlot0Gold"] boolValue];
+    if (d[@"dropSlot1Crystal"])   self.dropSlot1Crystal   = [d[@"dropSlot1Crystal"] boolValue];
+    if (d[@"dropSlot2Item3"])     self.dropSlot2Item3     = [d[@"dropSlot2Item3"] boolValue];
+    if (d[@"dropSlot3Item4"])     self.dropSlot3Item4     = [d[@"dropSlot3Item4"] boolValue];
+    if (d[@"dropSlot4Piece"])     self.dropSlot4Piece     = [d[@"dropSlot4Piece"] boolValue];
 
     CW3LogInfo(@"CFG", @"Loaded CW3Client v3.0 config");
 }
@@ -222,8 +239,15 @@
         @"skipAnimation":      @(self.skipAnimation),
         @"miniEnemies":        @(self.miniEnemies),
         @"autoWinFarm":        @(self.autoWinFarm),
+        @"verboseNetLog":      @(self.verboseNetLog),
+
         @"battleGoldMode":     @(self.battleGoldMode),
-        @"verboseNetLog":      @(self.verboseNetLog)
+        @"dropAmountIdx":      @(self.dropAmountIdx),
+        @"dropSlot0Gold":      @(self.dropSlot0Gold),
+        @"dropSlot1Crystal":   @(self.dropSlot1Crystal),
+        @"dropSlot2Item3":     @(self.dropSlot2Item3),
+        @"dropSlot3Item4":     @(self.dropSlot3Item4),
+        @"dropSlot4Piece":     @(self.dropSlot4Piece)
     };
     NSError *err = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:&err];

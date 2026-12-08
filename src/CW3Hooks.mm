@@ -132,6 +132,48 @@ static void resetPerBattleBackups(void) {
     g_battleTicks = 0;
     g_lastBattleGold = 0;
     g_snap.battleGold = 0;
+    memset(g_snap.battleDrops, 0, sizeof(g_snap.battleDrops));
+}
+
+static int32_t dropPresetValue(NSInteger idx) {
+    switch (idx) {
+        case 1: return 5;
+        case 2: return 50;
+        case 3: return 500;
+        case 4: return 9999;
+        default: return 0;
+    }
+}
+
+static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, bool forceAllSlots) {
+    if (!gs) return;
+    int32_t baseAmt = dropPresetValue(cfg.dropAmountIdx);
+    if (forceAllSlots && baseAmt <= 0) baseAmt = 50; // Safe fallback when user taps 1-tap button while preset is Off
+
+    const BOOL enabled[5] = {
+        forceAllSlots ? YES : cfg.dropSlot0Gold,
+        forceAllSlots ? YES : cfg.dropSlot1Crystal,
+        forceAllSlots ? YES : cfg.dropSlot2Item3,
+        forceAllSlots ? YES : cfg.dropSlot3Item4,
+        forceAllSlots ? YES : cfg.dropSlot4Piece
+    };
+
+    for (size_t s = 0; s < CW3Offsets::BATTLE_DROP_SLOTS; s++) {
+        uintptr_t slotAddr = gs + CW3Offsets::GS_OFF_BATTLE_DROPS_BASE + s * CW3Offsets::BATTLE_DROP_STRIDE;
+        int32_t cur = 0;
+        if (!readEncryptedIntAt(slotAddr, 40, cur)) continue;
+        g_snap.battleDrops[s] = cur;
+
+        if (baseAmt > 0 && enabled[s]) {
+            // Slot 0 (Gold Box) natively increments by +100 per pickup; slots 1..4 increment by +1
+            int32_t target = (s == 0) ? (baseAmt * 100) : baseAmt;
+            if (cur < target) {
+                if (writeEncryptedIntSet48(slotAddr, target)) {
+                    g_snap.battleDrops[s] = target;
+                }
+            }
+        }
+    }
 }
 
 static bool isBattleGoldInitialized(uintptr_t gs) {
@@ -552,6 +594,11 @@ static void *readStateManagerFromView(id gameMainView) {
             } else {
                 g_lastBattleGold = curGold;
             }
+        }
+
+        // 5 In-Battle Drop Slots (GS+0x21D090..0x21D0D0, sent in cmd 102 / cmd 122 / cmd 278)
+        if (g_snap.tickCount % 15 == 0) {
+            applyBattleDropBoosts(gs, cfg, false);
         }
     }
 
@@ -1103,6 +1150,16 @@ static void *readStateManagerFromView(id gameMainView) {
         g_lastBattleGold = amount;
         CW3LogInfo(@"GOLD", @"Injected native battle gold: %lld -> %lld", (long long)curGold, (long long)amount);
     }
+}
+
+- (void)injectBattleDropsNow {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return;
+    CW3Config *cfg = [CW3Config shared];
+    applyBattleDropBoosts(gs, cfg, true);
+    CW3LogInfo(@"BEST", @"Injected all 5 battle drop slots: [%d, %d, %d, %d, %d]",
+               g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
+               g_snap.battleDrops[3], g_snap.battleDrops[4]);
 }
 
 - (CW3RuntimeSnapshot)snapshot {

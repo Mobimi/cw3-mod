@@ -35,6 +35,9 @@ static constexpr size_t GS_OFF_BATTLE_MODE        = 60;         // int32_t battl
 static constexpr size_t GS_OFF_WORLD_SCALE        = 80;         // float world scale
 static constexpr size_t GS_OFF_CUR_FPS            = 148;        // int32_t current FPS
 static constexpr size_t GS_OFF_REQ_FPS            = 152;        // int32_t requested FPS (read by GameState::getFps)
+static constexpr size_t GS_OFF_BATTLE_DROPS_BASE  = 0x21D090;   // EncryptedInt[5] stride 16 (vtable+40 get, +48 set): 0=GoldBox, 1=Crystal, 2=Drop3, 3=Drop4, 4=GunnerPiece
+static constexpr size_t BATTLE_DROP_SLOTS         = 5;
+static constexpr size_t BATTLE_DROP_STRIDE        = 16;
 static constexpr size_t GS_OFF_GOLD_SALT          = 2380768;    // 0x2453E0: int64_t[10] random salt [217..343] for battle gold [sub_100029B98]
 
 // Live Battle Entity Pool: 600 entities x 408 bytes (0x198)

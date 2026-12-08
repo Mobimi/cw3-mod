@@ -11,6 +11,7 @@ typedef struct {
     int32_t sevenStarCount;
     int32_t current7StarDefId;
     int64_t battleGold;
+    int32_t battleDrops[5];
     uint64_t tickCount;
 } CW3RuntimeSnapshot;
 
@@ -37,6 +38,7 @@ typedef struct {
 - (void)restoreOriginalDeckIfNeeded;
 - (void)step7StarUnit:(NSInteger)delta;
 - (void)injectBattleGold:(int64_t)amount;
+- (void)injectBattleDropsNow;
 
 /// Current live telemetry for Debug & Army UI.
 - (CW3RuntimeSnapshot)snapshot;
