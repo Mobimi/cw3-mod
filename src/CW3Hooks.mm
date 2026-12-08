@@ -719,21 +719,47 @@ static void *readStateManagerFromView(id gameMainView) {
                 }
             }
 
-            // FIXED Attack Speed (Unit + Hero/Gunner): advance ENT_OFF_ANIM_TICK (+60) during attack states 4 & 5!
-            // Never touches ENT_OFF_CUR_FRAME (+52), so curFrame steps cleanly 0->1->hitFrame->end with ZERO freezing!
+            // TRUE Attack Speed (Unit + Hero/Gunner):
+            // sub_100161974 only advances curFrame by +1 and resets animTick=0 per render tick,
+            // so bumping animTick alone caps at 1 frame/tick. Here we safely fast-forward non-hit
+            // windup/recovery frames (and idle pause frames between attacks) while ALWAYS stopping
+            // on every hitTrigger != 0 frame and at totalFrames - 1 so hits fire 100% with zero freezing!
             if (cfg.attackSpeedMult > 1.01f && !g_inSpeedLoop && (etype == 1 || etype == 18 || i == 0)) {
                 int32_t animState = 0;
-                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_STATE, animState) &&
-                    (animState == 4 || animState == 5)) {
-                    int32_t slowDeb = 0;
-                    if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, slowDeb) && slowDeb == 2) {
-                        CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, 0);
-                    }
-                    int32_t animTick = 0;
-                    if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_TICK, animTick) && animTick >= 0 && animTick < 1000) {
-                        int32_t extra = (int32_t)lroundf(20.0f * (cfg.attackSpeedMult - 1.0f));
-                        if (extra < 1) extra = 1;
-                        CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_TICK, animTick + extra);
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_STATE, animState)) {
+                    bool isAttackAnim = (animState == 4 || animState == 5);
+                    bool isUnitIdlePause = (animState == 0 && etype == 1 && i > 0 && cfg.attackSpeedMult >= 1.5f);
+                    if (isAttackAnim || isUnitIdlePause) {
+                        int32_t slowDeb = 0;
+                        if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, slowDeb) && slowDeb == 2) {
+                            CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, 0);
+                        }
+                        int32_t animStart = -1, curFrame = -1, totalFrames = 0;
+                        if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_START, animStart) &&
+                            CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_CUR_FRAME, curFrame) &&
+                            CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_TOTAL_FRAMES, totalFrames) &&
+                            animStart >= 0 && totalFrames > 1 && totalFrames < 200 &&
+                            curFrame >= 0 && curFrame < totalFrames) {
+                            int32_t maxSkip = (int32_t)lroundf(cfg.attackSpeedMult) - 1;
+                            if (maxSkip < 0) maxSkip = 0;
+                            int32_t nextFrame = curFrame;
+                            for (int32_t s = 0; s < maxSkip && nextFrame < totalFrames - 1; s++) {
+                                if (isAttackAnim) {
+                                    uint64_t idx = 15ULL * (uint64_t)nextFrame + (uint64_t)animStart;
+                                    if (idx >= CW3Offsets::FRAME_TABLE_MAX_INTS) break;
+                                    int32_t fHit = 0;
+                                    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_FRAME_HIT_BASE + 4ULL * idx, fHit) || fHit != 0) {
+                                        break; // Stop right on the hit frame so render sets hitTrigger & update deals damage
+                                    }
+                                }
+                                nextFrame++;
+                            }
+                            if (nextFrame != curFrame) {
+                                CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_CUR_FRAME, nextFrame);
+                            }
+                            // Force current frame's duration to expire on next render (0 wait between frames)
+                            CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_TICK, 9999);
+                        }
                     }
                 }
             }

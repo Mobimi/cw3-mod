@@ -50,6 +50,7 @@ static constexpr size_t ENT_OFF_TEAM              = 28;         // uint8_t (1=Al
 static constexpr uint8_t ENT_TEAM_ALLY            = 1;
 static constexpr uint8_t ENT_TEAM_ENEMY           = 0;
 static constexpr size_t ENT_OFF_ANIM_STATE        = 36;         // int32_t (0=idle, 1=walk, 4=skillAtk, 5=normalAtk, 10=die) [sub_10002A634]
+static constexpr size_t ENT_OFF_ANIM_START        = 40;         // int32_t frame-table start index (15 ints/frame) [sub_10002A634]
 static constexpr size_t ENT_OFF_CUR_FRAME         = 52;         // int32_t current frame index in animation (DO NOT ZERO — freezes attack!)
 static constexpr size_t ENT_OFF_TOTAL_FRAMES      = 56;         // int32_t total frames in current animation
 static constexpr size_t ENT_OFF_ANIM_TICK         = 60;         // int32_t frame tick accumulator (+20/tick in sub_100161974 -> REAL attack speed!)
@@ -69,6 +70,8 @@ static constexpr size_t ENT_OFF_KB_POWER          = 284;        // int32_t knock
 static constexpr size_t ENT_OFF_KB_RESIST         = 288;        // int32_t knockback resistance / poise [sub_1000592E0 @ 0x10005C2DC]
 
 // Animation table & UnitDef table (live RAM tables in GameState)
+static constexpr size_t GS_OFF_FRAME_HIT_BASE     = 309816;     // 0x4BA38: int32_t hitTrigger at GS + 309816 + 4*(15*curFrame + animStart) [sub_100161974]
+static constexpr size_t FRAME_TABLE_MAX_INTS      = 100000;     // Safe bounds check for GS+309760..709760 frame table
 static constexpr size_t GS_OFF_ANIM_TABLE         = 1374084;    // 52 bytes/spriteId: valid if [0] > 0 [sub_10002A634]
 static constexpr size_t ANIM_TABLE_STRIDE         = 52;
 static constexpr size_t GS_OFF_UNITDEF_TABLE      = 1472336;    // 0x167750: 272 bytes (0x110) per defId [sub_10002B53C]
