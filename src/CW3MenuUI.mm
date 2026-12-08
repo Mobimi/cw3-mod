@@ -320,17 +320,31 @@
     CGFloat w = self.contentScroll.bounds.size.width;
     CGFloat y = 4;
 
-    y = [self addSectionHeader:@"— Tốc Độ, Camera & Cày Tự Động —" y:y];
-    y = [self addSlider:@"Game Speed"       min:1.0f max:5.0f val:c.gameSpeed       y:y tag:1];
-    y = [self addSlider:@"Camera Zoom"      min:0.6f max:1.6f val:c.cameraZoom      y:y tag:5];
-    y = [self addSlider:@"Ally Giant Scale" min:1.0f max:3.0f val:c.allyVisualScale y:y tag:6];
+    y = [self addSectionHeader:@"— Tốc Độ, FPS & Camera —" y:y];
+    y = [self addSlider:@"Game Speed"       min:1.0f max:10.0f val:c.gameSpeed       y:y tag:1];
+    y = [self addSlider:@"Camera Zoom"      min:0.6f max:1.6f  val:c.cameraZoom      y:y tag:5];
+    y = [self addSlider:@"Ally Giant Scale" min:1.0f max:3.0f  val:c.allyVisualScale y:y tag:6];
+
+    UILabel *fpsLbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 17)];
+    fpsLbl.text = @"FPS Giới Hạn (30 / 60 / 120):";
+    fpsLbl.textColor = [UIColor colorWithRed:0.62 green:0.86 blue:1.0 alpha:1.0];
+    fpsLbl.font = [UIFont systemFontOfSize:12];
+    [self.contentScroll addSubview:fpsLbl];
+    y += 19;
+
+    UISegmentedControl *fpsSeg = [[UISegmentedControl alloc] initWithItems:@[@"Mặc Định (30)", @"60 FPS", @"120 FPS"]];
+    fpsSeg.frame = CGRectMake(4, y, w - 8, 28);
+    fpsSeg.selectedSegmentIndex = (c.targetFps == 120) ? 2 : ((c.targetFps == 60) ? 1 : 0);
+    [fpsSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
+    [fpsSeg addTarget:self action:@selector(onTargetFpsChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.contentScroll addSubview:fpsSeg];
+    y += 34;
 
     UIColor *teal = [UIColor colorWithRed:0.10 green:0.55 blue:0.58 alpha:1.0];
     UIColor *red  = [UIColor colorWithRed:0.72 green:0.18 blue:0.22 alpha:1.0];
     [self.contentScroll addSubview:[self makeButton:@"Reset Camera Zoom (1.0x)" frame:CGRectMake(4, y + 2, w - 8, 29) bg:teal action:@selector(onResetCameraZoom)]];
     y += 36;
 
-    y = [self addToggle:@"Unlock 60 FPS (Mượt Gấp Đôi)"  initial:c.unlock60Fps   y:y tag:48];
     y = [self addToggle:@"Auto-Win Farm (Tự Phá Trụ 3s)" initial:c.autoWinFarm   y:y tag:49];
     y = [self addToggle:@"Skip Animation (2x Anim)"      initial:c.skipAnimation y:y tag:10];
     y = [self addToggle:@"Mini Enemies (Quái tí hon)"    initial:c.miniEnemies   y:y tag:33];
@@ -443,11 +457,18 @@
             c.swap7StarUnit = sw.on;
             if (!sw.on) [[CW3Hooks shared] restoreOriginalDeckIfNeeded];
             break;
-        case 48: c.unlock60Fps        = sw.on; break;
         case 49: c.autoWinFarm        = sw.on; break;
     }
     [c save];
     CW3LogInfo(@"UI", @"Toggle tag=%ld -> %@", (long)sw.tag, sw.on ? @"ON" : @"OFF");
+}
+
+- (void)onTargetFpsChanged:(UISegmentedControl *)seg {
+    CW3Config *c = [CW3Config shared];
+    NSInteger idx = seg.selectedSegmentIndex;
+    c.targetFps = (idx == 2) ? 120 : ((idx == 1) ? 60 : 0);
+    [c save];
+    CW3LogInfo(@"UI", @"Target FPS -> %ld (0=Default)", (long)c.targetFps);
 }
 
 - (void)onDeckSlotChanged:(UISegmentedControl *)seg {

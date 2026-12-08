@@ -412,17 +412,18 @@ static void *readStateManagerFromView(id gameMainView) {
         [self onBattleTick:g_snap.gameStatePtr];
     }
 
-    // Extra ticks for Game Speed (2x..5x) without touching __TEXT / MSHookFunction
+    // Extra ticks for Game Speed (2x..10x) without touching __TEXT / MSHookFunction
     CW3Config *cfg = [CW3Config shared];
-    int steps = (int)lroundf(fmaxf(1.0f, fminf(cfg.gameSpeed, 5.0f)));
+    int steps = (int)lroundf(fmaxf(1.0f, fminf(cfg.gameSpeed, 10.0f)));
     if (steps > 1) {
         uintptr_t addrUpdate = CW3Offsets::resolveAddress(CW3Offsets::RVA_STATE_MGR_UPDATE);
         uintptr_t probe = 0;
         if (CW3Offsets::safeRead<uintptr_t>(addrUpdate, probe)) {
             fn_state_mgr_update_t fnUpdate = (fn_state_mgr_update_t)addrUpdate;
+            float stepDt = (cfg.targetFps == 120) ? (1.0f / 120.0f) : (1.0f / 60.0f);
             g_inSpeedLoop = true;
             for (int s = 1; s < steps; s++) {
-                fnUpdate(stateMgr, 1.0f / 60.0f);
+                fnUpdate(stateMgr, stepDt);
                 if (g_snap.gameStatePtr) {
                     [self onBattleTick:g_snap.gameStatePtr];
                 }
@@ -446,14 +447,18 @@ static void *readStateManagerFromView(id gameMainView) {
 
     CW3Config *cfg = [CW3Config shared];
 
-    // Unlock 60 FPS (global — works in menus and battle!)
+    // Target FPS selector (global — works in menus and battle: Default/30, 60, or 120 FPS)
     int32_t curFps = 0;
     if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_CUR_FPS, curFps) && curFps > 0 && curFps <= 120) {
-        if (cfg.unlock60Fps) {
+        if (cfg.targetFps == 60 || cfg.targetFps == 120) {
             if (g_savedFps == 0) g_savedFps = curFps;
-            if (curFps != 60) CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_REQ_FPS, 60);
+            if (curFps != (int32_t)cfg.targetFps) {
+                CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_REQ_FPS, (int32_t)cfg.targetFps);
+            }
         } else if (g_savedFps > 0) {
-            CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_REQ_FPS, g_savedFps);
+            if (curFps != g_savedFps) {
+                CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_REQ_FPS, g_savedFps);
+            }
             g_savedFps = 0;
         }
     }

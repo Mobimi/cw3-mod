@@ -68,7 +68,7 @@
     _gameSpeed          = 1.0f;
     _cameraZoom         = 1.0f;
     _allyVisualScale    = 1.0f;
-    _unlock60Fps        = NO;
+    _targetFps          = 0;
     _skipAnimation      = NO;
     _miniEnemies        = NO;
     _autoWinFarm        = NO;
@@ -141,10 +141,15 @@
     if (d[@"swap7StarUnit"])      self.swap7StarUnit      = [d[@"swap7StarUnit"] boolValue];
     if (d[@"sevenStarIndex"])     self.sevenStarIndex     = [d[@"sevenStarIndex"] integerValue];
 
-    if (d[@"gameSpeed"])          self.gameSpeed          = [d[@"gameSpeed"] floatValue];
+    if (d[@"gameSpeed"])          self.gameSpeed          = fmaxf(1.0f, fminf([d[@"gameSpeed"] floatValue], 10.0f));
     if (d[@"cameraZoom"])         self.cameraZoom         = [d[@"cameraZoom"] floatValue];
     if (d[@"allyVisualScale"])    self.allyVisualScale    = [d[@"allyVisualScale"] floatValue];
-    if (d[@"unlock60Fps"])        self.unlock60Fps        = [d[@"unlock60Fps"] boolValue];
+    if (d[@"targetFps"]) {
+        NSInteger fps = [d[@"targetFps"] integerValue];
+        self.targetFps = (fps == 60 || fps == 120) ? fps : 0;
+    } else if (d[@"unlock60Fps"] && [d[@"unlock60Fps"] boolValue]) {
+        self.targetFps = 60;
+    }
     if (d[@"skipAnimation"])      self.skipAnimation      = [d[@"skipAnimation"] boolValue];
     if (d[@"miniEnemies"])        self.miniEnemies        = [d[@"miniEnemies"] boolValue];
     if (d[@"autoWinFarm"])        self.autoWinFarm        = [d[@"autoWinFarm"] boolValue];
@@ -202,7 +207,7 @@
         @"gameSpeed":          @(self.gameSpeed),
         @"cameraZoom":         @(self.cameraZoom),
         @"allyVisualScale":    @(self.allyVisualScale),
-        @"unlock60Fps":        @(self.unlock60Fps),
+        @"targetFps":          @(self.targetFps),
         @"skipAnimation":      @(self.skipAnimation),
         @"miniEnemies":        @(self.miniEnemies),
         @"autoWinFarm":        @(self.autoWinFarm),

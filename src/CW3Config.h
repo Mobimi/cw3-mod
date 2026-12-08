@@ -56,10 +56,10 @@
 @property (nonatomic, assign) NSInteger sevenStarIndex; // Index into discovered 7-star unit list
 
 // === World & Farm ===
-@property (nonatomic, assign) float gameSpeed;        // 1.0 .. 5.0
+@property (nonatomic, assign) float gameSpeed;        // 1.0 .. 10.0
 @property (nonatomic, assign) float cameraZoom;       // 0.6 .. 1.6
 @property (nonatomic, assign) float allyVisualScale;  // 1.0 .. 3.0
-@property (nonatomic, assign) BOOL unlock60Fps;       // Request 60 FPS (GS+152)
+@property (nonatomic, assign) NSInteger targetFps;    // 0 = Default (30), 60 = 60 FPS, 120 = 120 FPS
 @property (nonatomic, assign) BOOL skipAnimation;     // Skip non-loop UI/effect animations
 @property (nonatomic, assign) BOOL miniEnemies;       // Shrink enemies to 0.4x
 @property (nonatomic, assign) BOOL autoWinFarm;       // Auto-destroy enemy tower 3s after battle start
