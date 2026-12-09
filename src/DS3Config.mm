@@ -128,30 +128,35 @@
 }
 
 - (void)clamp {
-    if (goldTarget < 0) goldTarget = 0;
-    if (goldTarget > 2000000) goldTarget = 2000000;
-    if (autoCalStep < 50) autoCalStep = 50;
-    if (autoCalStep > 5000) autoCalStep = 5000;
-    if (autoCalMax < autoCalStep) autoCalMax = autoCalStep;
-    if (autoCalMax > 2000000) autoCalMax = 2000000;
-    if (dropAmount < 0) dropAmount = 0;
-    if (dropAmount > 500) dropAmount = 500;
-    if (dropAmount0 > 500) dropAmount0 = 500;
-    if (dropAmount1 > 500) dropAmount1 = 500;
-    if (dropAmount2 > 500) dropAmount2 = 500;
-    if (dropAmount3 > 500) dropAmount3 = 500;
-    if (dropAmount4 > 500) dropAmount4 = 500;
-    if (burstCount < 1) burstCount = 1;
-    if (burstCount > 10) burstCount = 10;
-    if (burstIntervalMs < 300) burstIntervalMs = 300;
-    if (burstIntervalMs > 5000) burstIntervalMs = 5000;
-    if (playtimeMult < 1.0) playtimeMult = 1.0;
-    if (playtimeMult > 10.0) playtimeMult = 10.0;
-    if (scoreTarget < 0) scoreTarget = 0;
-    if (scoreTarget > 9990000000LL) scoreTarget = 9990000000LL;
-    if (gunnerKills < 0) gunnerKills = 0;
-    if (towerFloor < 0) towerFloor = 0;
-    if (towerFloor > 100000) towerFloor = 100000;
+    if (_goldTarget < 0) _goldTarget = 0;
+    if (_goldTarget > 2000000) _goldTarget = 2000000;
+    if (_autoCalStep < 50) _autoCalStep = 50;
+    if (_autoCalStep > 5000) _autoCalStep = 5000;
+    if (_autoCalMax < _autoCalStep) _autoCalMax = _autoCalStep;
+    if (_autoCalMax > 2000000) _autoCalMax = 2000000;
+    if (_dropAmount < 0) _dropAmount = 0;
+    if (_dropAmount > 500) _dropAmount = 500;
+    if (_dropAmount0 < 0) _dropAmount0 = 0;
+    if (_dropAmount1 < 0) _dropAmount1 = 0;
+    if (_dropAmount2 < 0) _dropAmount2 = 0;
+    if (_dropAmount3 < 0) _dropAmount3 = 0;
+    if (_dropAmount4 < 0) _dropAmount4 = 0;
+    if (_dropAmount0 > 500) _dropAmount0 = 500;
+    if (_dropAmount1 > 500) _dropAmount1 = 500;
+    if (_dropAmount2 > 500) _dropAmount2 = 500;
+    if (_dropAmount3 > 500) _dropAmount3 = 500;
+    if (_dropAmount4 > 500) _dropAmount4 = 500;
+    if (_burstCount < 1) _burstCount = 1;
+    if (_burstCount > 10) _burstCount = 10;
+    if (_burstIntervalMs < 300) _burstIntervalMs = 300;
+    if (_burstIntervalMs > 5000) _burstIntervalMs = 5000;
+    if (_playtimeMult < 1.0) _playtimeMult = 1.0;
+    if (_playtimeMult > 10.0) _playtimeMult = 10.0;
+    if (_scoreTarget < 0) _scoreTarget = 0;
+    if (_scoreTarget > 9990000000LL) _scoreTarget = 9990000000LL;
+    if (_gunnerKills < 0) _gunnerKills = 0;
+    if (_towerFloor < 0) _towerFloor = 0;
+    if (_towerFloor > 100000) _towerFloor = 100000;
 }
 
 - (NSDictionary *)dictionaryValue {
