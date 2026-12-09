@@ -77,6 +77,7 @@
     _verboseNetLog      = NO;
 
     _battleGoldMode     = 0;
+    _scoreBoostMode     = 0;
     _dropAmountIdx      = 0;
     _dropSlot0Gold      = NO;
     _dropSlot1Crystal   = NO;
@@ -171,6 +172,10 @@
         NSInteger gm = [d[@"battleGoldMode"] integerValue];
         self.battleGoldMode = (gm >= 0 && gm <= 4) ? gm : 0;
     }
+    if (d[@"scoreBoostMode"]) {
+        NSInteger sm = [d[@"scoreBoostMode"] integerValue];
+        self.scoreBoostMode = (sm >= 0 && sm <= 4) ? sm : 0;
+    }
     if (d[@"dropAmountIdx"]) {
         NSInteger di = [d[@"dropAmountIdx"] integerValue];
         self.dropAmountIdx = (di >= 0 && di <= 4) ? di : 0;
@@ -242,6 +247,7 @@
         @"verboseNetLog":      @(self.verboseNetLog),
 
         @"battleGoldMode":     @(self.battleGoldMode),
+        @"scoreBoostMode":     @(self.scoreBoostMode),
         @"dropAmountIdx":      @(self.dropAmountIdx),
         @"dropSlot0Gold":      @(self.dropSlot0Gold),
         @"dropSlot1Crystal":   @(self.dropSlot1Crystal),

@@ -35,9 +35,12 @@ static constexpr size_t GS_OFF_BATTLE_MODE        = 60;         // int32_t battl
 static constexpr size_t GS_OFF_WORLD_SCALE        = 80;         // float world scale
 static constexpr size_t GS_OFF_CUR_FPS            = 148;        // int32_t current FPS
 static constexpr size_t GS_OFF_REQ_FPS            = 152;        // int32_t requested FPS (read by GameState::getFps)
+static constexpr size_t GS_OFF_MODE23_SCORE       = 0x21D068;   // EncryptedInt64 (vtable+16 getPtr, +24 set): Mode 23 (cmd 102 -> Case 103) battle score
 static constexpr size_t GS_OFF_BATTLE_DROPS_BASE  = 0x21D090;   // EncryptedInt[5] stride 16 (vtable+40 get, +48 set): 0=GoldBox, 1=Crystal, 2=Drop3, 3=Drop4, 4=GunnerPiece (Modes 23 & 33)
 static constexpr size_t BATTLE_DROP_SLOTS         = 5;
 static constexpr size_t BATTLE_DROP_STRIDE        = 16;
+static constexpr size_t GS_OFF_MODE23_WAVE        = 0x21D0F8;   // int32_t Mode 23 wave/kill counter sent in cmd 102 param[5]
+static constexpr size_t GS_OFF_TOWER_FLOOR        = 0x24F01C;   // int32_t Infinite Tower (Mode 132 -> cmd 304) current floor
 static constexpr size_t GS_OFF_ADV_BONUS_GOLD     = 0x1DF348;   // EncryptedInt (vtable+16 getPtr, +24 set): Adventure (Mode 3) stage clear bonus gold [cmd 108]
 static constexpr size_t GS_OFF_ADV_EARNED_GOLD    = 0x1DF358;   // EncryptedInt (vtable+16 getPtr, +24 set): Adventure (Mode 3 & 24) in-battle earned gold [cmd 108]
 static constexpr size_t GS_OFF_GOLD_SALT          = 2380768;    // 0x2453E0: int64_t[10] random salt [217..343] for Mode 23/39/41 battle gold [sub_100029B98]

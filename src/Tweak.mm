@@ -137,12 +137,18 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
     t_inJsonHook = YES;
     @try {
         NSDictionary *d = (NSDictionary *)obj;
-        if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"piece"] || d[@"rwdtype"] || d[@"game"]) {
+        if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"piece"] ||
+            d[@"rwdtype"] || d[@"game"] || d[@"floor"] || d[@"getmoney"] || d[@"p_crystal"] || d[@"score"]) {
             NSMutableString *summary = [NSMutableString string];
-            if (d[@"result"])  [summary appendFormat:@"result=%@ ", d[@"result"]];
-            if (d[@"gold"])    [summary appendFormat:@"gold=%@ ", d[@"gold"]];
-            if (d[@"money"])   [summary appendFormat:@"money=%@ ", d[@"money"]];
-            if (d[@"crystal"]) [summary appendFormat:@"crystal=%@ ", d[@"crystal"]];
+            if (d[@"result"])     [summary appendFormat:@"result=%@ ", d[@"result"]];
+            if (d[@"gold"])       [summary appendFormat:@"gold=%@ ", d[@"gold"]];
+            if (d[@"getmoney"])   [summary appendFormat:@"getmoney=%@ ", d[@"getmoney"]];
+            if (d[@"money"])      [summary appendFormat:@"money=%@ ", d[@"money"]];
+            if (d[@"crystal"])    [summary appendFormat:@"crystal=%@ ", d[@"crystal"]];
+            if (d[@"p_money"])    [summary appendFormat:@"p_money=%@ ", d[@"p_money"]];
+            if (d[@"p_crystal"])  [summary appendFormat:@"p_cry=%@ ", d[@"p_crystal"]];
+            if (d[@"score"])      [summary appendFormat:@"score=%@ ", d[@"score"]];
+            if (d[@"floor"])      [summary appendFormat:@"floor=%@/%@ ", d[@"floor"], d[@"poss_floor"] ?: @"?"];
             if (d[@"piece"]) {
                 NSString *ps = [NSString stringWithFormat:@"%@", d[@"piece"]];
                 if (ps.length > 48) {
@@ -157,9 +163,13 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
                     [summary appendFormat:@"piece=%@ ", ps];
                 }
             }
-            if (d[@"rwdtype"]) [summary appendFormat:@"rwd=%@:%@ ", d[@"rwdtype"], d[@"rwvalue"]];
-            if (d[@"isgold"])  [summary appendFormat:@"isgold=%@ ", d[@"isgold"]];
-            if (d[@"ismed"])   [summary appendFormat:@"ismed=%@ ", d[@"ismed"]];
+            if (d[@"rwdtype"])    [summary appendFormat:@"rwd=%@:%@ ", d[@"rwdtype"], d[@"rwvalue"]];
+            if (d[@"isgold"])     [summary appendFormat:@"isgold=%@ ", d[@"isgold"]];
+            if (d[@"ismed"])      [summary appendFormat:@"ismed=%@ ", d[@"ismed"]];
+            if (d[@"clist"]) {
+                NSString *cs = [NSString stringWithFormat:@"%@", d[@"clist"]];
+                [summary appendFormat:@"clistLen=%lu ", (unsigned long)cs.length];
+            }
             if (d[@"game"] && [d[@"game"] isKindOfClass:[NSDictionary class]]) {
                 NSDictionary *g = d[@"game"];
                 if (g[@"money"])   [summary appendFormat:@"game.money=%@ ", g[@"money"]];

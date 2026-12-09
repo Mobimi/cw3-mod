@@ -12,6 +12,8 @@ typedef struct {
     int32_t sevenStarCount;
     int32_t current7StarDefId;
     int64_t battleGold;
+    int64_t battleScore;
+    int32_t towerFloor;
     int32_t battleDrops[5];
     uint64_t tickCount;
 } CW3RuntimeSnapshot;

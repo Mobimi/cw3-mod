@@ -67,13 +67,14 @@
 @property (nonatomic, assign) BOOL autoWinFarm;       // Auto-destroy enemy tower 3s after battle start
 @property (nonatomic, assign) BOOL verboseNetLog;
 
-// === Buff Best (Battle Gold & 5 In-Battle Drop Slots) ===
+// === Buff Best (Battle Gold, Mode 23 Crystal/Score & Gunner Drops) ===
 @property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=5,500(Safe), 2=7,000, 3=9,000, 4=12,000 (Auto-capped so server NEVER rejects!)
+@property (nonatomic, assign) NSInteger scoreBoostMode; // 0=Off, 1=50K, 2=200K, 3=1M, 4=5M (Mode 23 cmd 102 Score)
 @property (nonatomic, assign) NSInteger dropAmountIdx;  // 0=Off, 1=+1, 2=+3, 3=+5, 4=+20
-@property (nonatomic, assign) BOOL dropSlot0Gold;       // GS+0x21D090 (Gold Box, x100 per unit)
-@property (nonatomic, assign) BOOL dropSlot1Crystal;    // GS+0x21D0A0 (Crystal / Gem drop)
-@property (nonatomic, assign) BOOL dropSlot2Item3;      // GS+0x21D0B0 (In-battle drop #3)
-@property (nonatomic, assign) BOOL dropSlot3Item4;      // GS+0x21D0C0 (In-battle drop #4)
-@property (nonatomic, assign) BOOL dropSlot4Piece;      // GS+0x21D0D0 (In-battle drop #5 / Gunner piece)
+@property (nonatomic, assign) BOOL dropSlot0Gold;       // GS+0x21D090 (Gold Box, x100 per unit — Modes 23 & 33)
+@property (nonatomic, assign) BOOL dropSlot1Crystal;    // GS+0x21D0A0 (Crystal / Gem drop — Mode 23 ONLY, auto-filtered in Mode 33!)
+@property (nonatomic, assign) BOOL dropSlot2Item3;      // GS+0x21D0B0 (In-battle drop #3 — Modes 23 & 33)
+@property (nonatomic, assign) BOOL dropSlot3Item4;      // GS+0x21D0C0 (In-battle drop #4 — Modes 23 & 33)
+@property (nonatomic, assign) BOOL dropSlot4Piece;      // GS+0x21D0D0 (Gunner Piece — Mode 33 ONLY, auto-filtered in Mode 23!)
 
 @end

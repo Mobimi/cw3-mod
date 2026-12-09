@@ -10,6 +10,8 @@ typedef void *(*fn_state_mgr_update_t)(void *stateMgr, float dt);
 typedef float *(*fn_enc_float_ptr_t)(void *encFloatObj);
 typedef int32_t *(*fn_enc_int_ptr_t)(void *encIntObj);
 typedef void (*fn_enc_int_set_t)(void *encIntObj, int32_t *valPtr);
+typedef int64_t *(*fn_enc_int64_ptr_t)(void *encInt64Obj);
+typedef void (*fn_enc_int64_set_t)(void *encInt64Obj, int64_t *valPtr);
 typedef int64_t (*fn_spawn_player_unit_t)(void *gameState, int32_t slotPlus4, int32_t mode);
 typedef void (*fn_use_skill_t)(void *gameState, int32_t entityIdx, int32_t skillIdx);
 typedef int64_t (*fn_get_battle_gold_t)(void *gameState);
@@ -69,6 +71,31 @@ static bool writeEncryptedIntSet48(uintptr_t objAddr, int32_t value) {
     fn_enc_int_set_t setFn = (fn_enc_int_set_t)setAddr;
     int32_t v = value;
     setFn((void *)objAddr, &v);
+    return true;
+}
+
+static bool readEncryptedInt64At(uintptr_t objAddr, size_t vtableOff, int64_t &outVal) {
+    if (!objAddr) return false;
+    uintptr_t vtable = 0, fnAddr = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(objAddr, vtable) || vtable < 0x100000000ULL) return false;
+    if (!CW3Offsets::safeRead<uintptr_t>(vtable + vtableOff, fnAddr) || fnAddr < 0x100000000ULL) return false;
+    int64_t *pVal = ((fn_enc_int64_ptr_t)fnAddr)((void *)objAddr);
+    if (!pVal) return false;
+    return CW3Offsets::safeRead<int64_t>((uintptr_t)pVal, outVal);
+}
+
+static bool writeEncryptedInt64Set24(uintptr_t objAddr, int64_t value) {
+    if (!objAddr) return false;
+    uintptr_t vtable = 0, setAddr = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(objAddr, vtable) || vtable < 0x100000000ULL) return false;
+    if (!CW3Offsets::safeRead<uintptr_t>(vtable + 24, setAddr) || setAddr < 0x100000000ULL) return false;
+    int64_t v = value;
+    ((fn_enc_int64_set_t)setAddr)((void *)objAddr, &v);
+    // Match native sub_10016665C @ 0x100166760: touch getPtr (vtable+16) after set
+    uintptr_t getAddr = 0;
+    if (CW3Offsets::safeRead<uintptr_t>(vtable + 16, getAddr) && getAddr >= 0x100000000ULL) {
+        ((fn_enc_int64_ptr_t)getAddr)((void *)objAddr);
+    }
     return true;
 }
 
@@ -150,7 +177,19 @@ static void resetPerBattleBackups(void) {
     g_lastBattleGold = 0;
     g_goldBaselineInit = false;
     g_snap.battleGold = 0;
+    g_snap.battleScore = 0;
+    g_snap.towerFloor = 0;
     memset(g_snap.battleDrops, 0, sizeof(g_snap.battleDrops));
+}
+
+static int64_t mode23ScoreTarget(NSInteger mode) {
+    switch (mode) {
+        case 1: return 50000LL;
+        case 2: return 200000LL;
+        case 3: return 1000000LL;
+        case 4: return 5000000LL;
+        default: return 0LL;
+    }
 }
 
 static int32_t dropPresetValue(NSInteger idx) {
@@ -163,11 +202,13 @@ static int32_t dropPresetValue(NSInteger idx) {
     }
 }
 
-static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, bool forceTap) {
+static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, int32_t bMode, bool forceTap) {
     if (!gs) return;
     int32_t baseAmt = dropPresetValue(cfg.dropAmountIdx);
-    if (forceTap && baseAmt <= 0) baseAmt = 2; // Server-safe default (+2) when tapping button with preset Off
+    if (forceTap && baseAmt <= 0) baseAmt = 1; // Server-safe default (+1) when tapping button with preset Off
 
+    // Only Modes 23 (cmd 102/122) & 33 (Gunner cmd 278) send GS+0x21D090..0x21D0D0 to server
+    bool modeSupportsDrops = (bMode == 23 || bMode == 33);
     BOOL anySelected = cfg.dropSlot0Gold || cfg.dropSlot1Crystal || cfg.dropSlot2Item3 || cfg.dropSlot3Item4 || cfg.dropSlot4Piece;
     BOOL useAll = forceTap && !anySelected;
     const BOOL enabled[5] = {
@@ -184,13 +225,21 @@ static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, bool forceTap) {
         if (!readEncryptedIntAt(slotAddr, 40, cur)) continue;
         g_snap.battleDrops[s] = cur;
 
-        if (baseAmt > 0 && enabled[s]) {
-            // Slot 0 (Gold Box) natively increments by +100 per pickup; slots 1..4 increment by +1
-            int32_t target = (s == 0) ? (baseAmt * 100) : baseAmt;
-            if (cur < target) {
-                if (writeEncryptedIntSet48(slotAddr, target)) {
-                    g_snap.battleDrops[s] = target;
-                }
+        if (baseAmt <= 0 || !enabled[s]) continue;
+        if (!forceTap && !modeSupportsDrops) continue;
+
+        // Mode-aware safety filter so leaving Crystal ON for Mode 23 NEVER poisons Gunner (Mode 33),
+        // and leaving Gunner Piece (#5) ON NEVER writes unused slot 4 in Mode 23:
+        if (!forceTap) {
+            if (bMode == 33 && s == 1) continue; // Gunner cmd 278 does NOT return crystal
+            if (bMode == 23 && s == 4) continue; // Mode 23 cmd 102 only sends slots 0..3
+        }
+
+        // Slot 0 (Gold Box) natively increments by +100 per pickup; slots 1..4 increment by +1
+        int32_t target = (s == 0) ? (baseAmt * 100) : baseAmt;
+        if (cur < target) {
+            if (writeEncryptedIntSet48(slotAddr, target)) {
+                g_snap.battleDrops[s] = target;
             }
         }
     }
@@ -594,8 +643,14 @@ static void *readStateManagerFromView(id gameMainView) {
     CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_SCENE_ID, sceneId);
     CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_BATTLE_MODE, bMode);
     if (sceneId != g_snap.sceneId) {
-        if (g_snap.battleGold > 0) {
-            CW3LogInfo(@"GOLD", @"Battle ended (mode=%d): finalBattleGold=%lld", g_snap.battleMode, (long long)g_snap.battleGold);
+        bool hadRewards = (g_snap.battleGold > 0 || g_snap.battleScore > 0 ||
+                           g_snap.battleDrops[0] > 0 || g_snap.battleDrops[1] > 0 ||
+                           g_snap.battleDrops[4] > 0);
+        if (hadRewards) {
+            CW3LogInfo(@"BEST", @"Battle ended (mode=%d): finalGold=%lld score=%lld drops=[%d,%d,%d,%d,%d]",
+                       g_snap.battleMode, (long long)g_snap.battleGold, (long long)g_snap.battleScore,
+                       g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
+                       g_snap.battleDrops[3], g_snap.battleDrops[4]);
         }
         CW3LogInfo(@"SCENE", @"Scene changed: %d -> %d (battleMode=%d)", g_snap.sceneId, sceneId, bMode);
         resetPerBattleBackups();
@@ -631,7 +686,7 @@ static void *readStateManagerFromView(id gameMainView) {
     BOOL inBattle = (towerActive != 0 && towerMaxHp > 0);
 
     int32_t heroIdx = -1;
-    if (isHeroGunnerMode(bMode)) {
+    if (isHeroGunnerMode(bMode) || (!inBattle && bMode == 132)) {
         if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_HERO_ENT_IDX, heroIdx) &&
             heroIdx >= 0 && heroIdx < (int32_t)CW3Offsets::ENTITY_COUNT) {
             uintptr_t heroEnt = gs + CW3Offsets::GS_OFF_ENTITY_POOL + (size_t)heroIdx * CW3Offsets::ENTITY_STRIDE;
@@ -644,6 +699,12 @@ static void *readStateManagerFromView(id gameMainView) {
             }
         } else {
             heroIdx = -1;
+        }
+    }
+    if (bMode == 132) {
+        int32_t fl = 0;
+        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_TOWER_FLOOR, fl) && fl >= 0 && fl < 100000) {
+            g_snap.towerFloor = fl;
         }
     }
     g_snap.inBattle = inBattle;
@@ -678,9 +739,23 @@ static void *readStateManagerFromView(id gameMainView) {
             g_goldBaselineInit = true;
         }
 
-        // 5 In-Battle Drop Slots (GS+0x21D090..0x21D0D0, sent in cmd 102 / cmd 122 / cmd 278)
+        // Mode 23 Score Booster (GS+0x21D068 EncryptedInt64, sent in cmd 102 -> Case 103)
+        if (bMode == 23 && (g_snap.tickCount % 15 == 0)) {
+            int64_t curScore = 0;
+            if (readEncryptedInt64At(gs + CW3Offsets::GS_OFF_MODE23_SCORE, 16, curScore)) {
+                g_snap.battleScore = curScore;
+                int64_t targetScore = mode23ScoreTarget(cfg.scoreBoostMode);
+                if (targetScore > 0 && curScore < targetScore) {
+                    if (writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, targetScore)) {
+                        g_snap.battleScore = targetScore;
+                    }
+                }
+            }
+        }
+
+        // 5 In-Battle Drop Slots (GS+0x21D090..0x21D0D0, mode-filtered for Mode 23 & Mode 33)
         if (g_snap.tickCount % 15 == 0) {
-            applyBattleDropBoosts(gs, cfg, false);
+            applyBattleDropBoosts(gs, cfg, bMode, false);
         }
     }
 
@@ -1259,11 +1334,13 @@ static void *readStateManagerFromView(id gameMainView) {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs) return @"Chưa vào trận (GameState=null)";
     CW3Config *cfg = [CW3Config shared];
-    applyBattleDropBoosts(gs, cfg, true);
-    CW3LogInfo(@"BEST", @"Injected battle drop slots: [%d, %d, %d, %d, %d]",
+    applyBattleDropBoosts(gs, cfg, g_snap.battleMode, true);
+    CW3LogInfo(@"BEST", @"Injected battle drop slots (mode=%d): [%d, %d, %d, %d, %d]",
+               g_snap.battleMode,
                g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
                g_snap.battleDrops[3], g_snap.battleDrops[4]);
-    return [NSString stringWithFormat:@"Đã bơm Loot: [%d, %d, %d, %d, %d]",
+    return [NSString stringWithFormat:@"Đã bơm Loot (Mode %d): [%d, %d, %d, %d, %d]",
+            g_snap.battleMode,
             g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
             g_snap.battleDrops[3], g_snap.battleDrops[4]];
 }

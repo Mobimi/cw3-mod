@@ -333,12 +333,14 @@
     CGFloat halfW = (w - 12) * 0.5;
     CGFloat y = 4;
 
+    UIColor *greenBtn  = [UIColor colorWithRed:0.12 green:0.56 blue:0.32 alpha:1.0];
+    UIColor *tealBtn   = [UIColor colorWithRed:0.12 green:0.44 blue:0.68 alpha:1.0];
     UIColor *goldBtn   = [UIColor colorWithRed:0.76 green:0.54 blue:0.08 alpha:1.0];
     UIColor *redBtn    = [UIColor colorWithRed:0.72 green:0.20 blue:0.24 alpha:1.0];
     UIColor *purpleBtn = [UIColor colorWithRed:0.54 green:0.20 blue:0.78 alpha:1.0];
 
     // Live telemetry box right inside Buff Best so user sees immediate effect
-    UILabel *statusLbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 44)];
+    UILabel *statusLbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 46)];
     statusLbl.backgroundColor = [UIColor colorWithWhite:0.08 alpha:1.0];
     statusLbl.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.72 alpha:1.0];
     statusLbl.font = [UIFont fontWithName:@"Menlo" size:10] ?: [UIFont systemFontOfSize:10];
@@ -353,9 +355,14 @@
                                                         selector:@selector(refreshBuffBestStatus)
                                                         userInfo:nil
                                                          repeats:YES];
-    y += 48;
+    y += 50;
 
-    y = [self addSectionHeader:@"— Vàng Thắng Trận — Khóa Trần Server (Mode 3/23) —" y:y];
+    // 1-Tap Presets: Safe Reward Buffs (Map + Mode23 + Gunner) & Fast Tower/Raid Farm Combo
+    [self.contentScroll addSubview:[self makeButton:@"Full Buff Best (An Toàn)" frame:CGRectMake(4, y, halfW, 30) bg:greenBtn action:@selector(onPresetFullBuffBest)]];
+    [self.contentScroll addSubview:[self makeButton:@"Combo Càn Tháp+Raid x5"   frame:CGRectMake(8 + halfW, y, halfW, 30) bg:tealBtn  action:@selector(onPresetTowerRaidFarm)]];
+    y += 36;
+
+    y = [self addSectionHeader:@"— Vàng Thắng Trận — Khóa Trần Server (Map 3 / Mode 23) —" y:y];
     UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"5,500", @"7,000", @"9,000", @"12K"]];
     goldSeg.frame = CGRectMake(4, y, w - 8, 28);
     goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 4) ? c.battleGoldMode : 0;
@@ -368,7 +375,16 @@
     [self.contentScroll addSubview:[self makeButton:@"Bơm 8,000 (Dò Trần)" frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
     y += 35;
 
-    y = [self addSectionHeader:@"— 5 Ô Loot Rơi (Mode 23 #1-4 | Gunner Mode 33 #1-5) —" y:y];
+    y = [self addSectionHeader:@"— Điểm Mode 23 (Score cmd 102 -> Gold+Crystal+Thẻ) —" y:y];
+    UISegmentedControl *scoreSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"50K", @"200K", @"1M", @"5M"]];
+    scoreSeg.frame = CGRectMake(4, y, w - 8, 28);
+    scoreSeg.selectedSegmentIndex = (c.scoreBoostMode >= 0 && c.scoreBoostMode <= 4) ? c.scoreBoostMode : 0;
+    [scoreSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
+    [scoreSeg addTarget:self action:@selector(onScoreBoostModeChanged:) forControlEvents:UIControlEventValueChanged];
+    [self.contentScroll addSubview:scoreSeg];
+    y += 34;
+
+    y = [self addSectionHeader:@"— 5 Ô Loot Rơi (Tự Lọc An Toàn: Mode 23 #1-4 | Gunner #1,3-5) —" y:y];
     UISegmentedControl *dropSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"+1", @"+3", @"+5", @"+20"]];
     dropSeg.frame = CGRectMake(4, y, w - 8, 28);
     dropSeg.selectedSegmentIndex = (c.dropAmountIdx >= 0 && c.dropAmountIdx <= 4) ? c.dropAmountIdx : 0;
@@ -377,11 +393,11 @@
     [self.contentScroll addSubview:dropSeg];
     y += 34;
 
-    y = [self addToggle:@"Loot #1: Rương Vàng Rơi (x100)"     initial:c.dropSlot0Gold    y:y tag:52];
-    y = [self addToggle:@"Loot #2: Crystal / Ngọc Rơi"        initial:c.dropSlot1Crystal y:y tag:53];
-    y = [self addToggle:@"Loot #3: Vật Phẩm Rơi #3"           initial:c.dropSlot2Item3   y:y tag:54];
-    y = [self addToggle:@"Loot #4: Vật Phẩm Rơi #4"           initial:c.dropSlot3Item4   y:y tag:55];
-    y = [self addToggle:@"Loot #5: Mảnh Gunner (Mode 33)"     initial:c.dropSlot4Piece   y:y tag:56];
+    y = [self addToggle:@"Loot #1: Rương Vàng (x100, Mode 23/33)" initial:c.dropSlot0Gold    y:y tag:52];
+    y = [self addToggle:@"Loot #2: Crystal (Mode 23 — tự bỏ ở 33)" initial:c.dropSlot1Crystal y:y tag:53];
+    y = [self addToggle:@"Loot #3: Vật Phẩm Rơi #3 (Mode 23/33)"  initial:c.dropSlot2Item3   y:y tag:54];
+    y = [self addToggle:@"Loot #4: Vật Phẩm Rơi #4 (Mode 23/33)"  initial:c.dropSlot3Item4   y:y tag:55];
+    y = [self addToggle:@"Loot #5: Mảnh Gunner (Chỉ Mode 33)"     initial:c.dropSlot4Piece   y:y tag:56];
     y += 4;
 
     [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay Loot Đã Bật (Trận Này)" frame:CGRectMake(4, y, w - 8, 30) bg:purpleBtn action:@selector(onInjectDropsNow)]];
@@ -393,10 +409,20 @@
 - (void)refreshBuffBestStatus {
     if (!self.buffBestStatusLabel) return;
     CW3RuntimeSnapshot s = [[CW3Hooks shared] snapshot];
-    NSString *fb = self.buffBestFeedback.length > 0 ? self.buffBestFeedback : @"Mẹo: Test mức thấp (+1/+3, x2/x5) để tránh server chặn!";
+    NSString *modeTag = @"";
+    if (s.battleMode == 3 || s.battleMode == 24) modeTag = @"(Map)";
+    else if (s.battleMode == 23) modeTag = @"(Cry!)";
+    else if (s.battleMode == 33) modeTag = @"(Gun)";
+    else if (s.battleMode == 132) modeTag = @"(Tháp)";
+    else if (s.battleMode == 39 || s.battleMode == 41) modeTag = @"(Raid)";
+
+    NSString *extra = (s.battleMode == 132)
+        ? [NSString stringWithFormat:@"Fl:%d", s.towerFloor]
+        : [NSString stringWithFormat:@"Sc:%lld", (long long)s.battleScore];
+    NSString *fb = self.buffBestFeedback.length > 0 ? self.buffBestFeedback : @"Bấm 'Full Buff Best' để cài sẵn mức an toàn 3 mode!";
     self.buffBestStatusLabel.text = [NSString stringWithFormat:
-        @" Mode:%d | Battle:%@ | Gold:%lld\n Drops:[%d, %d, %d, %d, %d]\n %@",
-        s.battleMode, s.inBattle ? @"YES" : @"NO", (long long)s.battleGold,
+        @" Mode:%d%@ | Battle:%@ | Gold:%lld | %@\n Drops:[%d, %d, %d, %d, %d]\n %@",
+        s.battleMode, modeTag, s.inBattle ? @"YES" : @"NO", (long long)s.battleGold, extra,
         s.battleDrops[0], s.battleDrops[1], s.battleDrops[2], s.battleDrops[3], s.battleDrops[4],
         fb];
 }
@@ -571,6 +597,42 @@
     c.battleGoldMode = seg.selectedSegmentIndex;
     [c save];
     CW3LogInfo(@"UI", @"Battle Gold cap -> %ld (0=Off,1=5500,2=7000,3=9000,4=12000)", (long)c.battleGoldMode);
+    [self refreshBuffBestStatus];
+}
+
+- (void)onScoreBoostModeChanged:(UISegmentedControl *)seg {
+    CW3Config *c = [CW3Config shared];
+    c.scoreBoostMode = seg.selectedSegmentIndex;
+    [c save];
+    CW3LogInfo(@"UI", @"Mode 23 Score boost -> %ld (0=Off,1=50K,2=200K,3=1M,4=5M)", (long)c.scoreBoostMode);
+    [self refreshBuffBestStatus];
+}
+
+- (void)onPresetFullBuffBest {
+    CW3Config *c = [CW3Config shared];
+    c.battleGoldMode   = 1;   // 5,500 (proven accepted by Gamevil server)
+    c.scoreBoostMode   = 2;   // 200K (Mode 23 cmd 102)
+    c.dropAmountIdx    = 1;   // +1 (proven 3/3 accepted in Gunner; safe test level for Mode 23 Crystal)
+    c.dropSlot0Gold    = YES;
+    c.dropSlot1Crystal = YES; // Auto-filtered to Mode 23 ONLY (never poisons Gunner Mode 33!)
+    c.dropSlot4Piece   = YES; // Auto-filtered to Gunner Mode 33 ONLY
+    [c save];
+    CW3LogInfo(@"UI", @"Preset Full Buff Best (Safe): Gold=5500, Score=200K, Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
+    self.buffBestFeedback = @"Đã bật Full Buff Best An Toàn (Map+M23+Gunner)!";
+    [self rebuildTabContent];
+}
+
+- (void)onPresetTowerRaidFarm {
+    CW3Config *c = [CW3Config shared];
+    c.towerGodMode   = YES;
+    c.oneHitKill     = YES;
+    c.allCombatAuras = YES;
+    c.enemyCurseAura = YES;
+    if (c.gameSpeed < 5.0f) c.gameSpeed = 5.0f;
+    if (c.targetFps == 0)   c.targetFps = 60;
+    [c save];
+    CW3LogInfo(@"UI", @"Preset Tower+Raid Farm Combo ON (God+1Hit+Auras+Curse+5x+60FPS)");
+    self.buffBestFeedback = @"Đã bật Combo Càn Tháp+Raid (God+1Hit+Auras+x5)!";
     [self refreshBuffBestStatus];
 }
 
