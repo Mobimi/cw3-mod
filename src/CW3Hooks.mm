@@ -1380,4 +1380,43 @@ static void *readStateManagerFromView(id gameMainView) {
     return g_snap;
 }
 
+#pragma mark - DeepSeek Mod (DS3) bridge
+
+- (BOOL)ds3SetAdventureGoldTotal:(int64_t)total {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || total < 0) return NO;
+    int32_t bMode = g_snap.battleMode;
+    if (!isAdventureMapMode(bMode)) return NO;
+    return writeBattleGoldSafe(gs, bMode, total);
+}
+
+- (BOOL)ds3PinPlaytimeFrames:(int32_t)frames {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || frames < 0) return NO;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_PLAYTIME_FRAMES, cur)) return NO;
+    if (cur >= frames) return YES; // playtime only ever grows; never shrink what the server already expects
+    return CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_PLAYTIME_FRAMES, frames);
+}
+
+- (BOOL)ds3SetDropSlot:(NSInteger)slot amount:(NSInteger)amt {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || slot < 0 || slot >= (NSInteger)CW3Offsets::BATTLE_DROP_SLOTS) return NO;
+    int64_t v = (slot == 0) ? (int64_t)amt * 100LL : (int64_t)amt;
+    if (v < 0) v = 0;
+    if (v > 2000000000LL) v = 2000000000LL;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_BATTLE_DROPS_BASE + (size_t)slot * CW3Offsets::BATTLE_DROP_STRIDE;
+    BOOL ok = writeEncryptedIntSet48(addr, (int32_t)v);
+    if (ok) g_snap.battleDrops[slot] = (int32_t)v;
+    return ok;
+}
+
+- (int64_t)ds3ReadAdventureBonus {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return -1;
+    int32_t bonus = 0;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_BONUS_GOLD, 16, bonus)) return -1;
+    return (int64_t)bonus;
+}
+
 @end

@@ -46,4 +46,15 @@ typedef struct {
 /// Current live telemetry for Debug & Army UI.
 - (CW3RuntimeSnapshot)snapshot;
 
+#pragma mark - DeepSeek Mod (DS3) bridge
+
+/// Adventure Mode 3/24: pin total battle gold (earned+bonus) to an arbitrary value.
+- (BOOL)ds3SetAdventureGoldTotal:(int64_t)total;
+/// Adventure Mode 3/24: grow the playtime frame counter up to `frames` (never shrinks).
+- (BOOL)ds3PinPlaytimeFrames:(int32_t)frames;
+/// Write one battle drop slot (0=GoldBox x100, 1..4 counters). Mode filtering is the caller's job.
+- (BOOL)ds3SetDropSlot:(NSInteger)slot amount:(NSInteger)amt;
+/// Current stage clear bonus (GS+0x1DF348), -1 when unavailable.
+- (int64_t)ds3ReadAdventureBonus;
+
 @end

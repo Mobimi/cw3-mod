@@ -4,6 +4,8 @@
 #import "CW3Config.h"
 #import "CW3Hooks.h"
 #import "CW3MenuUI.h"
+#import "DS3PanelUI.h"
+#import "DS3Exploits.h"
 
 // ============================================================================
 // Pure Objective-C runtime swizzling (Zero CydiaSubstrate / Works on ESign & JB)
@@ -65,6 +67,7 @@ static void attachMenuIfPossible(id appDelegate) {
         }
         if (win) {
             [[CW3MenuUI shared] attachToWindow:win];
+            [[DS3PanelUI shared] attachToWindow:win];
         } else {
             CW3LogWarn(@"UI", @"Window not ready yet; will retry on DidBecomeActive");
         }
@@ -137,6 +140,7 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
     t_inJsonHook = YES;
     @try {
         NSDictionary *d = (NSDictionary *)obj;
+        [[DS3Exploits shared] noteServerDict:d];
         if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"piece"] ||
             d[@"rwdtype"] || d[@"game"] || d[@"floor"] || d[@"getmoney"] || d[@"p_crystal"] ||
             d[@"score"] || d[@"score1"] || d[@"input_gold"]) {
