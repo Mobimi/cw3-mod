@@ -143,7 +143,20 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
             if (d[@"gold"])    [summary appendFormat:@"gold=%@ ", d[@"gold"]];
             if (d[@"money"])   [summary appendFormat:@"money=%@ ", d[@"money"]];
             if (d[@"crystal"]) [summary appendFormat:@"crystal=%@ ", d[@"crystal"]];
-            if (d[@"piece"])   [summary appendFormat:@"piece=%@ ", d[@"piece"]];
+            if (d[@"piece"]) {
+                NSString *ps = [NSString stringWithFormat:@"%@", d[@"piece"]];
+                if (ps.length > 48) {
+                    NSArray<NSString *> *parts = [ps componentsSeparatedByString:@","];
+                    NSInteger sum = 0, nz = 0;
+                    for (NSString *p in parts) {
+                        NSInteger v = [p integerValue];
+                        if (v > 0) { sum += v; nz++; }
+                    }
+                    [summary appendFormat:@"pieces=%ld(slots:%ld) ", (long)sum, (long)nz];
+                } else {
+                    [summary appendFormat:@"piece=%@ ", ps];
+                }
+            }
             if (d[@"rwdtype"]) [summary appendFormat:@"rwd=%@:%@ ", d[@"rwdtype"], d[@"rwvalue"]];
             if (d[@"isgold"])  [summary appendFormat:@"isgold=%@ ", d[@"isgold"]];
             if (d[@"ismed"])   [summary appendFormat:@"ismed=%@ ", d[@"ismed"]];

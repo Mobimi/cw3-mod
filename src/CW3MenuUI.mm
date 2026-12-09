@@ -355,8 +355,8 @@
                                                          repeats:YES];
     y += 48;
 
-    y = [self addSectionHeader:@"— Vàng Thắng Trận (Adv Mode 3 & Plunder Mode 23) —" y:y];
-    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"x2", @"x5", @"x10", @"9.9M"]];
+    y = [self addSectionHeader:@"— Vàng Thắng Trận — Khóa Trần Server (Mode 3/23) —" y:y];
+    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"5,500", @"7,000", @"9,000", @"12K"]];
     goldSeg.frame = CGRectMake(4, y, w - 8, 28);
     goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 4) ? c.battleGoldMode : 0;
     [goldSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
@@ -364,8 +364,8 @@
     [self.contentScroll addSubview:goldSeg];
     y += 33;
 
-    [self.contentScroll addSubview:[self makeButton:@"Bơm +10,000 Vàng" frame:CGRectMake(4, y, halfW, 29) bg:goldBtn action:@selector(onInjectSafeGold)]];
-    [self.contentScroll addSubview:[self makeButton:@"Bơm 9.9M (Test)"  frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm 5,500 (An Toàn)" frame:CGRectMake(4, y, halfW, 29) bg:goldBtn action:@selector(onInjectSafeGold)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm 8,000 (Dò Trần)" frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
     y += 35;
 
     y = [self addSectionHeader:@"— 5 Ô Loot Rơi (Mode 23 #1-4 | Gunner Mode 33 #1-5) —" y:y];
@@ -570,17 +570,17 @@
     CW3Config *c = [CW3Config shared];
     c.battleGoldMode = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Battle Gold mode -> %ld (0=Off,1=x2,2=x5,3=x10,4=9.9M)", (long)c.battleGoldMode);
+    CW3LogInfo(@"UI", @"Battle Gold cap -> %ld (0=Off,1=5500,2=7000,3=9000,4=12000)", (long)c.battleGoldMode);
     [self refreshBuffBestStatus];
 }
 
 - (void)onInjectSafeGold {
-    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:10000LL];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:5500LL];
     [self refreshBuffBestStatus];
 }
 
 - (void)onInjectMaxGold {
-    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:9999999LL];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:8000LL];
     [self refreshBuffBestStatus];
 }
 

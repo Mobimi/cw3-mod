@@ -196,6 +196,16 @@ static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, bool forceTap) {
     }
 }
 
+static int64_t battleGoldTargetCap(NSInteger mode) {
+    switch (mode) {
+        case 1: return 5500LL;  // 100% verified accepted by Gamevil server (+5,634 credited in live log)
+        case 2: return 7000LL;
+        case 3: return 9000LL;
+        case 4: return 12000LL;
+        default: return 0LL;
+    }
+}
+
 static bool isAdventureMapMode(int32_t bMode) {
     // Mode 3 (Adventure > Map -> cmd 108) and Mode 24 (uses GS+0x1DF358 earned gold, NOT 8-slot salt!)
     return (bMode == 3 || bMode == 24);
@@ -584,6 +594,9 @@ static void *readStateManagerFromView(id gameMainView) {
     CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_SCENE_ID, sceneId);
     CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_BATTLE_MODE, bMode);
     if (sceneId != g_snap.sceneId) {
+        if (g_snap.battleGold > 0) {
+            CW3LogInfo(@"GOLD", @"Battle ended (mode=%d): finalBattleGold=%lld", g_snap.battleMode, (long long)g_snap.battleGold);
+        }
         CW3LogInfo(@"SCENE", @"Scene changed: %d -> %d (battleMode=%d)", g_snap.sceneId, sceneId, bMode);
         resetPerBattleBackups();
     }
@@ -644,41 +657,25 @@ static void *readStateManagerFromView(id gameMainView) {
         g_battleTicks = 0;
     }
 
-    // Battle Gold Modifier:
-    // - Mode 3/24 (Adventure > Map -> cmd 108): uses EncryptedInt GS+0x1DF358 (+ bonus 0x1DF348)
-    // - Mode 23 (Plunder/Endless -> cmd 102): uses 8-slot salted sub_10003C488 / sub_1001663D8
+    // Battle Gold Modifier (Exact Server-Safe Cap — prevents overshooting Gamevil's per-stage cap!):
+    // - Mode 3/24 (Adventure > Map -> cmd 108): GS+0x1DF358 (+ bonus 0x1DF348)
+    // - Mode 23 (Plunder/Endless -> cmd 102): 8-slot salted sub_10003C488 / sub_1001663D8
     // - Modes 33/39/41/131 (Gunner/Raid): SKIPPED so we never poison cmd 274 kill count!
+    int64_t activeGoldCap = isBattleGoldSupportedMode(bMode) ? battleGoldTargetCap(cfg.battleGoldMode) : 0LL;
     if (inBattle && !g_inSpeedLoop && g_battleTicks >= 15) {
         int64_t curGold = 0;
         if (readBattleGoldSafe(gs, bMode, curGold)) {
             g_snap.battleGold = curGold;
-            if (isBattleGoldSupportedMode(bMode)) {
-                if (cfg.battleGoldMode == 4) {
-                    static const int64_t kMaxGold = 9999999LL;
-                    if (curGold < kMaxGold) {
-                        writeBattleGoldSafe(gs, bMode, kMaxGold);
-                        g_lastBattleGold = kMaxGold;
+            if (activeGoldCap > 0) {
+                // Keep total battle gold pinned cleanly at targetCap (neither under nor over server cap!)
+                if (curGold != activeGoldCap) {
+                    if (writeBattleGoldSafe(gs, bMode, activeGoldCap)) {
+                        curGold = g_snap.battleGold;
                     }
-                } else if (cfg.battleGoldMode >= 1 && cfg.battleGoldMode <= 3) {
-                    int64_t mult = (cfg.battleGoldMode == 3) ? 10LL : ((cfg.battleGoldMode == 2) ? 5LL : 2LL);
-                    if (g_goldBaselineInit && curGold > g_lastBattleGold) {
-                        int64_t delta = curGold - g_lastBattleGold;
-                        int64_t target = g_lastBattleGold + delta * mult;
-                        if (target > 500000LL) target = 500000LL;
-                        if (target > curGold) {
-                            writeBattleGoldSafe(gs, bMode, target);
-                            curGold = target;
-                        }
-                    }
-                    g_lastBattleGold = curGold;
-                    g_goldBaselineInit = true;
-                } else {
-                    g_lastBattleGold = curGold;
-                    g_goldBaselineInit = true;
                 }
-            } else {
-                g_lastBattleGold = curGold;
             }
+            g_lastBattleGold = curGold;
+            g_goldBaselineInit = true;
         }
 
         // 5 In-Battle Drop Slots (GS+0x21D090..0x21D0D0, sent in cmd 102 / cmd 122 / cmd 278)
@@ -827,6 +824,7 @@ static void *readStateManagerFromView(id gameMainView) {
                           (cfg.attackSpeedMult > 1.01f) ||
                           (cfg.allyVisualScale > 1.05f) ||
                           cfg.miniEnemies ||
+                          (activeGoldCap > 0 && bMode == 3) ||
                           (g_snap.tickCount % 30 == 0);
     if (!needEntityScan) return;
 
@@ -989,6 +987,18 @@ static void *readStateManagerFromView(id gameMainView) {
             }
         } else {
             enemies++;
+
+            // Enemy Kill Gold Bounty (Mode 3, Entity+256): prevent enemy kills from overshooting server cap!
+            if (activeGoldCap > 0 && bMode == 3 && etype == 1) {
+                int32_t bounty = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_GOLD_BOUNTY, bounty) && bounty > 0) {
+                    int64_t rem = activeGoldCap - g_snap.battleGold;
+                    int32_t desiredBounty = (rem > 0) ? (int32_t)(rem > 500 ? 500 : rem) : 0;
+                    if (bounty != desiredBounty) {
+                        CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_GOLD_BOUNTY, desiredBounty);
+                    }
+                }
+            }
 
             // Delete enemy arrows / projectiles / AoE mid-air
             if (cfg.deleteEnemyProj && (etype == 2 || etype == 3 || etype == 16)) {

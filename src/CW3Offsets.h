@@ -71,6 +71,7 @@ static constexpr size_t ENT_OFF_ATK               = 128;        // int64_t (5088
 static constexpr size_t ENT_OFF_SCALE_X           = 140;        // float (1.0f = 0x3F800000)
 static constexpr size_t ENT_OFF_SCALE_Y           = 144;        // float
 static constexpr size_t ENT_OFF_UNIT_DEF_ID       = 248;        // int32_t (5208 - 4960)
+static constexpr size_t ENT_OFF_GOLD_BOUNTY       = 256;        // int32_t (0x1460 - 0x1360) enemy kill gold bounty in Mode 3 [sub_100161974 @ 0x1001641b0]
 static constexpr size_t ENT_OFF_STATUS_TYPE       = 260;        // int32_t (0=none, 1=burn, 2=poison, 3=stun, 4=slow, 6=freeze -> blocks attack!)
 static constexpr size_t ENT_OFF_STATUS_TIMER      = 264;        // int32_t status duration frames [sub_1000CEF98]
 static constexpr size_t ENT_OFF_PASSIVE_CD        = 272;        // int32_t unit special/passive attack cooldown (<=59 allows ult trigger in sub_10002A634)
