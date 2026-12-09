@@ -158,6 +158,7 @@ static int32_t g_sevenStarCount = 0;
 static uint32_t g_battleTicks = 0;
 static int64_t  g_lastBattleGold = 0;
 static bool     g_goldBaselineInit = false;
+static bool     g_scoreLogged = false;
 static size_t   g_autoSpawnCursor = 0;
 static bool     g_inSpeedLoop = false;
 static ptrdiff_t g_stateMgrIvarOff = -1;
@@ -176,6 +177,7 @@ static void resetPerBattleBackups(void) {
     g_battleTicks = 0;
     g_lastBattleGold = 0;
     g_goldBaselineInit = false;
+    g_scoreLogged = false;
     g_snap.battleGold = 0;
     g_snap.battleScore = 0;
     g_snap.towerFloor = 0;
@@ -247,12 +249,18 @@ static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, int32_t bMode, b
 
 static int64_t battleGoldTargetCap(NSInteger mode) {
     switch (mode) {
-        case 1: return 2500LL;  // Ultra-safe for mid/lower stages & Easy/Normal
-        case 2: return 4000LL;  // Safe for high stages
-        case 3: return 5500LL;  // Proven accepted on Stage 200 (+5,634 credited in live log)
-        case 4: return 8000LL;  // Ceiling probe
+        case 1: return 8000LL;   // Verified credited to real lobby wallet on user's iPhone!
+        case 2: return 12000LL;
+        case 3: return 15000LL;
+        case 4: return 20000LL;
         default: return 0LL;
     }
+}
+
+static bool isScoreCandidateMode(int32_t bMode) {
+    // Allow Mode 23, 39, 41 (verified) + any other mode that initializes the 8-slot salt (e.g. 22/131),
+    // while strictly excluding Adventure Map (3/24), Gunner (33), Tower (132), and Lobby (0/2).
+    return (bMode > 2 && bMode != 3 && bMode != 24 && bMode != 33 && bMode != 132);
 }
 
 static bool isAdventureMapMode(int32_t bMode) {
@@ -740,10 +748,10 @@ static void *readStateManagerFromView(id gameMainView) {
             }
         }
 
-        // Score Booster across ALL 3 Score Modes:
+        // Score Booster across Siege (23/39/41) + any other battle mode that initializes the 8-slot salt:
         // - Mode 23 (cmd 102 -> Case 103): param[1] (sub_1001663D8) is 8-byte int64_t (up to 9.99B!), param[4] (0x21D068) is 4-byte int32_t (<= 2B)
-        // - Mode 39 & 41 (Raid/Siege cmd 274 -> Case 275 score1..6): param[1] (sub_1001663D8) is 4-byte int32_t (<= 2B!) + HUD display GS+0x24D6D8
-        if ((bMode == 23 || bMode == 39 || bMode == 41) && (g_snap.tickCount % 15 == 0)) {
+        // - Mode 39/41 & other salted modes: param[1] (sub_1001663D8) clamped <= 2B (4-byte int32 safe!) + HUD display GS+0x24D6D8
+        if (isScoreCandidateMode(bMode) && (g_snap.tickCount % 15 == 0)) {
             int64_t curSaltScore = 0;
             bool saltOk = readBattleGoldSafe(gs, bMode, curSaltScore);
             int64_t curEncScore = 0;
@@ -758,6 +766,10 @@ static void *readStateManagerFromView(id gameMainView) {
                 if (saltOk && curSaltScore < saltTarget) {
                     if (writeBattleGoldSafe(gs, bMode, saltTarget)) {
                         g_snap.battleScore = saltTarget;
+                        if (!g_scoreLogged) {
+                            g_scoreLogged = true;
+                            CW3LogInfo(@"BEST", @"Score boost applied (mode=%d): %lld -> %lld", bMode, (long long)curSaltScore, (long long)saltTarget);
+                        }
                     }
                 }
                 if (encOk && curEncScore < safeInt32Target) {

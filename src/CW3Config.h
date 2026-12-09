@@ -68,7 +68,7 @@
 @property (nonatomic, assign) BOOL verboseNetLog;
 
 // === Buff Best (Battle Gold, Mode 23 Crystal/Score & Gunner Drops) ===
-@property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=5,500(Safe), 2=7,000, 3=9,000, 4=12,000 (Adventure Map Mode 3/24)
+@property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=8,000(Verified), 2=12,000, 3=15,000, 4=20,000 (Adventure Map Mode 3/24)
 @property (nonatomic, assign) NSInteger scoreBoostMode; // 0=Off, 1=100M, 2=1B, 3=2B, 4=9.99B (Mode 23 cmd 102 64-bit Score)
 @property (nonatomic, assign) NSInteger dropAmountIdx;  // 0=Off, 1=+1, 2=+3, 3=+5, 4=+20
 @property (nonatomic, assign) BOOL dropSlot0Gold;       // GS+0x21D090 (Gold Box, x100 per unit — Modes 23 & 33)

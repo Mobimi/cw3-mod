@@ -13,14 +13,31 @@ static const NSUInteger kMaxSavedLogFiles   = 10;
 
 static char g_crashLogPath[1024] = {0};
 
+static const char *cw3SignalName(int sig) {
+    switch (sig) {
+        case SIGSEGV: return "SIGSEGV";
+        case SIGBUS:  return "SIGBUS";
+        case SIGABRT: return "SIGABRT";
+        case SIGILL:  return "SIGILL";
+        default:      return "UNKNOWN";
+    }
+}
+
 static void cw3SignalHandler(int sig) {
     if (g_crashLogPath[0] != '\0') {
         int fd = open(g_crashLogPath, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) {
             const char *hdr = "\n=== [CRASH] FATAL SIGNAL CAUGHT ===\n";
             write(fd, hdr, strlen(hdr));
-            char sigBuf[64];
-            int n = snprintf(sigBuf, sizeof(sigBuf), "Signal: %d\nBacktrace:\n", sig);
+            char sigBuf[192];
+            // ASLR slide/base are written here (not just in the session log) so that
+            // a crash_*.log saved off-device is self-contained for mapping backtrace
+            // addresses back to RVAs in the IDA database (CW3.i64, base 0x100000000).
+            unsigned long slide = (unsigned long)CW3Offsets::getImageSlide();
+            unsigned long base  = slide + 0x100000000UL;
+            int n = snprintf(sigBuf, sizeof(sigBuf),
+                              "Signal: %d (%s)\nASLR slide: 0x%lx\nImage base: 0x%lx\nBacktrace:\n",
+                              sig, cw3SignalName(sig), slide, base);
             if (n > 0) write(fd, sigBuf, (size_t)n);
             void *frames[64];
             int count = backtrace(frames, 64);
@@ -115,17 +132,24 @@ static void cw3ExceptionHandler(NSException *exception) {
 - (void)pruneOldLogs {
     NSFileManager *fm = [NSFileManager defaultManager];
     NSArray<NSString *> *files = [fm contentsOfDirectoryAtPath:self.logsDir error:nil];
-    NSMutableArray<NSString *> *logFiles = [NSMutableArray array];
-    for (NSString *fn in files) {
-        if ([fn hasPrefix:@"cw3client_"] && [fn hasSuffix:@".log"]) {
-            [logFiles addObject:fn];
+    [self prune:files withPrefix:@"cw3client_" inDir:fm];
+    // Crash logs were previously never pruned, so logs/ could grow without bound
+    // after repeated crashes on a long-lived install. Cap them the same way.
+    [self prune:files withPrefix:@"crash_" inDir:fm];
+}
+
+- (void)prune:(NSArray<NSString *> *)allFiles withPrefix:(NSString *)prefix inDir:(NSFileManager *)fm {
+    NSMutableArray<NSString *> *matched = [NSMutableArray array];
+    for (NSString *fn in allFiles) {
+        if ([fn hasPrefix:prefix] && [fn hasSuffix:@".log"]) {
+            [matched addObject:fn];
         }
     }
-    [logFiles sortUsingSelector:@selector(compare:)];
-    while (logFiles.count > kMaxSavedLogFiles) {
-        NSString *oldest = logFiles.firstObject;
+    [matched sortUsingSelector:@selector(compare:)];
+    while (matched.count > kMaxSavedLogFiles) {
+        NSString *oldest = matched.firstObject;
         [fm removeItemAtPath:[self.logsDir stringByAppendingPathComponent:oldest] error:nil];
-        [logFiles removeObjectAtIndex:0];
+        [matched removeObjectAtIndex:0];
     }
 }
 
@@ -202,6 +226,20 @@ static NSString *levelTag(CW3LogLevel lvl) {
     __block NSDictionary *copy = nil;
     dispatch_sync(self.ioQueue, ^{ copy = [self.hooks copy]; });
     return copy ?: @{};
+}
+
+// NOTE: deliberately NOT dispatch_sync'd onto ioQueue — log: increments these
+// from inside a block already running on ioQueue, so synchronizing here would
+// deadlock whenever this is called from that same queue. A possibly-stale
+// read by a few ms is fine for a UI counter.
+- (NSUInteger)errorCount { return _errorCount; }
+- (NSUInteger)warnCount  { return _warnCount; }
+
+- (NSString *)aslrSummaryLine {
+    UIDevice *dev = [UIDevice currentDevice];
+    uintptr_t slide = CW3Offsets::getImageSlide();
+    return [NSString stringWithFormat:@"ASLR slide: 0x%lx | Base: 0x%lx | iOS %@ | %@",
+            (unsigned long)slide, (unsigned long)(slide + 0x100000000ULL), dev.systemVersion, dev.model];
 }
 
 - (void)flush {

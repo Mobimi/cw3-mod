@@ -15,5 +15,6 @@ Client-side QoL, Combat Mod, và Debug/Crash Logger cho `com.gamevil.cartoonwars
 ```bash
 export THEOS=/path/to/theos
 make package          # Tạo .deb (Jailbreak)
-# Hoặc lấy .dylib tại .theos/obj/debug/CW3Client.dylib để inject vào CW3.ipa (Sideloadly / Cyan / Azule)
+# Hoặc lấy .dylib tại .theos/obj/CW3Client.dylib để inject vào CW3.ipa (Sideloadly / Cyan / Azule)
+# (Build FINALPACKAGE=1 / release: .theos/obj/CW3Client.dylib — khớp với đường dẫn CI dùng trong build.yml)
 ```

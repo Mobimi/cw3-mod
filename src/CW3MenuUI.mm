@@ -15,6 +15,9 @@
 @property (nonatomic, strong) UITextView *debugTextView;
 @property (nonatomic, strong) NSTimer *debugTimer;
 @property (nonatomic, strong) NSTimer *buffBestTimer;
+@property (nonatomic, strong) UIView *errorBadge;        // small red dot on the pill when new errors happened
+@property (nonatomic, strong) NSTimer *badgeWatchTimer;  // runs for the whole session, independent of menu open/closed
+@property (nonatomic, assign) NSUInteger lastAckErrorCount;
 @end
 
 @implementation CW3MenuUI
@@ -48,6 +51,23 @@
     [pill addGestureRecognizer:pan];
     [window addSubview:pill];
     self.floatingPill = pill;
+
+    UIView *badge = [[UIView alloc] initWithFrame:CGRectMake(pill.bounds.size.width - 9, -2, 10, 10)];
+    badge.backgroundColor = [UIColor colorWithRed:0.95 green:0.25 blue:0.25 alpha:1.0];
+    badge.layer.cornerRadius = 5;
+    badge.layer.borderWidth = 1;
+    badge.layer.borderColor = [UIColor whiteColor].CGColor;
+    badge.hidden = YES;
+    badge.userInteractionEnabled = NO;
+    [pill addSubview:badge];
+    self.errorBadge = badge;
+
+    self.lastAckErrorCount = [[CW3Logger shared] errorCount];
+    self.badgeWatchTimer = [NSTimer scheduledTimerWithTimeInterval:2.5
+                                                             target:self
+                                                           selector:@selector(checkErrorBadge)
+                                                           userInfo:nil
+                                                            repeats:YES];
 
     // 2. Main overlay panel
     CGSize scr = window.bounds.size;
@@ -97,11 +117,28 @@
     CW3LogInfo(@"UI", @"CW3Client v3.0 menu attached (%.0fx%.0f)", scr.width, scr.height);
 }
 
+- (void)checkErrorBadge {
+    NSUInteger cur = [[CW3Logger shared] errorCount];
+    self.errorBadge.hidden = !(cur > self.lastAckErrorCount);
+}
+
 - (void)handlePillPan:(UIPanGestureRecognizer *)gr {
     UIView *v = gr.view;
-    CGPoint t = [gr translationInView:v.superview];
-    v.center = CGPointMake(v.center.x + t.x, v.center.y + t.y);
-    [gr setTranslation:CGPointZero inView:v.superview];
+    UIView *bounds = v.superview;
+    CGPoint t = [gr translationInView:bounds];
+    CGPoint newCenter = CGPointMake(v.center.x + t.x, v.center.y + t.y);
+
+    // Keep the pill fully inside the host window — otherwise a drag past
+    // the edge can leave it stuck off-screen with no way to reopen the menu.
+    CGFloat halfW = v.bounds.size.width * 0.5;
+    CGFloat halfH = v.bounds.size.height * 0.5;
+    CGFloat minX = halfW, maxX = bounds.bounds.size.width - halfW;
+    CGFloat minY = halfH, maxY = bounds.bounds.size.height - halfH;
+    newCenter.x = MAX(minX, MIN(newCenter.x, maxX));
+    newCenter.y = MAX(minY, MIN(newCenter.y, maxY));
+
+    v.center = newCenter;
+    [gr setTranslation:CGPointZero inView:bounds];
 }
 
 - (void)toggleMenu {
@@ -363,7 +400,7 @@
     y += 36;
 
     y = [self addSectionHeader:@"— Vàng Thắng Trận — Khóa Trần Server (Adventure Map 3/24) —" y:y];
-    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"2,500", @"4,000", @"5,500", @"8,000"]];
+    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"8K", @"12K", @"15K", @"20K"]];
     goldSeg.frame = CGRectMake(4, y, w - 8, 28);
     goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 4) ? c.battleGoldMode : 0;
     [goldSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
@@ -371,11 +408,11 @@
     [self.contentScroll addSubview:goldSeg];
     y += 33;
 
-    [self.contentScroll addSubview:[self makeButton:@"Bơm 3,000 (Siêu An Toàn)" frame:CGRectMake(4, y, halfW, 29) bg:goldBtn action:@selector(onInjectSafeGold)]];
-    [self.contentScroll addSubview:[self makeButton:@"Bơm 5,500 (Map 200)"      frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm 8,000 (Đã Pass)" frame:CGRectMake(4, y, halfW, 29) bg:goldBtn action:@selector(onInjectSafeGold)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm 15K (Dò Trần)"   frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
     y += 35;
 
-    y = [self addSectionHeader:@"— Điểm Mode 23 / 39 / 41 (Score Tới 2 Tỉ – 9.9 Tỉ!) —" y:y];
+    y = [self addSectionHeader:@"— Điểm Siege / Raid / Rank (Score 2 Tỉ – 9.9 Tỉ!) —" y:y];
     UISegmentedControl *scoreSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"100M", @"1 Tỉ", @"2 Tỉ", @"9.9 Tỉ"]];
     scoreSeg.frame = CGRectMake(4, y, w - 8, 28);
     scoreSeg.selectedSegmentIndex = (c.scoreBoostMode >= 0 && c.scoreBoostMode <= 4) ? c.scoreBoostMode : 0;
@@ -475,12 +512,19 @@
 
     UIColor *teal = [UIColor colorWithRed:0.10 green:0.55 blue:0.58 alpha:1.0];
     UIColor *gray = [UIColor colorWithWhite:0.25 alpha:1.0];
+    UIColor *purple = [UIColor colorWithRed:0.42 green:0.30 blue:0.68 alpha:1.0];
 
-    [self.contentScroll addSubview:[self makeButton:@"Copy Report" frame:CGRectMake(4, 4, btnW, 28) bg:teal action:@selector(onCopyReport)]];
-    [self.contentScroll addSubview:[self makeButton:@"Save logs/"  frame:CGRectMake(8 + btnW, 4, btnW, 28) bg:teal action:@selector(onSaveReport)]];
-    [self.contentScroll addSubview:[self makeButton:@"Clear View"  frame:CGRectMake(12 + btnW * 2, 4, btnW, 28) bg:gray action:@selector(onClearLogs)]];
+    [self.contentScroll addSubview:[self makeButton:@"Copy Report"    frame:CGRectMake(4, 4, btnW, 28) bg:teal   action:@selector(onCopyReport)]];
+    [self.contentScroll addSubview:[self makeButton:@"Save logs/"     frame:CGRectMake(8 + btnW, 4, btnW, 28) bg:teal   action:@selector(onSaveReport)]];
+    [self.contentScroll addSubview:[self makeButton:@"Clear View"     frame:CGRectMake(12 + btnW * 2, 4, btnW, 28) bg:gray   action:@selector(onClearLogs)]];
+    [self.contentScroll addSubview:[self makeButton:@"Share Log File" frame:CGRectMake(4, 36, w - 8, 28) bg:purple action:@selector(onShareLogFile)]];
 
-    UITextView *tv = [[UITextView alloc] initWithFrame:CGRectMake(4, 38, w - 8, MAX((CGFloat)150.0, h - 42.0))];
+    // Opening this tab is treated as "the user has now seen the current errors" —
+    // clears the pill's red badge so it only reappears for NEW errors from here on.
+    self.lastAckErrorCount = [[CW3Logger shared] errorCount];
+    self.errorBadge.hidden = YES;
+
+    UITextView *tv = [[UITextView alloc] initWithFrame:CGRectMake(4, 70, w - 8, MAX((CGFloat)150.0, h - 74.0))];
     tv.backgroundColor = [UIColor colorWithWhite:0.04 alpha:1.0];
     tv.textColor = [UIColor colorWithRed:0.78 green:0.95 blue:0.82 alpha:1.0];
     tv.font = [UIFont fontWithName:@"Menlo" size:10] ?: [UIFont systemFontOfSize:10];
@@ -498,32 +542,78 @@
                                                       repeats:YES];
 }
 
+- (UIColor *)colorForLogLine:(NSString *)line {
+    if ([line containsString:@"[CRSH]"]) return [UIColor colorWithRed:1.00 green:0.30 blue:0.30 alpha:1.0];
+    if ([line containsString:@"[ERR "])  return [UIColor colorWithRed:1.00 green:0.50 blue:0.40 alpha:1.0];
+    if ([line containsString:@"[WARN]"]) return [UIColor colorWithRed:1.00 green:0.80 blue:0.30 alpha:1.0];
+    if ([line containsString:@"[HOOK]"]) return [UIColor colorWithRed:0.55 green:0.80 blue:1.00 alpha:1.0];
+    if ([line containsString:@"[NET "])  return [UIColor colorWithRed:0.65 green:0.68 blue:0.92 alpha:1.0];
+    return [UIColor colorWithRed:0.78 green:0.95 blue:0.82 alpha:1.0]; // default INFO green
+}
+
+- (void)appendDebugLine:(NSMutableAttributedString *)out text:(NSString *)text color:(UIColor *)color {
+    UIFont *font = [UIFont fontWithName:@"Menlo" size:10] ?: [UIFont systemFontOfSize:10];
+    NSDictionary *attrs = @{NSForegroundColorAttributeName: color, NSFontAttributeName: font};
+    [out appendAttributedString:[[NSAttributedString alloc] initWithString:[text stringByAppendingString:@"\n"] attributes:attrs]];
+}
+
 - (void)refreshDebugView {
     if (!self.debugTextView) return;
     CW3RuntimeSnapshot s = [[CW3Hooks shared] snapshot];
     NSDictionary *hooks = [[CW3Logger shared] hookStatuses];
-    NSMutableString *txt = [NSMutableString string];
+    UIColor *plain  = [UIColor colorWithRed:0.78 green:0.95 blue:0.82 alpha:1.0];
+    UIColor *notice = [UIColor colorWithRed:1.00 green:0.80 blue:0.30 alpha:1.0];
+    NSMutableAttributedString *out = [[NSMutableAttributedString alloc] init];
 
-    [txt appendFormat:@"GameState*: 0x%lx | Scene: %d | Mode: %d | InBattle: %@\n",
-        (unsigned long)s.gameStatePtr, s.sceneId, s.battleMode, s.inBattle ? @"YES" : @"NO"];
-    [txt appendFormat:@"Entities: Ally=%d Enemy=%d | 7*Found=%d (Cur=%d) | Gold=%lld | Ticks=%llu\n",
-        s.activeAllies, s.activeEnemies, s.sevenStarCount, s.current7StarDefId, (long long)s.battleGold, (unsigned long long)s.tickCount];
-    [txt appendFormat:@"Drops[0..4]: [%d, %d, %d, %d, %d]\n",
-        s.battleDrops[0], s.battleDrops[1], s.battleDrops[2], s.battleDrops[3], s.battleDrops[4]];
-    [txt appendFormat:@"Log dir: %@\n", [[CW3Logger shared] logsDirectoryPath]];
-    [txt appendString:@"Hooks:"];
+    [self appendDebugLine:out text:[[CW3Logger shared] aslrSummaryLine] color:plain];
+    [self appendDebugLine:out text:[NSString stringWithFormat:@"GameState*: 0x%lx | Scene: %d | Mode: %d | InBattle: %@",
+        (unsigned long)s.gameStatePtr, s.sceneId, s.battleMode, s.inBattle ? @"YES" : @"NO"] color:plain];
+    [self appendDebugLine:out text:[NSString stringWithFormat:@"Entities: Ally=%d Enemy=%d | 7*Found=%d | Gold=%lld | Score=%lld",
+        s.activeAllies, s.activeEnemies, s.sevenStarCount, (long long)s.battleGold, (long long)s.battleScore] color:plain];
+    [self appendDebugLine:out text:[NSString stringWithFormat:@"Drops[0..4]: [%d, %d, %d, %d, %d]",
+        s.battleDrops[0], s.battleDrops[1], s.battleDrops[2], s.battleDrops[3], s.battleDrops[4]] color:plain];
+
+    NSUInteger errCount = [[CW3Logger shared] errorCount];
+    NSUInteger warnCount = [[CW3Logger shared] warnCount];
+    [self appendDebugLine:out text:[NSString stringWithFormat:@"Log dir: %@ | Errors: %lu | Warnings: %lu",
+        [[CW3Logger shared] logsDirectoryPath], (unsigned long)errCount, (unsigned long)warnCount]
+        color:(errCount > 0 ? [self colorForLogLine:@"[ERR "] : (warnCount > 0 ? notice : plain))];
+
+    NSMutableString *hookLine = [NSMutableString stringWithString:@"Hooks:"];
+    NSUInteger failedHooks = 0;
     for (NSString *k in [[hooks allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
         BOOL ok = [hooks[k][@"ok"] boolValue];
-        [txt appendFormat:@" [%@:%@]", k, ok ? @"OK" : @"FAIL"];
+        if (!ok) failedHooks++;
+        [hookLine appendFormat:@" [%@:%@]", k, ok ? @"OK" : @"FAIL"];
     }
-    [txt appendString:@"\n----------------------------------------\n"];
+    [self appendDebugLine:out text:hookLine color:(failedHooks > 0 ? [self colorForLogLine:@"[ERR "] : plain)];
+    if (failedHooks > 0) {
+        [self appendDebugLine:out
+                          text:[NSString stringWithFormat:@"<<< %lu HOOK(S) FAILED — mod may not work this launch >>>", (unsigned long)failedHooks]
+                         color:[self colorForLogLine:@"[ERR "]];
+    }
+    [self appendDebugLine:out text:@"----------------------------------------" color:plain];
 
+    // Show the most recent lines, but flag when an ERR/CRSH line happened
+    // earlier than that window — otherwise a burst of NET/INFO logging
+    // between refreshes can bury the one error that actually mattered.
     NSArray<NSString *> *lines = [[CW3Logger shared] recentLines];
     NSUInteger start = lines.count > 40 ? (lines.count - 40) : 0;
-    for (NSUInteger i = start; i < lines.count; i++) {
-        [txt appendFormat:@"%@\n", lines[i]];
+    NSUInteger missedIssues = 0;
+    for (NSUInteger i = 0; i < start; i++) {
+        NSString *ln = lines[i];
+        if ([ln containsString:@"[ERR "] || [ln containsString:@"[CRSH]"]) missedIssues++;
     }
-    self.debugTextView.text = txt;
+    if (missedIssues > 0) {
+        [self appendDebugLine:out
+                          text:[NSString stringWithFormat:@"(%lu earlier error/crash line(s) scrolled out of this view — see Copy Report for full history)", (unsigned long)missedIssues]
+                         color:notice];
+    }
+    for (NSUInteger i = start; i < lines.count; i++) {
+        NSString *ln = lines[i];
+        [self appendDebugLine:out text:ln color:[self colorForLogLine:ln]];
+    }
+    self.debugTextView.attributedText = out;
 }
 
 #pragma mark - Actions
@@ -596,7 +686,7 @@
     CW3Config *c = [CW3Config shared];
     c.battleGoldMode = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Battle Gold cap -> %ld (0=Off,1=2500,2=4000,3=5500,4=8000)", (long)c.battleGoldMode);
+    CW3LogInfo(@"UI", @"Battle Gold cap -> %ld (0=Off,1=8000,2=12000,3=15000,4=20000)", (long)c.battleGoldMode);
     [self refreshBuffBestStatus];
 }
 
@@ -604,21 +694,21 @@
     CW3Config *c = [CW3Config shared];
     c.scoreBoostMode = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Score boost (Mode 23/39/41) -> %ld (0=Off,1=100M,2=1B,3=2B,4=9.99B)", (long)c.scoreBoostMode);
+    CW3LogInfo(@"UI", @"Score boost -> %ld (0=Off,1=100M,2=1B,3=2B,4=9.99B)", (long)c.scoreBoostMode);
     [self refreshBuffBestStatus];
 }
 
 - (void)onPresetFullBuffBest {
     CW3Config *c = [CW3Config shared];
-    c.battleGoldMode   = 2;   // 4,000 (safer across stages; raise to 5,500 on Stage 200)
-    c.scoreBoostMode   = 2;   // 1B (Mode 23/39/41 Score)
+    c.battleGoldMode   = 1;   // 8,000 (verified credited on user's iPhone!)
+    c.scoreBoostMode   = 2;   // 1B (Siege / salted score modes)
     c.dropAmountIdx    = 1;   // +1 (proven 3/3 accepted in Gunner; safe test level for Mode 23 Crystal)
     c.dropSlot0Gold    = YES;
     c.dropSlot1Crystal = YES; // Auto-filtered to Mode 23 ONLY (never poisons Gunner Mode 33!)
     c.dropSlot4Piece   = YES; // Auto-filtered to Gunner Mode 33 ONLY
     [c save];
-    CW3LogInfo(@"UI", @"Preset Full Buff Best (Safe): Gold=4000, Score=1B(M23/39/41), Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
-    self.buffBestFeedback = @"Đã bật Full Buff Best (Gold 4k + Score 1 Tỉ + Loot)!";
+    CW3LogInfo(@"UI", @"Preset Full Buff Best: Gold=8000, Score=1B, Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
+    self.buffBestFeedback = @"Đã bật Full Buff Best (Gold 8K + Score 1 Tỉ + Loot)!";
     [self rebuildTabContent];
 }
 
@@ -637,12 +727,12 @@
 }
 
 - (void)onInjectSafeGold {
-    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:3000LL];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:8000LL];
     [self refreshBuffBestStatus];
 }
 
 - (void)onInjectMaxGold {
-    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:5500LL];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:15000LL];
     [self refreshBuffBestStatus];
 }
 
@@ -754,6 +844,36 @@
 - (void)onClearLogs {
     [[CW3Logger shared] clearMemoryBuffer];
     [self refreshDebugView];
+}
+
+- (UIViewController *)topViewControllerForPresenting {
+    UIViewController *vc = self.hostWindow.rootViewController;
+    while (vc.presentedViewController) vc = vc.presentedViewController;
+    return vc;
+}
+
+- (void)onShareLogFile {
+    [[CW3Logger shared] flush];
+    NSString *path = [[CW3Logger shared] currentLogFilePath];
+    if (path.length == 0 || ![[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        CW3LogWarn(@"DEBUG", @"Share Log File: no active session log file to share");
+        [self refreshDebugView];
+        return;
+    }
+    UIViewController *presenter = [self topViewControllerForPresenting];
+    if (!presenter) {
+        CW3LogWarn(@"DEBUG", @"Share Log File: no presentable view controller found");
+        [self refreshDebugView];
+        return;
+    }
+    NSURL *url = [NSURL fileURLWithPath:path];
+    UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url]
+                                                                           applicationActivities:nil];
+    // iPad requires an anchor for the popover form of the share sheet.
+    share.popoverPresentationController.sourceView = self.panelView ?: presenter.view;
+    share.popoverPresentationController.sourceRect = CGRectMake(self.panelView.bounds.size.width / 2.0, 20, 1, 1);
+    [presenter presentViewController:share animated:YES completion:nil];
+    CW3LogInfo(@"DEBUG", @"Opened share sheet for %@", path.lastPathComponent);
 }
 
 @end

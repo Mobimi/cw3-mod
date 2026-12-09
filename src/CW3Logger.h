@@ -32,6 +32,14 @@ typedef NS_ENUM(NSInteger, CW3LogLevel) {
 /// Recent log lines for the in-app Debug console
 - (NSArray<NSString *> *)recentLines;
 
+/// Running counts since launch, for a live "errors/warnings so far" indicator in the Debug tab.
+- (NSUInteger)errorCount;
+- (NSUInteger)warnCount;
+
+/// One-line ASLR/build summary ("ASLR slide: 0x... | Base: 0x... | iOS ... | <device>"),
+/// the same info buildDiagnosticReport computes, usable without generating the full report.
+- (NSString *)aslrSummaryLine;
+
 /// Hook status summary dictionary: hookName -> @{ @"ok": @(BOOL), @"addr": @"0x...", @"detail": @"..." }
 - (NSDictionary<NSString *, NSDictionary *> *)hookStatuses;
 
