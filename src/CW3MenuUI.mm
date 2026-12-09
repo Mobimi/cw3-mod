@@ -362,7 +362,7 @@
     [self.contentScroll addSubview:[self makeButton:@"Combo Càn Tháp+Raid x5"   frame:CGRectMake(8 + halfW, y, halfW, 30) bg:tealBtn  action:@selector(onPresetTowerRaidFarm)]];
     y += 36;
 
-    y = [self addSectionHeader:@"— Vàng Thắng Trận — Khóa Trần Server (Map 3 / Mode 23) —" y:y];
+    y = [self addSectionHeader:@"— Vàng Thắng Trận — Khóa Trần Server (Adventure Map 3/24) —" y:y];
     UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"5,500", @"7,000", @"9,000", @"12K"]];
     goldSeg.frame = CGRectMake(4, y, w - 8, 28);
     goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 4) ? c.battleGoldMode : 0;
@@ -375,8 +375,8 @@
     [self.contentScroll addSubview:[self makeButton:@"Bơm 8,000 (Dò Trần)" frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
     y += 35;
 
-    y = [self addSectionHeader:@"— Điểm Mode 23 (Score cmd 102 -> Gold+Crystal+Thẻ) —" y:y];
-    UISegmentedControl *scoreSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"50K", @"200K", @"1M", @"5M"]];
+    y = [self addSectionHeader:@"— Điểm Mode 23 (Score 64-bit cmd 102 -> Tới 9.99 Tỉ!) —" y:y];
+    UISegmentedControl *scoreSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"100M", @"1 Tỉ", @"2 Tỉ", @"9.9 Tỉ"]];
     scoreSeg.frame = CGRectMake(4, y, w - 8, 28);
     scoreSeg.selectedSegmentIndex = (c.scoreBoostMode >= 0 && c.scoreBoostMode <= 4) ? c.scoreBoostMode : 0;
     [scoreSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
@@ -604,21 +604,21 @@
     CW3Config *c = [CW3Config shared];
     c.scoreBoostMode = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Mode 23 Score boost -> %ld (0=Off,1=50K,2=200K,3=1M,4=5M)", (long)c.scoreBoostMode);
+    CW3LogInfo(@"UI", @"Mode 23 Score boost -> %ld (0=Off,1=100M,2=1B,3=2B,4=9.99B)", (long)c.scoreBoostMode);
     [self refreshBuffBestStatus];
 }
 
 - (void)onPresetFullBuffBest {
     CW3Config *c = [CW3Config shared];
     c.battleGoldMode   = 1;   // 5,500 (proven accepted by Gamevil server)
-    c.scoreBoostMode   = 2;   // 200K (Mode 23 cmd 102)
+    c.scoreBoostMode   = 2;   // 1B (1 Ti, Mode 23 cmd 102 64-bit Score)
     c.dropAmountIdx    = 1;   // +1 (proven 3/3 accepted in Gunner; safe test level for Mode 23 Crystal)
     c.dropSlot0Gold    = YES;
     c.dropSlot1Crystal = YES; // Auto-filtered to Mode 23 ONLY (never poisons Gunner Mode 33!)
     c.dropSlot4Piece   = YES; // Auto-filtered to Gunner Mode 33 ONLY
     [c save];
-    CW3LogInfo(@"UI", @"Preset Full Buff Best (Safe): Gold=5500, Score=200K, Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
-    self.buffBestFeedback = @"Đã bật Full Buff Best An Toàn (Map+M23+Gunner)!";
+    CW3LogInfo(@"UI", @"Preset Full Buff Best (Safe): Gold=5500, Score=1B, Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
+    self.buffBestFeedback = @"Đã bật Full Buff Best (Gold 5.5k + Score 1 Tỉ + Loot)!";
     [self rebuildTabContent];
 }
 

@@ -184,10 +184,10 @@ static void resetPerBattleBackups(void) {
 
 static int64_t mode23ScoreTarget(NSInteger mode) {
     switch (mode) {
-        case 1: return 50000LL;
-        case 2: return 200000LL;
-        case 3: return 1000000LL;
-        case 4: return 5000000LL;
+        case 1: return 100000000LL;   // 100M
+        case 2: return 1000000000LL;  // 1 Ti (1B)
+        case 3: return 2000000000LL;  // 2 Ti (2B, max safe int32)
+        case 4: return 9999999999LL;  // 9.99 Ti (64-bit param[1] via sub_1001A8BA4!)
         default: return 0LL;
     }
 }
@@ -261,8 +261,8 @@ static bool isAdventureMapMode(int32_t bMode) {
 }
 
 static bool isBattleGoldSupportedMode(int32_t bMode) {
-    // Whitelist ONLY modes that genuinely send battle gold (3/24 -> cmd 108, 23 -> cmd 102)
-    return (bMode == 3 || bMode == 23 || bMode == 24);
+    // Adventure Map Modes 3 & 24 use GS+0x1DF358/+0x1DF348 (cmd 108); Mode 23 uses 64-bit Score (sub_1001663D8)!
+    return (bMode == 3 || bMode == 24);
 }
 
 static bool isBattleGoldInitialized(uintptr_t gs) {
@@ -718,37 +718,49 @@ static void *readStateManagerFromView(id gameMainView) {
         g_battleTicks = 0;
     }
 
-    // Battle Gold Modifier (Exact Server-Safe Cap — prevents overshooting Gamevil's per-stage cap!):
-    // - Mode 3/24 (Adventure > Map -> cmd 108): GS+0x1DF358 (+ bonus 0x1DF348)
-    // - Mode 23 (Plunder/Endless -> cmd 102): 8-slot salted sub_10003C488 / sub_1001663D8
-    // - Modes 33/39/41/131 (Gunner/Raid): SKIPPED so we never poison cmd 274 kill count!
+    // Battle Gold Modifier (Adventure Map Modes 3 & 24 -> cmd 108):
+    // Mode 23 uses sub_10003C488/sub_1001663D8 as 64-bit SCORE (handled below, up to 9.99B!)
+    // Modes 33/39/41/131 (Gunner/Raid): SKIPPED so we never poison cmd 274 kill count!
     int64_t activeGoldCap = isBattleGoldSupportedMode(bMode) ? battleGoldTargetCap(cfg.battleGoldMode) : 0LL;
     if (inBattle && !g_inSpeedLoop && g_battleTicks >= 15) {
-        int64_t curGold = 0;
-        if (readBattleGoldSafe(gs, bMode, curGold)) {
-            g_snap.battleGold = curGold;
-            if (activeGoldCap > 0) {
-                // Keep total battle gold pinned cleanly at targetCap (neither under nor over server cap!)
-                if (curGold != activeGoldCap) {
-                    if (writeBattleGoldSafe(gs, bMode, activeGoldCap)) {
-                        curGold = g_snap.battleGold;
+        if (isBattleGoldSupportedMode(bMode)) {
+            int64_t curGold = 0;
+            if (readBattleGoldSafe(gs, bMode, curGold)) {
+                g_snap.battleGold = curGold;
+                if (activeGoldCap > 0) {
+                    // Keep total battle gold pinned cleanly at targetCap (neither under nor over server cap!)
+                    if (curGold != activeGoldCap) {
+                        if (writeBattleGoldSafe(gs, bMode, activeGoldCap)) {
+                            curGold = g_snap.battleGold;
+                        }
                     }
                 }
+                g_lastBattleGold = curGold;
+                g_goldBaselineInit = true;
             }
-            g_lastBattleGold = curGold;
-            g_goldBaselineInit = true;
         }
 
-        // Mode 23 Score Booster (GS+0x21D068 EncryptedInt64, sent in cmd 102 -> Case 103)
+        // Mode 23 64-bit Score Booster (cmd 102 -> Case 103):
+        // - param[1] (sub_10003C488/sub_1001663D8) is 8-byte int64_t (sub_1001A8BA4) + native checksum -> supports 9.99B!
+        // - param[4] (GS+0x21D068) is 4-byte int32_t (sub_1001A8B40) -> clamped <= 2B so it never wraps negative!
         if (bMode == 23 && (g_snap.tickCount % 15 == 0)) {
-            int64_t curScore = 0;
-            if (readEncryptedInt64At(gs + CW3Offsets::GS_OFF_MODE23_SCORE, 16, curScore)) {
-                g_snap.battleScore = curScore;
-                int64_t targetScore = mode23ScoreTarget(cfg.scoreBoostMode);
-                if (targetScore > 0 && curScore < targetScore) {
-                    if (writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, targetScore)) {
+            int64_t curSaltScore = 0;
+            bool saltOk = readBattleGoldSafe(gs, bMode, curSaltScore);
+            int64_t curEncScore = 0;
+            bool encOk = readEncryptedInt64At(gs + CW3Offsets::GS_OFF_MODE23_SCORE, 16, curEncScore);
+            if (saltOk) g_snap.battleScore = curSaltScore;
+            else if (encOk) g_snap.battleScore = curEncScore;
+
+            int64_t targetScore = mode23ScoreTarget(cfg.scoreBoostMode);
+            if (targetScore > 0) {
+                if (saltOk && curSaltScore < targetScore) {
+                    if (writeBattleGoldSafe(gs, bMode, targetScore)) {
                         g_snap.battleScore = targetScore;
                     }
+                }
+                int64_t safeInt32Target = (targetScore > 2000000000LL) ? 2000000000LL : targetScore;
+                if (encOk && curEncScore < safeInt32Target) {
+                    writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, safeInt32Target);
                 }
             }
         }
@@ -1314,8 +1326,8 @@ static void *readStateManagerFromView(id gameMainView) {
     if (!gs || amount < 0) return @"Chưa vào trận (GameState=null)";
     int32_t bMode = g_snap.battleMode;
     if (!isBattleGoldSupportedMode(bMode)) {
-        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in mode=%d (only Modes 3/23/24 use BattleGold)", bMode);
-        return [NSString stringWithFormat:@"Mode %d ko dùng BattleGold (chỉ hỗ trợ Mode 3/23/24)!", bMode];
+        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in mode=%d (only Adventure Modes 3/24 use BattleGold)", bMode);
+        return [NSString stringWithFormat:@"Mode %d ko dùng BattleGold (chỉ Adventure Mode 3/24)!", bMode];
     }
     int64_t curGold = 0;
     if (!readBattleGoldSafe(gs, bMode, curGold)) {
