@@ -138,17 +138,23 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
     @try {
         NSDictionary *d = (NSDictionary *)obj;
         if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"piece"] ||
-            d[@"rwdtype"] || d[@"game"] || d[@"floor"] || d[@"getmoney"] || d[@"p_crystal"] || d[@"score"]) {
+            d[@"rwdtype"] || d[@"game"] || d[@"floor"] || d[@"getmoney"] || d[@"p_crystal"] ||
+            d[@"score"] || d[@"score1"] || d[@"input_gold"]) {
             NSMutableString *summary = [NSMutableString string];
-            if (d[@"result"])     [summary appendFormat:@"result=%@ ", d[@"result"]];
-            if (d[@"gold"])       [summary appendFormat:@"gold=%@ ", d[@"gold"]];
-            if (d[@"getmoney"])   [summary appendFormat:@"getmoney=%@ ", d[@"getmoney"]];
-            if (d[@"money"])      [summary appendFormat:@"money=%@ ", d[@"money"]];
-            if (d[@"crystal"])    [summary appendFormat:@"crystal=%@ ", d[@"crystal"]];
-            if (d[@"p_money"])    [summary appendFormat:@"p_money=%@ ", d[@"p_money"]];
-            if (d[@"p_crystal"])  [summary appendFormat:@"p_cry=%@ ", d[@"p_crystal"]];
-            if (d[@"score"])      [summary appendFormat:@"score=%@ ", d[@"score"]];
-            if (d[@"floor"])      [summary appendFormat:@"floor=%@/%@ ", d[@"floor"], d[@"poss_floor"] ?: @"?"];
+            if (d[@"result"])         [summary appendFormat:@"result=%@ ", d[@"result"]];
+            if (d[@"gold"])           [summary appendFormat:@"gold=%@ ", d[@"gold"]];
+            if (d[@"input_gold"])     [summary appendFormat:@"inGold=%@ ", d[@"input_gold"]];
+            if (d[@"goldup"])         [summary appendFormat:@"goldUp=%@ ", d[@"goldup"]];
+            if (d[@"input_playtime"]) [summary appendFormat:@"inTime=%@ ", d[@"input_playtime"]];
+            if (d[@"input_stage"])    [summary appendFormat:@"inStg=%@ ", d[@"input_stage"]];
+            if (d[@"getmoney"])       [summary appendFormat:@"getmoney=%@ ", d[@"getmoney"]];
+            if (d[@"money"])          [summary appendFormat:@"money=%@ ", d[@"money"]];
+            if (d[@"crystal"])        [summary appendFormat:@"crystal=%@ ", d[@"crystal"]];
+            if (d[@"p_money"])        [summary appendFormat:@"p_money=%@ ", d[@"p_money"]];
+            if (d[@"p_crystal"])      [summary appendFormat:@"p_cry=%@ ", d[@"p_crystal"]];
+            if (d[@"score"])          [summary appendFormat:@"score=%@ ", d[@"score"]];
+            if (d[@"score1"])         [summary appendFormat:@"scores=[%@,%@,%@,%@,%@,%@] ", d[@"score1"], d[@"score2"] ?: @0, d[@"score3"] ?: @0, d[@"score4"] ?: @0, d[@"score5"] ?: @0, d[@"score6"] ?: @0];
+            if (d[@"floor"])          [summary appendFormat:@"floor=%@/%@ ", d[@"floor"], d[@"poss_floor"] ?: @"?"];
             if (d[@"piece"]) {
                 NSString *ps = [NSString stringWithFormat:@"%@", d[@"piece"]];
                 if (ps.length > 48) {

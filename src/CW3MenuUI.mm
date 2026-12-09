@@ -363,7 +363,7 @@
     y += 36;
 
     y = [self addSectionHeader:@"— Vàng Thắng Trận — Khóa Trần Server (Adventure Map 3/24) —" y:y];
-    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"5,500", @"7,000", @"9,000", @"12K"]];
+    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"2,500", @"4,000", @"5,500", @"8,000"]];
     goldSeg.frame = CGRectMake(4, y, w - 8, 28);
     goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 4) ? c.battleGoldMode : 0;
     [goldSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
@@ -371,11 +371,11 @@
     [self.contentScroll addSubview:goldSeg];
     y += 33;
 
-    [self.contentScroll addSubview:[self makeButton:@"Bơm 5,500 (An Toàn)" frame:CGRectMake(4, y, halfW, 29) bg:goldBtn action:@selector(onInjectSafeGold)]];
-    [self.contentScroll addSubview:[self makeButton:@"Bơm 8,000 (Dò Trần)" frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm 3,000 (Siêu An Toàn)" frame:CGRectMake(4, y, halfW, 29) bg:goldBtn action:@selector(onInjectSafeGold)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm 5,500 (Map 200)"      frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
     y += 35;
 
-    y = [self addSectionHeader:@"— Điểm Mode 23 (Score 64-bit cmd 102 -> Tới 9.99 Tỉ!) —" y:y];
+    y = [self addSectionHeader:@"— Điểm Mode 23 / 39 / 41 (Score Tới 2 Tỉ – 9.9 Tỉ!) —" y:y];
     UISegmentedControl *scoreSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"100M", @"1 Tỉ", @"2 Tỉ", @"9.9 Tỉ"]];
     scoreSeg.frame = CGRectMake(4, y, w - 8, 28);
     scoreSeg.selectedSegmentIndex = (c.scoreBoostMode >= 0 && c.scoreBoostMode <= 4) ? c.scoreBoostMode : 0;
@@ -596,7 +596,7 @@
     CW3Config *c = [CW3Config shared];
     c.battleGoldMode = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Battle Gold cap -> %ld (0=Off,1=5500,2=7000,3=9000,4=12000)", (long)c.battleGoldMode);
+    CW3LogInfo(@"UI", @"Battle Gold cap -> %ld (0=Off,1=2500,2=4000,3=5500,4=8000)", (long)c.battleGoldMode);
     [self refreshBuffBestStatus];
 }
 
@@ -604,21 +604,21 @@
     CW3Config *c = [CW3Config shared];
     c.scoreBoostMode = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Mode 23 Score boost -> %ld (0=Off,1=100M,2=1B,3=2B,4=9.99B)", (long)c.scoreBoostMode);
+    CW3LogInfo(@"UI", @"Score boost (Mode 23/39/41) -> %ld (0=Off,1=100M,2=1B,3=2B,4=9.99B)", (long)c.scoreBoostMode);
     [self refreshBuffBestStatus];
 }
 
 - (void)onPresetFullBuffBest {
     CW3Config *c = [CW3Config shared];
-    c.battleGoldMode   = 1;   // 5,500 (proven accepted by Gamevil server)
-    c.scoreBoostMode   = 2;   // 1B (1 Ti, Mode 23 cmd 102 64-bit Score)
+    c.battleGoldMode   = 2;   // 4,000 (safer across stages; raise to 5,500 on Stage 200)
+    c.scoreBoostMode   = 2;   // 1B (Mode 23/39/41 Score)
     c.dropAmountIdx    = 1;   // +1 (proven 3/3 accepted in Gunner; safe test level for Mode 23 Crystal)
     c.dropSlot0Gold    = YES;
     c.dropSlot1Crystal = YES; // Auto-filtered to Mode 23 ONLY (never poisons Gunner Mode 33!)
     c.dropSlot4Piece   = YES; // Auto-filtered to Gunner Mode 33 ONLY
     [c save];
-    CW3LogInfo(@"UI", @"Preset Full Buff Best (Safe): Gold=5500, Score=1B, Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
-    self.buffBestFeedback = @"Đã bật Full Buff Best (Gold 5.5k + Score 1 Tỉ + Loot)!";
+    CW3LogInfo(@"UI", @"Preset Full Buff Best (Safe): Gold=4000, Score=1B(M23/39/41), Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
+    self.buffBestFeedback = @"Đã bật Full Buff Best (Gold 4k + Score 1 Tỉ + Loot)!";
     [self rebuildTabContent];
 }
 
@@ -637,12 +637,12 @@
 }
 
 - (void)onInjectSafeGold {
-    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:5500LL];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:3000LL];
     [self refreshBuffBestStatus];
 }
 
 - (void)onInjectMaxGold {
-    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:8000LL];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:5500LL];
     [self refreshBuffBestStatus];
 }
 

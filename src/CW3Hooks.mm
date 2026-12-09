@@ -247,10 +247,10 @@ static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, int32_t bMode, b
 
 static int64_t battleGoldTargetCap(NSInteger mode) {
     switch (mode) {
-        case 1: return 5500LL;  // 100% verified accepted by Gamevil server (+5,634 credited in live log)
-        case 2: return 7000LL;
-        case 3: return 9000LL;
-        case 4: return 12000LL;
+        case 1: return 2500LL;  // Ultra-safe for mid/lower stages & Easy/Normal
+        case 2: return 4000LL;  // Safe for high stages
+        case 3: return 5500LL;  // Proven accepted on Stage 200 (+5,634 credited in live log)
+        case 4: return 8000LL;  // Ceiling probe
         default: return 0LL;
     }
 }
@@ -740,27 +740,34 @@ static void *readStateManagerFromView(id gameMainView) {
             }
         }
 
-        // Mode 23 64-bit Score Booster (cmd 102 -> Case 103):
-        // - param[1] (sub_10003C488/sub_1001663D8) is 8-byte int64_t (sub_1001A8BA4) + native checksum -> supports 9.99B!
-        // - param[4] (GS+0x21D068) is 4-byte int32_t (sub_1001A8B40) -> clamped <= 2B so it never wraps negative!
-        if (bMode == 23 && (g_snap.tickCount % 15 == 0)) {
+        // Score Booster across ALL 3 Score Modes:
+        // - Mode 23 (cmd 102 -> Case 103): param[1] (sub_1001663D8) is 8-byte int64_t (up to 9.99B!), param[4] (0x21D068) is 4-byte int32_t (<= 2B)
+        // - Mode 39 & 41 (Raid/Siege cmd 274 -> Case 275 score1..6): param[1] (sub_1001663D8) is 4-byte int32_t (<= 2B!) + HUD display GS+0x24D6D8
+        if ((bMode == 23 || bMode == 39 || bMode == 41) && (g_snap.tickCount % 15 == 0)) {
             int64_t curSaltScore = 0;
             bool saltOk = readBattleGoldSafe(gs, bMode, curSaltScore);
             int64_t curEncScore = 0;
-            bool encOk = readEncryptedInt64At(gs + CW3Offsets::GS_OFF_MODE23_SCORE, 16, curEncScore);
+            bool encOk = (bMode == 23) && readEncryptedInt64At(gs + CW3Offsets::GS_OFF_MODE23_SCORE, 16, curEncScore);
             if (saltOk) g_snap.battleScore = curSaltScore;
             else if (encOk) g_snap.battleScore = curEncScore;
 
             int64_t targetScore = mode23ScoreTarget(cfg.scoreBoostMode);
             if (targetScore > 0) {
-                if (saltOk && curSaltScore < targetScore) {
-                    if (writeBattleGoldSafe(gs, bMode, targetScore)) {
-                        g_snap.battleScore = targetScore;
+                int64_t safeInt32Target = (targetScore > 2000000000LL) ? 2000000000LL : targetScore;
+                int64_t saltTarget = (bMode == 23) ? targetScore : safeInt32Target;
+                if (saltOk && curSaltScore < saltTarget) {
+                    if (writeBattleGoldSafe(gs, bMode, saltTarget)) {
+                        g_snap.battleScore = saltTarget;
                     }
                 }
-                int64_t safeInt32Target = (targetScore > 2000000000LL) ? 2000000000LL : targetScore;
                 if (encOk && curEncScore < safeInt32Target) {
                     writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, safeInt32Target);
+                }
+                if (bMode == 39 || bMode == 41) {
+                    int32_t disp = 0;
+                    if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, disp) && disp < (int32_t)safeInt32Target) {
+                        CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, (int32_t)safeInt32Target);
+                    }
                 }
             }
         }
