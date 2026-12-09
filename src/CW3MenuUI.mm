@@ -701,14 +701,14 @@
 - (void)onPresetFullBuffBest {
     CW3Config *c = [CW3Config shared];
     c.battleGoldMode   = 1;   // 8,000 (verified credited on user's iPhone!)
-    c.scoreBoostMode   = 2;   // 1B (Siege / salted score modes)
+    c.scoreBoostMode   = 0;   // Off: user only wants gold/crystal; a poisoned Score can make server reject the whole reward (result != 0)
     c.dropAmountIdx    = 1;   // +1 (proven 3/3 accepted in Gunner; safe test level for Mode 23 Crystal)
     c.dropSlot0Gold    = YES;
     c.dropSlot1Crystal = YES; // Auto-filtered to Mode 23 ONLY (never poisons Gunner Mode 33!)
     c.dropSlot4Piece   = YES; // Auto-filtered to Gunner Mode 33 ONLY
     [c save];
-    CW3LogInfo(@"UI", @"Preset Full Buff Best: Gold=8000, Score=1B, Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
-    self.buffBestFeedback = @"Đã bật Full Buff Best (Gold 8K + Score 1 Tỉ + Loot)!";
+    CW3LogInfo(@"UI", @"Preset Full Buff Best: Gold=8000, Score=Off, Drop=+1 [Gold+Cry(M23)+Piece(M33)]");
+    self.buffBestFeedback = @"Đã bật Full Buff Best (Gold 8K + Loot, Score Tắt)!";
     [self rebuildTabContent];
 }
 
