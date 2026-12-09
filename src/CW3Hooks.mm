@@ -1419,4 +1419,88 @@ static void *readStateManagerFromView(id gameMainView) {
     return (int64_t)bonus;
 }
 
+- (int64_t)ds3ReadAdventureEarned {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return -1;
+    int32_t earned = 0;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_EARNED_GOLD, 16, earned)) return -1;
+    return (int64_t)earned;
+}
+
+- (BOOL)ds3SetScoreTarget:(int64_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0) return NO;
+    int32_t bMode = g_snap.battleMode;
+    if (bMode == 3 || bMode == 24 || bMode == 33 || bMode == 132) return NO;
+    if (!isScoreCandidateMode(bMode)) return NO;
+
+    int64_t safeInt32 = (value > 2000000000LL) ? 2000000000LL : value;
+    BOOL ok = NO;
+    if (writeBattleGoldSafe(gs, bMode, (bMode == 23) ? value : safeInt32)) ok = YES;
+    if (bMode == 23) {
+        if (writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, safeInt32)) ok = YES;
+    }
+    if (bMode == 39 || bMode == 41) {
+        if (CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, (int32_t)safeInt32)) ok = YES;
+    }
+    if (ok) {
+        g_snap.battleScore = value;
+        CW3LogInfo(@"DS3", @"score target %lld applied (mode=%d)", (long long)value, bMode);
+    }
+    return ok;
+}
+
+- (BOOL)ds3SetGunnerKills:(int32_t)kills {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || kills < 0) return NO;
+    if (g_snap.battleMode != 33) return NO;
+    return CW3Offsets::safeWrite<int32_t>(gs + 0x24E3CC, kills);
+}
+
+- (BOOL)ds3SetTowerFloor:(int32_t)floor {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || floor < 0 || floor > 100000) return NO;
+    if (g_snap.battleMode != 132) return NO;
+    BOOL ok = CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_TOWER_FLOOR, floor);
+    if (ok) CW3LogInfo(@"DS3", @"tower floor -> %d", floor);
+    return ok;
+}
+
+- (BOOL)ds3SetPlainWindowSlot:(NSInteger)idx value:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    if (g_snap.battleMode != 3 && g_snap.battleMode != 24) return NO;
+    size_t off = 0;
+    if (idx == 6) off = CW3Offsets::GS_OFF_CMD108_P4;
+    else if (idx == 9) off = CW3Offsets::GS_OFF_CMD108_P9;
+    else return NO;
+    return CW3Offsets::safeWrite<int32_t>(gs + off, value);
+}
+
+- (BOOL)ds3ReadRaidRecord:(int64_t *)seq idx:(int32_t *)idxOut {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    int32_t idx = -1;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RAID_INDEX, idx)) return NO;
+    if (idx < 0 || idx > 63) return NO;
+    uintptr_t rec = gs + CW3Offsets::GS_OFF_RAID_RECORD + (size_t)idx * CW3Offsets::RAID_RECORD_STRIDE;
+    int64_t seq = 0;
+    if (!CW3Offsets::safeRead<int64_t>(rec + CW3Offsets::RAID_RECORD_OFF_STG_SEQ, seq)) return NO;
+    if (seq) *seq = seq;
+    if (idxOut) *idxOut = idx;
+    return YES;
+}
+
+- (BOOL)ds3SetRaidStgSeq:(int64_t)seq {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    int32_t idx = -1;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RAID_INDEX, idx)) return NO;
+    if (idx < 0 || idx > 63) return NO;
+    uintptr_t rec = gs + CW3Offsets::GS_OFF_RAID_RECORD + (size_t)idx * CW3Offsets::RAID_RECORD_STRIDE;
+    BOOL ok = CW3Offsets::safeWrite<int64_t>(rec + CW3Offsets::RAID_RECORD_OFF_STG_SEQ, seq);
+    if (ok) CW3LogInfo(@"DS3", @"raid[%d].stg_seq -> %lld", idx, (long long)seq);
+    return ok;
+}
+
 @end

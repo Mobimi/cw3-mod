@@ -9,30 +9,64 @@
 - (void)load;
 - (void)save;
 
+- (NSString *)exportJSON;
+- (BOOL)importJSON:(NSString *)json;
+
 // === Gold override (Adventure Mode 3/24, cmd 108) ===
 @property (nonatomic, assign) BOOL goldOverrideOn;
 @property (nonatomic, assign) int64_t goldTarget;        // 0..2000000, applied while in battle
 @property (nonatomic, assign) BOOL playtimeBoostOn;
-@property (nonatomic, assign) double playtimeMult;       // 1.0 .. 10.0 -> frames multiplier at send time
-@property (nonatomic, assign) NSInteger burstCount;      // 0..20  (reserved: replay cmd 108)
-@property (nonatomic, assign) NSInteger burstIntervalMs; // 300..5000
+@property (nonatomic, assign) double playtimeMult;       // 1.0 .. 10.0
+@property (nonatomic, assign) BOOL autoCalOn;            // walk the cap up by autoCalStep each clear
+@property (nonatomic, assign) NSInteger autoCalStep;     // 50..5000
+@property (nonatomic, assign) int64_t autoCalMax;        // hard ceiling for the sweep
 
 // === Drop / crystal override (Mode 23 / 33) ===
 @property (nonatomic, assign) BOOL dropOverrideOn;
-@property (nonatomic, assign) NSInteger dropAmount;      // 0..500 per slot
+@property (nonatomic, assign) NSInteger dropAmount;      // default for all slots (legacy)
 @property (nonatomic, assign) BOOL slotGoldBox;
 @property (nonatomic, assign) BOOL slotCrystal;
 @property (nonatomic, assign) BOOL slotDrop3;
 @property (nonatomic, assign) BOOL slotDrop4;
 @property (nonatomic, assign) BOOL slotGunnerPiece;
+@property (nonatomic, assign) NSInteger dropAmount0;     // per-slot amounts
+@property (nonatomic, assign) NSInteger dropAmount1;
+@property (nonatomic, assign) NSInteger dropAmount2;
+@property (nonatomic, assign) NSInteger dropAmount3;
+@property (nonatomic, assign) NSInteger dropAmount4;
+
+// === Other reward modes ===
+@property (nonatomic, assign) BOOL scoreOn;
+@property (nonatomic, assign) int64_t scoreTarget;       // Mode 23/39/41
+@property (nonatomic, assign) BOOL gunnerKillsOn;
+@property (nonatomic, assign) NSInteger gunnerKills;     // Mode 33
+@property (nonatomic, assign) BOOL towerFloorOn;
+@property (nonatomic, assign) NSInteger towerFloor;      // Mode 132
+@property (nonatomic, assign) BOOL slot6On;              // cmd 108 param 6 -> GS+0x233154
+@property (nonatomic, assign) NSInteger slot6Value;
+@property (nonatomic, assign) BOOL slot9On;              // cmd 108 param 9 -> GS+0x24479C
+@property (nonatomic, assign) NSInteger slot9Value;
+@property (nonatomic, assign) BOOL raidSeqOn;            // cmd 222 record+0 stg_seq (experimental)
+@property (nonatomic, assign) int64_t raidSeqValue;
+
+// === Burst / replay (experimental) ===
+@property (nonatomic, assign) BOOL burstOn;
+@property (nonatomic, assign) NSInteger burstCount;      // 1..10
+@property (nonatomic, assign) NSInteger burstIntervalMs; // 300..5000
 
 // === Extra battle actions ===
 @property (nonatomic, assign) BOOL autoHealAllies;
-@property (nonatomic, assign) BOOL autoKillTower;        // destroys enemy tower after N ticks
+@property (nonatomic, assign) BOOL autoKillTower;
 @property (nonatomic, assign) NSInteger autoKillDelayTicks;
 
 // === Diagnostics ===
 @property (nonatomic, assign) BOOL netRingOn;
 @property (nonatomic, assign) BOOL logMoneyDelta;
+@property (nonatomic, assign) BOOL autoCopySvr;
+@property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *stageCaps;
+
+- (void)rememberCap:(int64_t)cap forStage:(NSString *)stage;
+- (int64_t)capForStage:(NSString *)stage;
+- (void)clearCaps;
 
 @end

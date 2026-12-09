@@ -111,6 +111,7 @@ static void hook_aniUpdate(id self, SEL _cmd, float dt) {
 // 4. ClinetConnector::Send:length: & OnError
 static void (*orig_sockSend)(id, SEL, const void *, int) = nullptr;
 static void hook_sockSend(id self, SEL _cmd, const void *buf, int len) {
+    [[DS3Exploits shared] noteOutgoingPacket:self bytes:buf length:len];
     if ([CW3Config shared].verboseNetLog) {
         if (buf && len > 0) {
             const uint8_t *b = (const uint8_t *)buf;

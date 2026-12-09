@@ -56,5 +56,19 @@ typedef struct {
 - (BOOL)ds3SetDropSlot:(NSInteger)slot amount:(NSInteger)amt;
 /// Current stage clear bonus (GS+0x1DF348), -1 when unavailable.
 - (int64_t)ds3ReadAdventureBonus;
+/// Current in-battle earned gold (GS+0x1DF358), -1 when unavailable.
+- (int64_t)ds3ReadAdventureEarned;
+/// Mode 23/39/41 score target (salted int64 + EncInt64 + HUD), returns NO when mode unsupported.
+- (BOOL)ds3SetScoreTarget:(int64_t)value;
+/// Gunner Mode 33 kill counter sent in cmd 278 param[3] (GS+0x24E3CC).
+- (BOOL)ds3SetGunnerKills:(int32_t)kills;
+/// Infinite Tower Mode 132 floor sent in cmd 304 (GS+0x24F01C).
+- (BOOL)ds3SetTowerFloor:(int32_t)floor;
+/// Plain int32 params of cmd 108 window: idx 6 -> GS+0x233154, idx 9 -> GS+0x24479C (experimental).
+- (BOOL)ds3SetPlainWindowSlot:(NSInteger)idx value:(int32_t)value;
+/// Raid record (GS+0x2454B8 + idx*0xF0, idx = *(int32*)(GS+0x245E18)): write stg_seq at +0x00 (experimental).
+- (BOOL)ds3SetRaidStgSeq:(int64_t)seq;
+/// Read current raid record values for diagnostics; returns NO when no record/index.
+- (BOOL)ds3ReadRaidRecord:(int64_t *)seq idx:(int32_t *)idx;
 
 @end

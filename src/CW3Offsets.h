@@ -149,6 +149,17 @@ static constexpr size_t DECK_OFF_GIANT_GRADE      = 76;         // int32_t HIDWO
 static constexpr size_t DECK_OFF_PET_ID           = 148;        // int32_t HIDWORD(__dst[18])
 static constexpr size_t DECK_OFF_PET_LEVEL        = 152;        // int32_t LODWORD(__dst[19])
 
+// cmd 108 param window extras (DeepSeek Mod, verified against 0x1000457E0..0x1000458CC):
+//   0x229080 <- int32 @ GS+0x233154, 0x229090 <- int32 @ GS+0x245394 + 1, 0x229098 <- int32 @ GS+0x24479C
+static constexpr size_t GS_OFF_CMD108_P4           = 0x233154;   // int32 plain, cmd 108 param index 6
+static constexpr size_t GS_OFF_CMD108_P9           = 0x24479C;   // int32 plain, cmd 108 param index 9
+
+// Raid / Team Battle record table (cmd 222 outbound p0 = record+0x00, 8B):
+static constexpr size_t GS_OFF_RAID_RECORD         = 0x2454B8;   // RaidRecord[] base, stride 0xF0
+static constexpr size_t GS_OFF_RAID_INDEX          = 0x245E18;   // int32 current record index
+static constexpr size_t RAID_RECORD_STRIDE         = 0xF0;
+static constexpr size_t RAID_RECORD_OFF_STG_SEQ    = 0x00;       // int64 sent as cmd 222 param[0]
+
 // Runtime ASLR helpers
 inline uintptr_t getImageSlide() {
     static uintptr_t slide = 0;
