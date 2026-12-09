@@ -355,7 +355,7 @@
                                                          repeats:YES];
     y += 48;
 
-    y = [self addSectionHeader:@"— Vàng Thắng Trận (Adventure — Ko Chặn Gunner) —" y:y];
+    y = [self addSectionHeader:@"— Vàng Thắng Trận (Adv Mode 3 & Plunder Mode 23) —" y:y];
     UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"x2", @"x5", @"x10", @"9.9M"]];
     goldSeg.frame = CGRectMake(4, y, w - 8, 28);
     goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 4) ? c.battleGoldMode : 0;
@@ -368,7 +368,7 @@
     [self.contentScroll addSubview:[self makeButton:@"Bơm 9.9M (Test)"  frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
     y += 35;
 
-    y = [self addSectionHeader:@"— 5 Ô Loot Rơi (Adv #1-4 | Gunner #1-5) —" y:y];
+    y = [self addSectionHeader:@"— 5 Ô Loot Rơi (Mode 23 #1-4 | Gunner Mode 33 #1-5) —" y:y];
     UISegmentedControl *dropSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"+1", @"+3", @"+5", @"+20"]];
     dropSeg.frame = CGRectMake(4, y, w - 8, 28);
     dropSeg.selectedSegmentIndex = (c.dropAmountIdx >= 0 && c.dropAmountIdx <= 4) ? c.dropAmountIdx : 0;

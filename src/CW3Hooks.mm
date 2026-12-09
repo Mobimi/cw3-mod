@@ -45,6 +45,22 @@ static bool writeEncryptedIntPtr16(uintptr_t objAddr, int32_t value, bool onlyIf
     return CW3Offsets::safeWrite<int32_t>((uintptr_t)pVal, value);
 }
 
+static bool writeEncryptedIntSet24(uintptr_t objAddr, int32_t value) {
+    if (!objAddr) return false;
+    uintptr_t vtable = 0, setAddr = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(objAddr, vtable) || vtable < 0x100000000ULL) return false;
+    if (!CW3Offsets::safeRead<uintptr_t>(vtable + 24, setAddr) || setAddr < 0x100000000ULL) return false;
+    fn_enc_int_set_t setFn = (fn_enc_int_set_t)setAddr;
+    int32_t v = value;
+    setFn((void *)objAddr, &v);
+    // Match native sub_100036F2C @ 0x100037a1c: touch getPtr (vtable+16) after set
+    uintptr_t getAddr = 0;
+    if (CW3Offsets::safeRead<uintptr_t>(vtable + 16, getAddr) && getAddr >= 0x100000000ULL) {
+        ((fn_enc_int_ptr_t)getAddr)((void *)objAddr);
+    }
+    return true;
+}
+
 static bool writeEncryptedIntSet48(uintptr_t objAddr, int32_t value) {
     if (!objAddr) return false;
     uintptr_t vtable = 0, setAddr = 0;
@@ -114,6 +130,7 @@ static int32_t g_sevenStarCount = 0;
 
 static uint32_t g_battleTicks = 0;
 static int64_t  g_lastBattleGold = 0;
+static bool     g_goldBaselineInit = false;
 static size_t   g_autoSpawnCursor = 0;
 static bool     g_inSpeedLoop = false;
 static ptrdiff_t g_stateMgrIvarOff = -1;
@@ -131,6 +148,7 @@ static void resetPerBattleBackups(void) {
     g_deckBackupValid = false;
     g_battleTicks = 0;
     g_lastBattleGold = 0;
+    g_goldBaselineInit = false;
     g_snap.battleGold = 0;
     memset(g_snap.battleDrops, 0, sizeof(g_snap.battleDrops));
 }
@@ -178,14 +196,31 @@ static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, bool forceTap) {
     }
 }
 
+static bool isAdventureMapMode(int32_t bMode) {
+    // Mode 3 (Adventure > Map -> cmd 108) and Mode 24 (uses GS+0x1DF358 earned gold, NOT 8-slot salt!)
+    return (bMode == 3 || bMode == 24);
+}
+
 static bool isBattleGoldInitialized(uintptr_t gs) {
     int64_t salt0 = 0;
     if (!CW3Offsets::safeRead<int64_t>(gs + CW3Offsets::GS_OFF_GOLD_SALT, salt0)) return false;
     return (salt0 >= 217 && salt0 <= 343);
 }
 
-static bool readBattleGoldSafe(uintptr_t gs, int64_t &outGold) {
-    if (!gs || !isBattleGoldInitialized(gs)) return false;
+static bool readBattleGoldSafe(uintptr_t gs, int32_t bMode, int64_t &outGold) {
+    if (!gs) return false;
+    if (isAdventureMapMode(bMode)) {
+        int32_t earned = 0, bonus = 0;
+        if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_EARNED_GOLD, 16, earned)) return false;
+        if (bMode == 3) {
+            readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_BONUS_GOLD, 16, bonus);
+        }
+        if (earned < 0) earned = 0;
+        if (bonus < 0) bonus = 0;
+        outGold = (int64_t)earned + (int64_t)bonus;
+        return true;
+    }
+    if (!isBattleGoldInitialized(gs)) return false;
     uintptr_t addrGet = CW3Offsets::resolveAddress(CW3Offsets::RVA_GET_BATTLE_GOLD);
     uintptr_t probe = 0;
     if (!CW3Offsets::safeRead<uintptr_t>(addrGet, probe)) return false;
@@ -195,8 +230,22 @@ static bool readBattleGoldSafe(uintptr_t gs, int64_t &outGold) {
     return true;
 }
 
-static bool writeBattleGoldSafe(uintptr_t gs, int64_t newGold) {
-    if (!gs || newGold < 0 || !isBattleGoldInitialized(gs)) return false;
+static bool writeBattleGoldSafe(uintptr_t gs, int32_t bMode, int64_t newGold) {
+    if (!gs || newGold < 0) return false;
+    if (isAdventureMapMode(bMode)) {
+        int32_t bonus = 0;
+        if (bMode == 3) {
+            readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_BONUS_GOLD, 16, bonus);
+            if (bonus < 0) bonus = 0;
+        }
+        int64_t earnedTarget = newGold - (int64_t)bonus;
+        if (earnedTarget < 0) earnedTarget = 0;
+        if (earnedTarget > 2000000000LL) earnedTarget = 2000000000LL;
+        if (!writeEncryptedIntSet24(gs + CW3Offsets::GS_OFF_ADV_EARNED_GOLD, (int32_t)earnedTarget)) return false;
+        g_snap.battleGold = earnedTarget + (int64_t)bonus;
+        return true;
+    }
+    if (!isBattleGoldInitialized(gs)) return false;
     uintptr_t addrSet = CW3Offsets::resolveAddress(CW3Offsets::RVA_SET_BATTLE_GOLD);
     uintptr_t probe = 0;
     if (!CW3Offsets::safeRead<uintptr_t>(addrSet, probe)) return false;
@@ -590,32 +639,37 @@ static void *readStateManagerFromView(id gameMainView) {
         g_battleTicks = 0;
     }
 
-    // Battle Gold Modifier (Adventure cmd 102 only — NEVER touch in modes 33/39/41 where cmd 274 uses it as kill-count & server rejects!)
+    // Battle Gold Modifier:
+    // - Mode 3/24 (Adventure > Map -> cmd 108): uses EncryptedInt GS+0x1DF358 (+ bonus 0x1DF348)
+    // - Mode 23 (Plunder/Endless -> cmd 102): uses 8-slot salted sub_10003C488 / sub_1001663D8
+    // - Modes 33/39/41/131 (Gunner/Raid): SKIPPED so we never poison cmd 274 kill count!
     if (inBattle && !g_inSpeedLoop && g_battleTicks >= 15) {
         int64_t curGold = 0;
-        if (readBattleGoldSafe(gs, curGold)) {
+        if (readBattleGoldSafe(gs, bMode, curGold)) {
             g_snap.battleGold = curGold;
             if (!isHeroGunnerMode(bMode)) {
                 if (cfg.battleGoldMode == 4) {
                     static const int64_t kMaxGold = 9999999LL;
                     if (curGold < kMaxGold) {
-                        writeBattleGoldSafe(gs, kMaxGold);
+                        writeBattleGoldSafe(gs, bMode, kMaxGold);
                         g_lastBattleGold = kMaxGold;
                     }
                 } else if (cfg.battleGoldMode >= 1 && cfg.battleGoldMode <= 3) {
                     int64_t mult = (cfg.battleGoldMode == 3) ? 10LL : ((cfg.battleGoldMode == 2) ? 5LL : 2LL);
-                    if (curGold > g_lastBattleGold) {
+                    if (g_goldBaselineInit && curGold > g_lastBattleGold) {
                         int64_t delta = curGold - g_lastBattleGold;
                         int64_t target = g_lastBattleGold + delta * mult;
                         if (target > 500000LL) target = 500000LL;
                         if (target > curGold) {
-                            writeBattleGoldSafe(gs, target);
+                            writeBattleGoldSafe(gs, bMode, target);
                             curGold = target;
                         }
                     }
                     g_lastBattleGold = curGold;
+                    g_goldBaselineInit = true;
                 } else {
                     g_lastBattleGold = curGold;
+                    g_goldBaselineInit = true;
                 }
             } else {
                 g_lastBattleGold = curGold;
@@ -1168,19 +1222,20 @@ static void *readStateManagerFromView(id gameMainView) {
 - (NSString *)injectBattleGold:(int64_t)amount {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || amount < 0) return @"Chưa vào trận (GameState=null)";
-    if (isHeroGunnerMode(g_snap.battleMode)) {
-        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in Hero/Gunner mode=%d (prevents server result!=0 rejection)", g_snap.battleMode);
-        return [NSString stringWithFormat:@"Mode %d (Gunner/Raid) ko dùng BattleGold — tránh bị server hủy thưởng!", g_snap.battleMode];
+    int32_t bMode = g_snap.battleMode;
+    if (isHeroGunnerMode(bMode)) {
+        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in Hero/Gunner mode=%d (prevents server result!=0 rejection)", bMode);
+        return [NSString stringWithFormat:@"Mode %d (Gunner/Raid) ko dùng BattleGold — tránh bị server hủy thưởng!", bMode];
     }
     int64_t curGold = 0;
-    if (!readBattleGoldSafe(gs, curGold)) {
-        CW3LogWarn(@"GOLD", @"Cannot inject battle gold: not in active battle / salt uninitialized");
-        return @"Chưa vào trận / chưa khởi tạo vàng trận";
+    if (!readBattleGoldSafe(gs, bMode, curGold)) {
+        CW3LogWarn(@"GOLD", @"Cannot inject battle gold in mode=%d (not in battle / salt uninitialized)", bMode);
+        return [NSString stringWithFormat:@"Mode %d chưa sẵn sàng vàng trận (Battle=%@)", bMode, g_snap.inBattle ? @"YES" : @"NO"];
     }
-    if (writeBattleGoldSafe(gs, amount)) {
-        g_lastBattleGold = amount;
-        CW3LogInfo(@"GOLD", @"Injected native battle gold: %lld -> %lld", (long long)curGold, (long long)amount);
-        return [NSString stringWithFormat:@"Đã bơm vàng: %lld -> %lld", (long long)curGold, (long long)amount];
+    if (writeBattleGoldSafe(gs, bMode, amount)) {
+        g_lastBattleGold = g_snap.battleGold;
+        CW3LogInfo(@"GOLD", @"Injected battle gold (mode=%d): %lld -> %lld", bMode, (long long)curGold, (long long)g_snap.battleGold);
+        return [NSString stringWithFormat:@"Đã bơm vàng (Mode %d): %lld -> %lld", bMode, (long long)curGold, (long long)g_snap.battleGold];
     }
     return @"Lỗi ghi vàng trận";
 }
