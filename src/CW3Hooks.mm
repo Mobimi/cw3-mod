@@ -201,6 +201,11 @@ static bool isAdventureMapMode(int32_t bMode) {
     return (bMode == 3 || bMode == 24);
 }
 
+static bool isBattleGoldSupportedMode(int32_t bMode) {
+    // Whitelist ONLY modes that genuinely send battle gold (3/24 -> cmd 108, 23 -> cmd 102)
+    return (bMode == 3 || bMode == 23 || bMode == 24);
+}
+
 static bool isBattleGoldInitialized(uintptr_t gs) {
     int64_t salt0 = 0;
     if (!CW3Offsets::safeRead<int64_t>(gs + CW3Offsets::GS_OFF_GOLD_SALT, salt0)) return false;
@@ -647,7 +652,7 @@ static void *readStateManagerFromView(id gameMainView) {
         int64_t curGold = 0;
         if (readBattleGoldSafe(gs, bMode, curGold)) {
             g_snap.battleGold = curGold;
-            if (!isHeroGunnerMode(bMode)) {
+            if (isBattleGoldSupportedMode(bMode)) {
                 if (cfg.battleGoldMode == 4) {
                     static const int64_t kMaxGold = 9999999LL;
                     if (curGold < kMaxGold) {
@@ -1223,9 +1228,9 @@ static void *readStateManagerFromView(id gameMainView) {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || amount < 0) return @"Chưa vào trận (GameState=null)";
     int32_t bMode = g_snap.battleMode;
-    if (isHeroGunnerMode(bMode)) {
-        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in Hero/Gunner mode=%d (prevents server result!=0 rejection)", bMode);
-        return [NSString stringWithFormat:@"Mode %d (Gunner/Raid) ko dùng BattleGold — tránh bị server hủy thưởng!", bMode];
+    if (!isBattleGoldSupportedMode(bMode)) {
+        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in mode=%d (only Modes 3/23/24 use BattleGold)", bMode);
+        return [NSString stringWithFormat:@"Mode %d ko dùng BattleGold (chỉ hỗ trợ Mode 3/23/24)!", bMode];
     }
     int64_t curGold = 0;
     if (!readBattleGoldSafe(gs, bMode, curGold)) {

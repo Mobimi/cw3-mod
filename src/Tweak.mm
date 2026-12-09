@@ -36,6 +36,22 @@ static BOOL cw3_hookMethod(const char *className, SEL sel, IMP newImp, IMP *outO
 }
 
 static void attachMenuIfPossible(id appDelegate) {
+
+static BOOL cw3_hookClassMethod(const char *className, SEL sel, IMP newImp, IMP *outOrig, NSString *detail) {
+    Class cls = objc_getClass(className);
+    if (!cls) return NO;
+    Method m = class_getClassMethod(cls, sel);
+    if (!m) return NO;
+    IMP orig = method_setImplementation(m, newImp);
+    if (outOrig) *outOrig = orig;
+    [[CW3Logger shared] recordHook:[NSString stringWithFormat:@"+%s::%@", className, NSStringFromSelector(sel)]
+                           address:(uintptr_t)orig
+                                ok:(orig != nullptr)
+                            detail:detail];
+    return orig != nullptr;
+}
+
+static void attachMenuIfPossible(id appDelegate) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIWindow *win = nil;
         if (appDelegate) {
@@ -114,6 +130,46 @@ static void hook_sockError(id self, SEL _cmd) {
     if (orig_sockError) orig_sockError(self, _cmd);
 }
 
+// 5. +[NSJSONSerialization JSONObjectWithData:options:error:] (Server reward response X-ray logger)
+static id (*orig_jsonObject)(id, SEL, NSData *, NSJSONReadingOptions, NSError **) = nullptr;
+static __thread BOOL t_inJsonHook = NO;
+static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions opt, NSError **error) {
+    id obj = orig_jsonObject ? orig_jsonObject(self, _cmd, data, opt, error) : nil;
+    if (t_inJsonHook || ![obj isKindOfClass:[NSDictionary class]]) return obj;
+    t_inJsonHook = YES;
+    @try {
+        NSDictionary *d = (NSDictionary *)obj;
+        if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"piece"] || d[@"rwdtype"] || d[@"game"]) {
+            NSMutableString *summary = [NSMutableString string];
+            if (d[@"result"])  [summary appendFormat:@"result=%@ ", d[@"result"]];
+            if (d[@"gold"])    [summary appendFormat:@"gold=%@ ", d[@"gold"]];
+            if (d[@"money"])   [summary appendFormat:@"money=%@ ", d[@"money"]];
+            if (d[@"crystal"]) [summary appendFormat:@"crystal=%@ ", d[@"crystal"]];
+            if (d[@"piece"])   [summary appendFormat:@"piece=%@ ", d[@"piece"]];
+            if (d[@"rwdtype"]) [summary appendFormat:@"rwd=%@:%@ ", d[@"rwdtype"], d[@"rwvalue"]];
+            if (d[@"isgold"])  [summary appendFormat:@"isgold=%@ ", d[@"isgold"]];
+            if (d[@"ismed"])   [summary appendFormat:@"ismed=%@ ", d[@"ismed"]];
+            if (d[@"game"] && [d[@"game"] isKindOfClass:[NSDictionary class]]) {
+                NSDictionary *g = d[@"game"];
+                if (g[@"money"])   [summary appendFormat:@"game.money=%@ ", g[@"money"]];
+                if (g[@"crystal"]) [summary appendFormat:@"game.cry=%@ ", g[@"crystal"]];
+            } else if (d[@"game"]) {
+                NSString *gs = [NSString stringWithFormat:@"%@", d[@"game"]];
+                if (gs.length > 140) gs = [gs substringToIndex:140];
+                [summary appendFormat:@"game=%@ ", gs];
+            }
+            if (summary.length == 0 || [CW3Config shared].verboseNetLog) {
+                NSString *raw = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"";
+                if (raw.length > 220) raw = [raw substringToIndex:220];
+                [summary appendFormat:@"raw=%@", raw];
+            }
+            CW3LogNet(@"SVR", @"%@", summary);
+        }
+    } @catch (NSException *ignored) {}
+    t_inJsonHook = NO;
+    return obj;
+}
+
 __attribute__((constructor))
 static void cw3client_init(void) {
     @autoreleasepool {
@@ -130,6 +186,8 @@ static void cw3client_init(void) {
                        (IMP)hook_sockSend, (IMP *)&orig_sockSend, @"Socket Send logger");
         cw3_hookMethod("ClinetConnector", @selector(OnError),
                        (IMP)hook_sockError, (IMP *)&orig_sockError, @"Socket Error logger");
+        cw3_hookClassMethod("NSJSONSerialization", @selector(JSONObjectWithData:options:error:),
+                            (IMP)hook_jsonObject, (IMP *)&orig_jsonObject, @"Server JSON reward logger");
 
         [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                           object:nil
