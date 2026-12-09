@@ -68,8 +68,8 @@
 @property (nonatomic, assign) BOOL verboseNetLog;
 
 // === Buff Best (Battle Gold & 5 In-Battle Drop Slots) ===
-@property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=x10, 2=x100, 3=9,999,999
-@property (nonatomic, assign) NSInteger dropAmountIdx;  // 0=Off, 1=+5, 2=+50, 3=+500, 4=+9999
+@property (nonatomic, assign) NSInteger battleGoldMode; // 0=Off, 1=x2, 2=x5, 3=x10, 4=9,999,999 (Adventure cmd 102 only)
+@property (nonatomic, assign) NSInteger dropAmountIdx;  // 0=Off, 1=+1, 2=+3, 3=+5, 4=+20
 @property (nonatomic, assign) BOOL dropSlot0Gold;       // GS+0x21D090 (Gold Box, x100 per unit)
 @property (nonatomic, assign) BOOL dropSlot1Crystal;    // GS+0x21D0A0 (Crystal / Gem drop)
 @property (nonatomic, assign) BOOL dropSlot2Item3;      // GS+0x21D0B0 (In-battle drop #3)

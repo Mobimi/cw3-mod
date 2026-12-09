@@ -6,6 +6,7 @@ typedef struct {
     uintptr_t gameStatePtr;
     int32_t sceneId;
     int32_t battleMode;
+    BOOL inBattle;
     int32_t activeAllies;
     int32_t activeEnemies;
     int32_t sevenStarCount;
@@ -37,8 +38,8 @@ typedef struct {
 - (void)resetCameraZoom;
 - (void)restoreOriginalDeckIfNeeded;
 - (void)step7StarUnit:(NSInteger)delta;
-- (void)injectBattleGold:(int64_t)amount;
-- (void)injectBattleDropsNow;
+- (NSString *)injectBattleGold:(int64_t)amount;
+- (NSString *)injectBattleDropsNow;
 
 /// Current live telemetry for Debug & Army UI.
 - (CW3RuntimeSnapshot)snapshot;

@@ -10,8 +10,11 @@
 @property (nonatomic, strong) UISegmentedControl *tabControl;
 @property (nonatomic, strong) UIScrollView *contentScroll;
 @property (nonatomic, strong) UILabel *sevenStarLabel;
+@property (nonatomic, strong) UILabel *buffBestStatusLabel;
+@property (nonatomic, strong) NSString *buffBestFeedback;
 @property (nonatomic, strong) UITextView *debugTextView;
 @property (nonatomic, strong) NSTimer *debugTimer;
+@property (nonatomic, strong) NSTimer *buffBestTimer;
 @end
 
 @implementation CW3MenuUI
@@ -111,6 +114,8 @@
     } else {
         [self.debugTimer invalidate];
         self.debugTimer = nil;
+        [self.buffBestTimer invalidate];
+        self.buffBestTimer = nil;
     }
 }
 
@@ -179,7 +184,10 @@
 - (void)rebuildTabContent {
     [self.debugTimer invalidate];
     self.debugTimer = nil;
+    [self.buffBestTimer invalidate];
+    self.buffBestTimer = nil;
     self.sevenStarLabel = nil;
+    self.buffBestStatusLabel = nil;
     for (UIView *sub in self.contentScroll.subviews) [sub removeFromSuperview];
 
     NSInteger idx = self.tabControl.selectedSegmentIndex;
@@ -322,25 +330,46 @@
 - (void)buildBuffBestTab {
     CW3Config *c = [CW3Config shared];
     CGFloat w = self.contentScroll.bounds.size.width;
+    CGFloat halfW = (w - 12) * 0.5;
     CGFloat y = 4;
 
     UIColor *goldBtn   = [UIColor colorWithRed:0.76 green:0.54 blue:0.08 alpha:1.0];
+    UIColor *redBtn    = [UIColor colorWithRed:0.72 green:0.20 blue:0.24 alpha:1.0];
     UIColor *purpleBtn = [UIColor colorWithRed:0.54 green:0.20 blue:0.78 alpha:1.0];
 
-    y = [self addSectionHeader:@"— Vàng Thắng Trận (Adventure & Raid) —" y:y];
-    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"x10", @"x100", @"9,999,999"]];
+    // Live telemetry box right inside Buff Best so user sees immediate effect
+    UILabel *statusLbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 44)];
+    statusLbl.backgroundColor = [UIColor colorWithWhite:0.08 alpha:1.0];
+    statusLbl.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.72 alpha:1.0];
+    statusLbl.font = [UIFont fontWithName:@"Menlo" size:10] ?: [UIFont systemFontOfSize:10];
+    statusLbl.numberOfLines = 3;
+    statusLbl.layer.cornerRadius = 6;
+    statusLbl.layer.masksToBounds = YES;
+    [self.contentScroll addSubview:statusLbl];
+    self.buffBestStatusLabel = statusLbl;
+    [self refreshBuffBestStatus];
+    self.buffBestTimer = [NSTimer scheduledTimerWithTimeInterval:0.8
+                                                          target:self
+                                                        selector:@selector(refreshBuffBestStatus)
+                                                        userInfo:nil
+                                                         repeats:YES];
+    y += 48;
+
+    y = [self addSectionHeader:@"— Vàng Thắng Trận (Adventure — Ko Chặn Gunner) —" y:y];
+    UISegmentedControl *goldSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"x2", @"x5", @"x10", @"9.9M"]];
     goldSeg.frame = CGRectMake(4, y, w - 8, 28);
-    goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 3) ? c.battleGoldMode : 0;
+    goldSeg.selectedSegmentIndex = (c.battleGoldMode >= 0 && c.battleGoldMode <= 4) ? c.battleGoldMode : 0;
     [goldSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
     [goldSeg addTarget:self action:@selector(onBattleGoldModeChanged:) forControlEvents:UIControlEventValueChanged];
     [self.contentScroll addSubview:goldSeg];
     y += 33;
 
-    [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay 9,999,999 Vàng (Trận Này)" frame:CGRectMake(4, y, w - 8, 29) bg:goldBtn action:@selector(onInjectMaxGold)]];
-    y += 36;
+    [self.contentScroll addSubview:[self makeButton:@"Bơm +10,000 Vàng" frame:CGRectMake(4, y, halfW, 29) bg:goldBtn action:@selector(onInjectSafeGold)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm 9.9M (Test)"  frame:CGRectMake(8 + halfW, y, halfW, 29) bg:redBtn action:@selector(onInjectMaxGold)]];
+    y += 35;
 
-    y = [self addSectionHeader:@"— 5 Ô Loot Rơi Trong Trận (Crystal / Drops) —" y:y];
-    UISegmentedControl *dropSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"+5", @"+50", @"+500", @"+9999"]];
+    y = [self addSectionHeader:@"— 5 Ô Loot Rơi (Adv #1-4 | Gunner #1-5) —" y:y];
+    UISegmentedControl *dropSeg = [[UISegmentedControl alloc] initWithItems:@[@"Tắt", @"+1", @"+3", @"+5", @"+20"]];
     dropSeg.frame = CGRectMake(4, y, w - 8, 28);
     dropSeg.selectedSegmentIndex = (c.dropAmountIdx >= 0 && c.dropAmountIdx <= 4) ? c.dropAmountIdx : 0;
     [dropSeg setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:11]} forState:UIControlStateNormal];
@@ -352,13 +381,24 @@
     y = [self addToggle:@"Loot #2: Crystal / Ngọc Rơi"        initial:c.dropSlot1Crystal y:y tag:53];
     y = [self addToggle:@"Loot #3: Vật Phẩm Rơi #3"           initial:c.dropSlot2Item3   y:y tag:54];
     y = [self addToggle:@"Loot #4: Vật Phẩm Rơi #4"           initial:c.dropSlot3Item4   y:y tag:55];
-    y = [self addToggle:@"Loot #5: Mảnh / Gunner Drop"        initial:c.dropSlot4Piece   y:y tag:56];
+    y = [self addToggle:@"Loot #5: Mảnh Gunner (Mode 33)"     initial:c.dropSlot4Piece   y:y tag:56];
     y += 4;
 
-    [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay Cả 5 Ô Loot (Trận Này)" frame:CGRectMake(4, y, w - 8, 30) bg:purpleBtn action:@selector(onInjectDropsNow)]];
+    [self.contentScroll addSubview:[self makeButton:@"Bơm Ngay Loot Đã Bật (Trận Này)" frame:CGRectMake(4, y, w - 8, 30) bg:purpleBtn action:@selector(onInjectDropsNow)]];
     y += 36;
 
     self.contentScroll.contentSize = CGSizeMake(w, y + 10);
+}
+
+- (void)refreshBuffBestStatus {
+    if (!self.buffBestStatusLabel) return;
+    CW3RuntimeSnapshot s = [[CW3Hooks shared] snapshot];
+    NSString *fb = self.buffBestFeedback.length > 0 ? self.buffBestFeedback : @"Mẹo: Test mức thấp (+1/+3, x2/x5) để tránh server chặn!";
+    self.buffBestStatusLabel.text = [NSString stringWithFormat:
+        @" Mode:%d | Battle:%@ | Gold:%lld\n Drops:[%d, %d, %d, %d, %d]\n %@",
+        s.battleMode, s.inBattle ? @"YES" : @"NO", (long long)s.battleGold,
+        s.battleDrops[0], s.battleDrops[1], s.battleDrops[2], s.battleDrops[3], s.battleDrops[4],
+        fb];
 }
 
 - (void)buildWorldTab {
@@ -438,8 +478,8 @@
     NSDictionary *hooks = [[CW3Logger shared] hookStatuses];
     NSMutableString *txt = [NSMutableString string];
 
-    [txt appendFormat:@"GameState*: 0x%lx | Scene: %d | Mode: %d\n",
-        (unsigned long)s.gameStatePtr, s.sceneId, s.battleMode];
+    [txt appendFormat:@"GameState*: 0x%lx | Scene: %d | Mode: %d | InBattle: %@\n",
+        (unsigned long)s.gameStatePtr, s.sceneId, s.battleMode, s.inBattle ? @"YES" : @"NO"];
     [txt appendFormat:@"Entities: Ally=%d Enemy=%d | 7*Found=%d (Cur=%d) | Gold=%lld | Ticks=%llu\n",
         s.activeAllies, s.activeEnemies, s.sevenStarCount, s.current7StarDefId, (long long)s.battleGold, (unsigned long long)s.tickCount];
     [txt appendFormat:@"Drops[0..4]: [%d, %d, %d, %d, %d]\n",
@@ -530,22 +570,31 @@
     CW3Config *c = [CW3Config shared];
     c.battleGoldMode = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Battle Gold mode -> %ld (0=Off,1=x10,2=x100,3=9999999)", (long)c.battleGoldMode);
+    CW3LogInfo(@"UI", @"Battle Gold mode -> %ld (0=Off,1=x2,2=x5,3=x10,4=9.9M)", (long)c.battleGoldMode);
+    [self refreshBuffBestStatus];
+}
+
+- (void)onInjectSafeGold {
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:10000LL];
+    [self refreshBuffBestStatus];
 }
 
 - (void)onInjectMaxGold {
-    [[CW3Hooks shared] injectBattleGold:9999999LL];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleGold:9999999LL];
+    [self refreshBuffBestStatus];
 }
 
 - (void)onDropAmountChanged:(UISegmentedControl *)seg {
     CW3Config *c = [CW3Config shared];
     c.dropAmountIdx = seg.selectedSegmentIndex;
     [c save];
-    CW3LogInfo(@"UI", @"Drop boost amount idx -> %ld (0=Off,1=5,2=50,3=500,4=9999)", (long)c.dropAmountIdx);
+    CW3LogInfo(@"UI", @"Drop boost amount idx -> %ld (0=Off,1=+1,2=+3,3=+5,4=+20)", (long)c.dropAmountIdx);
+    [self refreshBuffBestStatus];
 }
 
 - (void)onInjectDropsNow {
-    [[CW3Hooks shared] injectBattleDropsNow];
+    self.buffBestFeedback = [[CW3Hooks shared] injectBattleDropsNow];
+    [self refreshBuffBestStatus];
 }
 
 - (void)onDeckSlotChanged:(UISegmentedControl *)seg {

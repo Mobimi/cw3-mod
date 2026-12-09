@@ -109,15 +109,16 @@ static constexpr size_t GS_OFF_ENEMY_FREEZE_TMR   = 2384892;    // int32_t nativ
 static constexpr size_t GS_OFF_PLAYER_FREEZE_TMR  = 2384896;    // int32_t native player team freeze timer [sub_100064954]
 
 // Hero / Gunner Mode Skills & Buffs (modes 33, 39, 41, 131)
+static constexpr size_t GS_OFF_HERO_ENT_IDX       = 0x0024D4D0; // int32_t player Hero/Gunner entity index in modes 33/39/41/131
 static constexpr size_t GS_OFF_SKILL_COOLDOWNS    = 2413792;    // int32_t[32] hero/gunner skill cooldowns
 static constexpr size_t SKILL_COOLDOWN_INTS       = 32;
 static constexpr size_t GS_OFF_SKILL_BUFF_FLAGS   = 2413840;    // uint8_t active player hero/gunner buff flags[buffId]
 static constexpr size_t GS_OFF_SKILL_BUFF_TIMERS  = 2413900;    // int32_t active player hero/gunner buff timers[buffId]
 
-// Special Skills: Active Table (GS + 1970844 + idx*8) & Star-Cap Definitions (GS + 1937960 + idx*96)
-static constexpr size_t GS_OFF_SPEC_DEF_BASE      = 1937960;    // stride 96; EncryptedInt star cap at +0 (vtable + 40 get, + 48 set)
+// Special Skills: Active Table (GS + 0x1E129C + idx*8, 400 slots = 0xC80 bytes) & Star-Cap Definitions (GS + 1937960 + idx*96)
+static constexpr size_t GS_OFF_SPEC_DEF_BASE      = 1937960;    // 0x1D9228: stride 96; EncryptedInt star cap at +0 (vtable + 40 get, + 48 set)
 static constexpr size_t SPEC_DEF_STRIDE           = 96;
-static constexpr size_t GS_OFF_SPEC_SKILL_BASE    = 1970844;    // struct { int32_t active; int32_t timer; } stride 8
+static constexpr size_t GS_OFF_SPEC_SKILL_BASE    = 1970780;    // 0x1E129C: struct { int32_t active; int32_t timer; } stride 8 [sub_10005FED8 / sub_100036F2C]
 // Verified Player Special Skill Indices (triplets T1/T2/T3 + Secret Ultra 93,94,99,100,101):
 //   3/4/5 + 99   = Ally ATK +30% Aura         6/7/8 + 100   = Ally Move Speed +50% Aura
 //   9/10/11      = Ally DEF Aura              12/13/14      = Enemy Curse (-20% ATK, +20% DMG Taken)

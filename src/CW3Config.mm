@@ -169,7 +169,7 @@
 
     if (d[@"battleGoldMode"]) {
         NSInteger gm = [d[@"battleGoldMode"] integerValue];
-        self.battleGoldMode = (gm >= 0 && gm <= 3) ? gm : 0;
+        self.battleGoldMode = (gm >= 0 && gm <= 4) ? gm : 0;
     }
     if (d[@"dropAmountIdx"]) {
         NSInteger di = [d[@"dropAmountIdx"] integerValue];

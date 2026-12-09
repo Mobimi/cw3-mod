@@ -137,25 +137,27 @@ static void resetPerBattleBackups(void) {
 
 static int32_t dropPresetValue(NSInteger idx) {
     switch (idx) {
-        case 1: return 5;
-        case 2: return 50;
-        case 3: return 500;
-        case 4: return 9999;
+        case 1: return 1;
+        case 2: return 3;
+        case 3: return 5;
+        case 4: return 20;
         default: return 0;
     }
 }
 
-static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, bool forceAllSlots) {
+static void applyBattleDropBoosts(uintptr_t gs, CW3Config *cfg, bool forceTap) {
     if (!gs) return;
     int32_t baseAmt = dropPresetValue(cfg.dropAmountIdx);
-    if (forceAllSlots && baseAmt <= 0) baseAmt = 50; // Safe fallback when user taps 1-tap button while preset is Off
+    if (forceTap && baseAmt <= 0) baseAmt = 2; // Server-safe default (+2) when tapping button with preset Off
 
+    BOOL anySelected = cfg.dropSlot0Gold || cfg.dropSlot1Crystal || cfg.dropSlot2Item3 || cfg.dropSlot3Item4 || cfg.dropSlot4Piece;
+    BOOL useAll = forceTap && !anySelected;
     const BOOL enabled[5] = {
-        forceAllSlots ? YES : cfg.dropSlot0Gold,
-        forceAllSlots ? YES : cfg.dropSlot1Crystal,
-        forceAllSlots ? YES : cfg.dropSlot2Item3,
-        forceAllSlots ? YES : cfg.dropSlot3Item4,
-        forceAllSlots ? YES : cfg.dropSlot4Piece
+        useAll ? YES : cfg.dropSlot0Gold,
+        useAll ? YES : cfg.dropSlot1Crystal,
+        useAll ? YES : cfg.dropSlot2Item3,
+        useAll ? YES : cfg.dropSlot3Item4,
+        useAll ? YES : cfg.dropSlot4Piece
     };
 
     for (size_t s = 0; s < CW3Offsets::BATTLE_DROP_SLOTS; s++) {
@@ -552,12 +554,32 @@ static void *readStateManagerFromView(id gameMainView) {
         }
     }
 
-    // Check if an actual battle is running (Player Tower/Hero Entity[0] active with valid HP)
+    // Check if an actual battle is running:
+    // - Adventure/Stage: Player Tower Entity[0] active with maxHp > 0
+    // - Hero/Gunner modes (33/39/41/131): Player Hero/Gunner Entity[heroIdx] (GS+0x24D4D0) active with maxHp > 0
     uint8_t towerActive = 0;
     int64_t towerMaxHp = 0;
     CW3Offsets::safeRead<uint8_t>(gs + CW3Offsets::GS_OFF_ENTITY_POOL + CW3Offsets::ENT_OFF_ACTIVE, towerActive);
     CW3Offsets::safeRead<int64_t>(gs + CW3Offsets::GS_OFF_ENTITY_POOL + CW3Offsets::ENT_OFF_MAX_HP, towerMaxHp);
     BOOL inBattle = (towerActive != 0 && towerMaxHp > 0);
+
+    int32_t heroIdx = -1;
+    if (isHeroGunnerMode(bMode)) {
+        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_HERO_ENT_IDX, heroIdx) &&
+            heroIdx >= 0 && heroIdx < (int32_t)CW3Offsets::ENTITY_COUNT) {
+            uintptr_t heroEnt = gs + CW3Offsets::GS_OFF_ENTITY_POOL + (size_t)heroIdx * CW3Offsets::ENTITY_STRIDE;
+            uint8_t hAct = 0;
+            int64_t hMax = 0;
+            CW3Offsets::safeRead<uint8_t>(heroEnt + CW3Offsets::ENT_OFF_ACTIVE, hAct);
+            CW3Offsets::safeRead<int64_t>(heroEnt + CW3Offsets::ENT_OFF_MAX_HP, hMax);
+            if (hAct != 0 && hMax > 0) {
+                inBattle = YES;
+            }
+        } else {
+            heroIdx = -1;
+        }
+    }
+    g_snap.inBattle = inBattle;
 
     if (inBattle) {
         if (!g_inSpeedLoop) g_battleTicks++;
@@ -568,29 +590,33 @@ static void *readStateManagerFromView(id gameMainView) {
         g_battleTicks = 0;
     }
 
-    // Battle Gold Modifier (uses native sub_1001663D8 8-slot encoder so checksum sub_100036B14 matches 100%)
+    // Battle Gold Modifier (Adventure cmd 102 only — NEVER touch in modes 33/39/41 where cmd 274 uses it as kill-count & server rejects!)
     if (inBattle && !g_inSpeedLoop && g_battleTicks >= 15) {
         int64_t curGold = 0;
         if (readBattleGoldSafe(gs, curGold)) {
             g_snap.battleGold = curGold;
-            if (cfg.battleGoldMode == 3) {
-                static const int64_t kMaxGold = 9999999LL;
-                if (curGold < kMaxGold) {
-                    writeBattleGoldSafe(gs, kMaxGold);
-                    g_lastBattleGold = kMaxGold;
-                }
-            } else if (cfg.battleGoldMode == 1 || cfg.battleGoldMode == 2) {
-                int64_t mult = (cfg.battleGoldMode == 2) ? 100LL : 10LL;
-                if (curGold > g_lastBattleGold) {
-                    int64_t delta = curGold - g_lastBattleGold;
-                    int64_t target = g_lastBattleGold + delta * mult;
-                    if (target > 9999999LL) target = 9999999LL;
-                    if (target > curGold) {
-                        writeBattleGoldSafe(gs, target);
-                        curGold = target;
+            if (!isHeroGunnerMode(bMode)) {
+                if (cfg.battleGoldMode == 4) {
+                    static const int64_t kMaxGold = 9999999LL;
+                    if (curGold < kMaxGold) {
+                        writeBattleGoldSafe(gs, kMaxGold);
+                        g_lastBattleGold = kMaxGold;
                     }
+                } else if (cfg.battleGoldMode >= 1 && cfg.battleGoldMode <= 3) {
+                    int64_t mult = (cfg.battleGoldMode == 3) ? 10LL : ((cfg.battleGoldMode == 2) ? 5LL : 2LL);
+                    if (curGold > g_lastBattleGold) {
+                        int64_t delta = curGold - g_lastBattleGold;
+                        int64_t target = g_lastBattleGold + delta * mult;
+                        if (target > 500000LL) target = 500000LL;
+                        if (target > curGold) {
+                            writeBattleGoldSafe(gs, target);
+                            curGold = target;
+                        }
+                    }
+                    g_lastBattleGold = curGold;
+                } else {
+                    g_lastBattleGold = curGold;
                 }
-                g_lastBattleGold = curGold;
             } else {
                 g_lastBattleGold = curGold;
             }
@@ -713,14 +739,15 @@ static void *readStateManagerFromView(id gameMainView) {
         }
     }
 
-    // Auto-Cast Skills: FIXED — only in Hero/Gunner modes (33, 39, 41, 131) where useSkill is valid!
+    // Auto-Cast Skills: FIXED — only in Hero/Gunner modes (33, 39, 41, 131) using real heroIdx (GS+0x24D4D0)!
     if (inBattle && cfg.autoCastSkills && isHeroGunnerMode(bMode) && !g_inSpeedLoop && (g_snap.tickCount % 25 == 0)) {
         uintptr_t addrSkill = CW3Offsets::resolveAddress(CW3Offsets::RVA_SKILL_USE);
         uintptr_t probe = 0;
         if (CW3Offsets::safeRead<uintptr_t>(addrSkill, probe)) {
             fn_use_skill_t fnSkill = (fn_use_skill_t)addrSkill;
-            fnSkill((void *)gs, 0, 0);
-            fnSkill((void *)gs, 0, 1);
+            int32_t castIdx = (heroIdx >= 0) ? heroIdx : 0;
+            fnSkill((void *)gs, castIdx, 0);
+            fnSkill((void *)gs, castIdx, 1);
         }
     }
 
@@ -767,7 +794,7 @@ static void *readStateManagerFromView(id gameMainView) {
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, maxHp);
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, curHp);
 
-        BOOL isAlly = (team == CW3Offsets::ENT_TEAM_ALLY) || (i == 0);
+        BOOL isAlly = (team == CW3Offsets::ENT_TEAM_ALLY) || (i == 0) || (heroIdx >= 0 && i == (size_t)heroIdx);
         if (isAlly) {
             allies++;
 
@@ -1138,28 +1165,37 @@ static void *readStateManagerFromView(id gameMainView) {
     }
 }
 
-- (void)injectBattleGold:(int64_t)amount {
+- (NSString *)injectBattleGold:(int64_t)amount {
     uintptr_t gs = g_snap.gameStatePtr;
-    if (!gs || amount < 0) return;
+    if (!gs || amount < 0) return @"Chưa vào trận (GameState=null)";
+    if (isHeroGunnerMode(g_snap.battleMode)) {
+        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in Hero/Gunner mode=%d (prevents server result!=0 rejection)", g_snap.battleMode);
+        return [NSString stringWithFormat:@"Mode %d (Gunner/Raid) ko dùng BattleGold — tránh bị server hủy thưởng!", g_snap.battleMode];
+    }
     int64_t curGold = 0;
     if (!readBattleGoldSafe(gs, curGold)) {
         CW3LogWarn(@"GOLD", @"Cannot inject battle gold: not in active battle / salt uninitialized");
-        return;
+        return @"Chưa vào trận / chưa khởi tạo vàng trận";
     }
     if (writeBattleGoldSafe(gs, amount)) {
         g_lastBattleGold = amount;
         CW3LogInfo(@"GOLD", @"Injected native battle gold: %lld -> %lld", (long long)curGold, (long long)amount);
+        return [NSString stringWithFormat:@"Đã bơm vàng: %lld -> %lld", (long long)curGold, (long long)amount];
     }
+    return @"Lỗi ghi vàng trận";
 }
 
-- (void)injectBattleDropsNow {
+- (NSString *)injectBattleDropsNow {
     uintptr_t gs = g_snap.gameStatePtr;
-    if (!gs) return;
+    if (!gs) return @"Chưa vào trận (GameState=null)";
     CW3Config *cfg = [CW3Config shared];
     applyBattleDropBoosts(gs, cfg, true);
-    CW3LogInfo(@"BEST", @"Injected all 5 battle drop slots: [%d, %d, %d, %d, %d]",
+    CW3LogInfo(@"BEST", @"Injected battle drop slots: [%d, %d, %d, %d, %d]",
                g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
                g_snap.battleDrops[3], g_snap.battleDrops[4]);
+    return [NSString stringWithFormat:@"Đã bơm Loot: [%d, %d, %d, %d, %d]",
+            g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
+            g_snap.battleDrops[3], g_snap.battleDrops[4]];
 }
 
 - (CW3RuntimeSnapshot)snapshot {
