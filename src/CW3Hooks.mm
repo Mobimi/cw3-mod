@@ -624,9 +624,9 @@ static void *readStateManagerFromView(id gameMainView) {
         [self onBattleTick:g_snap.gameStatePtr];
     }
 
-    // Extra ticks for Game Speed (2x..10x) without touching __TEXT / MSHookFunction
+    // Extra ticks for Game Speed (2x..20x) without touching __TEXT / MSHookFunction
     CW3Config *cfg = [CW3Config shared];
-    int steps = (int)lroundf(fmaxf(1.0f, fminf(cfg.gameSpeed, 10.0f)));
+    int steps = (int)lroundf(fmaxf(1.0f, fminf(cfg.gameSpeed, 20.0f)));
     if (steps > 1) {
         uintptr_t addrUpdate = CW3Offsets::resolveAddress(CW3Offsets::RVA_STATE_MGR_UPDATE);
         uintptr_t probe = 0;

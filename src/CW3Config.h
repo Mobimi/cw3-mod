@@ -10,8 +10,8 @@
 
 // === Combat ===
 @property (nonatomic, assign) float damageMultiplier; // 1.0 .. 100.0
-@property (nonatomic, assign) float hpMultiplier;     // 1.0 .. 50.0
-@property (nonatomic, assign) float attackSpeedMult;  // 1.0 .. 5.0 (Units animTick + Turret fire rate)
+@property (nonatomic, assign) float hpMultiplier;     // 1.0 .. 500.0
+@property (nonatomic, assign) float attackSpeedMult;  // 1.0 .. 50.0 (Units animTick + Turret fire rate)
 @property (nonatomic, assign) float moveSpeedMult;    // 1.0 .. 5.0
 @property (nonatomic, assign) BOOL killAura;
 @property (nonatomic, assign) BOOL oneHitKill;
@@ -58,7 +58,7 @@
 @property (nonatomic, assign) NSInteger sevenStarIndex; // Index into discovered 7-star unit list
 
 // === World & Farm ===
-@property (nonatomic, assign) float gameSpeed;        // 1.0 .. 10.0
+@property (nonatomic, assign) float gameSpeed;        // 1.0 .. 20.0
 @property (nonatomic, assign) float cameraZoom;       // 0.6 .. 1.6
 @property (nonatomic, assign) float allyVisualScale;  // 1.0 .. 3.0
 @property (nonatomic, assign) NSInteger targetFps;    // 0 = Default (30), 60 = 60 FPS, 120 = 120 FPS

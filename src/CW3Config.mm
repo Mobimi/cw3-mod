@@ -154,7 +154,7 @@
     if (d[@"swap7StarUnit"])      self.swap7StarUnit      = [d[@"swap7StarUnit"] boolValue];
     if (d[@"sevenStarIndex"])     self.sevenStarIndex     = [d[@"sevenStarIndex"] integerValue];
 
-    if (d[@"gameSpeed"])          self.gameSpeed          = fmaxf(1.0f, fminf([d[@"gameSpeed"] floatValue], 10.0f));
+    if (d[@"gameSpeed"])          self.gameSpeed          = fmaxf(1.0f, fminf([d[@"gameSpeed"] floatValue], 20.0f));
     if (d[@"cameraZoom"])         self.cameraZoom         = [d[@"cameraZoom"] floatValue];
     if (d[@"allyVisualScale"])    self.allyVisualScale    = [d[@"allyVisualScale"] floatValue];
     if (d[@"targetFps"]) {

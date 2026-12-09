@@ -255,8 +255,8 @@
     y += 35;
 
     y = [self addSlider:@"Damage Mult"            min:1.0f max:100.0f val:c.damageMultiplier y:y tag:2];
-    y = [self addSlider:@"Ally HP Mult"           min:1.0f max:50.0f  val:c.hpMultiplier     y:y tag:3];
-    y = [self addSlider:@"Attack Speed (Unit+Gun)" min:1.0f max:5.0f  val:c.attackSpeedMult  y:y tag:7];
+    y = [self addSlider:@"Ally HP Mult"           min:1.0f max:500.0f val:c.hpMultiplier     y:y tag:3];
+    y = [self addSlider:@"Attack Speed (Unit+Gun)" min:1.0f max:50.0f val:c.attackSpeedMult  y:y tag:7];
     y = [self addSlider:@"Move Speed Mult"        min:1.0f max:5.0f   val:c.moveSpeedMult    y:y tag:4];
 
     y = [self addSectionHeader:@"— Sát Thương & Phòng Thủ —" y:y];
@@ -470,7 +470,7 @@
     CGFloat y = 4;
 
     y = [self addSectionHeader:@"— Tốc Độ, FPS & Camera —" y:y];
-    y = [self addSlider:@"Game Speed"       min:1.0f max:10.0f val:c.gameSpeed       y:y tag:1];
+    y = [self addSlider:@"Game Speed"       min:1.0f max:20.0f val:c.gameSpeed       y:y tag:1];
     y = [self addSlider:@"Camera Zoom"      min:0.6f max:1.6f  val:c.cameraZoom      y:y tag:5];
     y = [self addSlider:@"Ally Giant Scale" min:1.0f max:3.0f  val:c.allyVisualScale y:y tag:6];
 
