@@ -35,8 +35,6 @@ static BOOL cw3_hookMethod(const char *className, SEL sel, IMP newImp, IMP *outO
     return orig != nullptr;
 }
 
-static void attachMenuIfPossible(id appDelegate) {
-
 static BOOL cw3_hookClassMethod(const char *className, SEL sel, IMP newImp, IMP *outOrig, NSString *detail) {
     Class cls = objc_getClass(className);
     if (!cls) return NO;
