@@ -1484,9 +1484,9 @@ static void *readStateManagerFromView(id gameMainView) {
     if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RAID_INDEX, idx)) return NO;
     if (idx < 0 || idx > 63) return NO;
     uintptr_t rec = gs + CW3Offsets::GS_OFF_RAID_RECORD + (size_t)idx * CW3Offsets::RAID_RECORD_STRIDE;
-    int64_t seq = 0;
-    if (!CW3Offsets::safeRead<int64_t>(rec + CW3Offsets::RAID_RECORD_OFF_STG_SEQ, seq)) return NO;
-    if (seq) *seq = seq;
+    int64_t seqVal = 0;
+    if (!CW3Offsets::safeRead<int64_t>(rec + CW3Offsets::RAID_RECORD_OFF_STG_SEQ, seqVal)) return NO;
+    if (seq) *seq = seqVal;
     if (idxOut) *idxOut = idx;
     return YES;
 }
