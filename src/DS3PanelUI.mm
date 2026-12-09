@@ -80,7 +80,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     UILabel *hud = [[UILabel alloc] initWithFrame:CGRectMake(8, window.bounds.size.height - 26, window.bounds.size.width - 80, 18)];
     hud.font = [UIFont boldSystemFontOfSize:10.5];
     hud.textColor = [UIColor colorWithRed:0.75 green:0.70 blue:1.0 alpha:0.95];
-    hud.backgroundColor = [UIColor colorWithWhite:0 green:0 alpha:0.35];
+    hud.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
     hud.hidden = YES;
     hud.textAlignment = NSTextAlignmentLeft;
     [window addSubview:hud];
