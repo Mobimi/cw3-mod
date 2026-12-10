@@ -160,6 +160,13 @@ static constexpr size_t GS_OFF_RAID_INDEX          = 0x245E18;   // int32 curren
 static constexpr size_t RAID_RECORD_STRIDE         = 0xF0;
 static constexpr size_t RAID_RECORD_OFF_STG_SEQ    = 0x00;       // int64 sent as cmd 222 param[0]
 
+// Last outgoing wire frame. Built by sub_1001A8D48, shipped by CFSocketSendData in
+// sub_1001A8990 (the game does NOT use ClinetConnector::Send - that class is dead code).
+//   +0x00 u32 length of payload      +0x04 payload (cmd int16 LE + params, XOR-obfuscated)
+// MARK: offsets are module RVAs, resolve with resolveAddress().
+static constexpr size_t MOD_OFF_TX_LEN             = 0x6531B8;   // u32
+static constexpr size_t MOD_OFF_TX_PAYLOAD         = 0x6531BC;   // payload bytes
+
 // Runtime ASLR helpers
 inline uintptr_t getImageSlide() {
     static uintptr_t slide = 0;
