@@ -132,6 +132,20 @@ static void hook_sockError(id self, SEL _cmd) {
     if (orig_sockError) orig_sockError(self, _cmd);
 }
 
+// 4b. +[NSJSONSerialization dataWithJSONObject:options:error:] (outgoing request capture).
+// The game speaks JSON over HTTP (ClinetConnector::Send is dead code), so this is the
+// only place that sees every request body the client is about to send.
+static id (*orig_jsonData)(id, SEL, id, NSJSONWritingOptions, NSError **) = nullptr;
+static id hook_jsonData(id self, SEL _cmd, id obj, NSJSONWritingOptions opt, NSError **error) {
+    id data = orig_jsonData ? orig_jsonData(self, _cmd, obj, opt, error) : nil;
+    if (data && [obj isKindOfClass:[NSDictionary class]]) {
+        @try {
+            [[DS3Exploits shared] noteOutgoingDict:(NSDictionary *)obj bytes:(NSData *)data];
+        } @catch (NSException *ignored) {}
+    }
+    return data;
+}
+
 // 5. +[NSJSONSerialization JSONObjectWithData:options:error:] (Server reward response X-ray logger)
 static id (*orig_jsonObject)(id, SEL, NSData *, NSJSONReadingOptions, NSError **) = nullptr;
 static __thread BOOL t_inJsonHook = NO;
@@ -220,6 +234,8 @@ static void cw3client_init(void) {
                        (IMP)hook_sockError, (IMP *)&orig_sockError, @"Socket Error logger");
         cw3_hookClassMethod("NSJSONSerialization", @selector(JSONObjectWithData:options:error:),
                             (IMP)hook_jsonObject, (IMP *)&orig_jsonObject, @"Server JSON reward logger");
+        cw3_hookClassMethod("NSJSONSerialization", @selector(dataWithJSONObject:options:error:),
+                            (IMP)hook_jsonData, (IMP *)&orig_jsonData, @"Outgoing request capture");
 
         [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidBecomeActiveNotification
                                                           object:nil

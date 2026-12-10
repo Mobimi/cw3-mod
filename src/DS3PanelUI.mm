@@ -598,11 +598,11 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
     y = [self addSection:@"PACKET" y:y];
     y = [self addTextBlock:[[DS3Exploits shared] capturedPacketHex] height:44 y:y];
-    y = [self addButtonRow:@[@"Replay", @"Export cfg", @"Import cfg"]
-                     colors:@[[UIColor colorWithRed:0.40 green:0.20 blue:0.20 alpha:1.0],
+    y = [self addButtonRow:@[@"Copy pkt", @"Export cfg", @"Import cfg"]
+                     colors:@[[UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0],
                               [UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0],
                               [UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0]]
-                    actions:@[^{ [[DS3Exploits shared] replayCapturedPacket]; },
+                    actions:@[^{ [UIPasteboard generalPasteboard].string = [[DS3Exploits shared] capturedPacketHex]; },
                               ^{ [UIPasteboard generalPasteboard].string = [[DS3Config shared] exportJSON]; },
                               ^{
                                   NSString *clip = [UIPasteboard generalPasteboard].string;
