@@ -10,7 +10,8 @@ static NSString *const kDS3FabX = @"ds3.fab.x";
 static NSString *const kDS3FabY = @"ds3.fab.y";
 
 typedef NS_ENUM(NSInteger, DS3Tab) {
-    DS3TabGold = 0,
+    DS3TabAuto = 0,
+    DS3TabGold,
     DS3TabDrops,
     DS3TabCombat,
     DS3TabTurret,
@@ -153,7 +154,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     _panel = panel;
 
     [self buildTabBar];
-    _tab = DS3TabGold;
+    _tab = DS3TabAuto;
     [self rebuildTabContent];
 
     __weak typeof(self) weakSelf = self;
@@ -163,7 +164,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 }
 
 - (void)buildTabBar {
-    NSArray<NSString *> *names = @[@"GOLD", @"DROPS", @"COMBAT", @"TURRET", @"ARMY", @"WORLD", @"BATTLE", @"NET"];
+    NSArray<NSString *> *names = @[@"AUTO", @"GOLD", @"DROPS", @"COMBAT", @"TURRET", @"ARMY", @"WORLD", @"BATTLE", @"NET"];
     CGFloat x = 0;
     for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -411,6 +412,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
     CGFloat y = 4;
     switch (_tab) {
+        case DS3TabAuto:    y = [self buildAutoTab:y]; break;
         case DS3TabGold:    y = [self buildGoldTab:y]; break;
         case DS3TabDrops:   y = [self buildDropsTab:y]; break;
         case DS3TabCombat:  y = [self buildCombatTab:y]; break;
@@ -423,6 +425,80 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     }
     _content.contentSize = CGSizeMake(_content.bounds.size.width, y + 20);
     [self refreshIfVisible];
+}
+
+- (CGFloat)buildAutoTab:(CGFloat)y {
+    DS3Config *c = [DS3Config shared];
+    DS3Exploits *ex = [DS3Exploits shared];
+    __weak typeof(self) weakSelf = self;
+
+    y = [self addSection:@"MỘT NÚT — BẬT RỒI CHƠI" y:y];
+    y = [self addNote:@"Bật công tắc dưới, vào map hard chơi bình thường. Mỗi trận app tự ghi log. Xong bấm COPY REPORT rồi dán cho tôi." y:y];
+
+    y = [self addToggle:@"BẬT HẾT (AUTO)" value:c.autoMode setter:^(BOOL on) {
+        DS3Config *cc = [DS3Config shared];
+        cc.autoMode = on;
+        if (on) {
+            cc.goldOverrideOn = YES;
+            cc.autoCalOn = YES;
+            if (cc.goldTarget < 8000) cc.goldTarget = 8000;
+            cc.dropOverrideOn = YES;
+            cc.slotGoldBox = YES;
+            cc.slotCrystal = YES;
+            cc.slotDrop3 = YES;
+            cc.slotDrop4 = YES;
+            cc.slotGunnerPiece = YES;
+            cc.playtimeProbeOn = YES;
+            cc.autoLogOn = YES;
+            cc.netRingOn = YES;
+            cc.burstOn = YES;
+            cc.burstCount = 2;
+            cc.burstIntervalMs = 1800;
+        } else {
+            cc.goldOverrideOn = NO;
+            cc.autoCalOn = NO;
+            cc.dropOverrideOn = NO;
+            cc.burstOn = NO;
+        }
+        [cc save];
+        [[DS3Exploits shared] applyOnce];
+        [weakSelf rebuildTabContent];
+    } y:y];
+
+    _liveLabel = [[UILabel alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 16)];
+    _liveLabel.font = [UIFont systemFontOfSize:10.0];
+    _liveLabel.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
+    [_content addSubview:_liveLabel];
+    y += 20;
+
+    y = [self addButtonRow:@[@"COPY REPORT", @"LƯU REPORT", @"XOÁ LOG"]
+                     colors:@[[UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0],
+                              [UIColor darkGrayColor],
+                              [UIColor darkGrayColor]]
+                    actions:@[^{
+                                  NSString *report = [[DS3Exploits shared] autoReport];
+                                  [UIPasteboard generalPasteboard].string = report;
+                                  CW3LogInfo(@"DS3", @"report copied (%lu chars)", (unsigned long)report.length);
+                               },
+                              ^{
+                                  NSString *report = [[DS3Exploits shared] autoReport];
+                                  NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+                                  NSString *path = [docs stringByAppendingPathComponent:@"ds3_report.txt"];
+                                  [report writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
+                                  CW3LogInfo(@"DS3", @"report saved to %@", path);
+                               },
+                              ^{
+                                  [[DS3Exploits shared] clearHistory];
+                                  [[DS3Exploits shared] clearNetLines];
+                                  [weakSelf rebuildTabContent];
+                               }]
+                          y:y];
+
+    y = [self addSection:@"REPORT (tự tổng hợp)" y:y];
+    y = [self addTextBlock:[ex autoReport] height:230 y:y];
+    y = [self addNote:@"AUTO bật sẵn: vàng 8k + tự dò trần, drop Mode 23 tự tăng gấp đôi khi ăn, playtime x4 khi bị nuốt, auto-kill tower 3 giây cho nhanh, heal, burst 2 lần, log tự động." y:y];
+    y = [self addNote:@"Không cần hiểu tab nào khác. Chỉ dùng tab AUTO." y:y];
+    return y;
 }
 
 - (CGFloat)buildGoldTab:(CGFloat)y {

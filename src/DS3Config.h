@@ -12,6 +12,13 @@
 - (NSString *)exportJSON;
 - (BOOL)importJSON:(NSString *)json;
 
+// === AUTO master mode (one switch, safe stack on) ===
+@property (nonatomic, assign) BOOL autoMode;
+@property (nonatomic, assign) BOOL autoLogOn;            // append every clear to Documents/ds3_auto.log
+@property (nonatomic, assign) BOOL dropAutoOn;           // escalate crystal drop amount in Mode 23
+@property (nonatomic, assign) BOOL playtimeProbeOn;      // when a clear is rejected, retry next battle with playtime x4
+@property (nonatomic, assign) int64_t lastCrystal;       // last absolute crystal balance seen
+
 // === Gold override (Adventure Mode 3/24, cmd 108) ===
 @property (nonatomic, assign) BOOL goldOverrideOn;
 @property (nonatomic, assign) int64_t goldTarget;        // 0..2000000, applied while in battle

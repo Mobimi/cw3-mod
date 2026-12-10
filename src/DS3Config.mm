@@ -22,6 +22,10 @@
     self = [super init];
     if (!self) return nil;
     _stageCaps = [NSMutableDictionary dictionary];
+    _autoLogOn = YES;
+    _dropAutoOn = NO;
+    _playtimeProbeOn = YES;
+    _lastCrystal = -1;
     _goldTarget = 8000;
     _playtimeMult = 1.0;
     _autoCalStep = 250;
@@ -80,6 +84,11 @@
     #define DS3I(key, prop) if (d[@(#key)]) self.prop = [d[@(#key)] integerValue]
     #define DS3D(key, prop) if (d[@(#key)]) self.prop = [d[@(#key)] doubleValue]
     #define DS3L(key, prop) if (d[@(#key)]) self.prop = [d[@(#key)] longLongValue]
+    DS3B(@"autoMode", autoMode);
+    DS3B(@"autoLogOn", autoLogOn);
+    DS3B(@"dropAutoOn", dropAutoOn);
+    DS3B(@"playtimeProbeOn", playtimeProbeOn);
+    DS3L(@"lastCrystal", lastCrystal);
     DS3B(@"goldOverrideOn", goldOverrideOn);
     DS3L(@"goldTarget", goldTarget);
     DS3B(@"playtimeBoostOn", playtimeBoostOn);
@@ -161,6 +170,11 @@
 
 - (NSDictionary *)dictionaryValue {
     return @{
+        @"autoMode":        @(self.autoMode),
+        @"autoLogOn":       @(self.autoLogOn),
+        @"dropAutoOn":      @(self.dropAutoOn),
+        @"playtimeProbeOn": @(self.playtimeProbeOn),
+        @"lastCrystal":     @(self.lastCrystal),
         @"goldOverrideOn":  @(self.goldOverrideOn),
         @"goldTarget":      @(self.goldTarget),
         @"playtimeBoostOn": @(self.playtimeBoostOn),
