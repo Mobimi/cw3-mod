@@ -2,7 +2,6 @@
 #import <objc/runtime.h>
 #import "DS3Config.h"
 #import "DS3Exploits.h"
-#import "CW3Config.h"
 #import "CW3Hooks.h"
 #import "CW3Logger.h"
 
@@ -13,11 +12,6 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     DS3TabAuto = 0,
     DS3TabGold,
     DS3TabDrops,
-    DS3TabCombat,
-    DS3TabTurret,
-    DS3TabArmy,
-    DS3TabWorld,
-    DS3TabBattle,
     DS3TabNet,
     DS3TabCount
 };
@@ -42,7 +36,6 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     NSInteger _tab;
     BOOL _isOpen;
     BOOL _isAnimating;
-
     NSMutableArray *_toggleSetters;
     NSMutableArray *_sliderSetters;
     NSTimer *_saveTimer;
@@ -84,13 +77,12 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     hud.textColor = [UIColor colorWithRed:0.75 green:0.70 blue:1.0 alpha:0.95];
     hud.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35];
     hud.hidden = YES;
-    hud.textAlignment = NSTextAlignmentLeft;
     [window addSubview:hud];
     _hud = hud;
 
     [self buildPanelWithWindow:window];
     [[DS3Exploits shared] start];
-    CW3LogInfo(@"DS3", @"DeepSeek Mod CW3 panel attached (%.0fx%.0f)", scr.width, scr.height);
+    CW3LogInfo(@"DS3", @"vàng/crystal panel attached");
 }
 
 - (void)handleFabPan:(UIPanGestureRecognizer *)gr {
@@ -111,7 +103,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     }
 }
 
-#pragma mark - panel shell
+#pragma mark - shell
 
 - (void)buildPanelWithWindow:(UIWindow *)window {
     CGFloat w = MIN(430.0, window.bounds.size.width - 30.0);
@@ -125,7 +117,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     panel.hidden = YES;
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(14, 8, w - 60, 24)];
-    title.text = @"DeepSeek Mod CW3";
+    title.text = @"DS3 — Vàng & Crystal";
     title.textColor = [UIColor colorWithRed:0.62 green:0.55 blue:1.0 alpha:1.0];
     title.font = [UIFont boldSystemFontOfSize:15];
     [panel addSubview:title];
@@ -140,7 +132,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     _statusLabel = [[UILabel alloc] initWithFrame:CGRectMake(14, 32, w - 28, 16)];
     _statusLabel.textColor = [UIColor colorWithWhite:0.72 alpha:1.0];
     _statusLabel.font = [UIFont systemFontOfSize:10.5];
-    _statusLabel.text = @"DS3 ready";
+    _statusLabel.text = @"ready";
     [panel addSubview:_statusLabel];
 
     _tabBar = [[UIScrollView alloc] initWithFrame:CGRectMake(8, 52, w - 16, 32)];
@@ -165,7 +157,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 }
 
 - (void)buildTabBar {
-    NSArray<NSString *> *names = @[@"AUTO", @"GOLD", @"DROPS", @"COMBAT", @"TURRET", @"ARMY", @"WORLD", @"BATTLE", @"NET"];
+    NSArray<NSString *> *names = @[@"AUTO", @"GOLD", @"CRYSTAL", @"LOG"];
     CGFloat x = 0;
     for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -173,7 +165,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         [b setTitle:names[i] forState:UIControlStateNormal];
         b.titleLabel.font = [UIFont boldSystemFontOfSize:10.5];
         CGSize size = [names[i] sizeWithAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:10.5]}];
-        CGFloat bw = MAX(52.0, size.width + 16.0);
+        CGFloat bw = MAX(58.0, size.width + 18.0);
         b.frame = CGRectMake(x, 0, bw, 30);
         b.layer.cornerRadius = 7;
         b.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
@@ -199,10 +191,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     }
 }
 
-- (void)togglePanelFromFab {
-    if (_isOpen) [self closePanel];
-    else [self openPanel];
-}
+- (void)togglePanelFromFab { if (_isOpen) [self closePanel]; else [self openPanel]; }
 
 - (void)scheduleSave {
     [_saveTimer invalidate];
@@ -212,9 +201,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     }];
 }
 
-- (void)flushSave {
-    [[DS3Config shared] save];
-}
+- (void)flushSave { [[DS3Config shared] save]; }
 
 - (void)openPanel {
     if (_isOpen || _isAnimating || !_panel) return;
@@ -228,7 +215,6 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         self->_isAnimating = NO;
         [self refreshIfVisible];
     }];
-    CW3LogInfo(@"DS3", @"panel opened");
 }
 
 - (void)closePanel {
@@ -260,9 +246,9 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         if (_netView.text.length > 0) [_netView scrollRangeToVisible:NSMakeRange(_netView.text.length - 1, 1)];
     }
     if (_liveLabel) {
-        _liveLabel.text = [NSString stringWithFormat:@"mode %d | scene %d | allies %d | enemies %d | 7⭐ %d | gold %lld | Δ %+lld",
-                           s.battleMode, s.sceneId, s.activeAllies, s.activeEnemies, s.sevenStarCount,
-                           (long long)s.battleGold, (long long)[ex lastMoneyDelta]];
+        _liveLabel.text = [NSString stringWithFormat:@"mode %d | gold %lld | Δ %+lld | crystal %lld",
+                           s.battleMode, (long long)s.battleGold,
+                           (long long)[ex lastMoneyDelta], (long long)[DS3Config shared].lastCrystal];
     }
 }
 
@@ -419,7 +405,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     [self scheduleSave];
 }
 
-#pragma mark - tab content
+#pragma mark - tabs
 
 - (void)rebuildTabContent {
     for (UIView *v in _content.subviews) [v removeFromSuperview];
@@ -427,20 +413,14 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     _sliderSetters = [NSMutableArray array];
     _liveLabel = nil;
     _netView = nil;
-
     [self highlightTabs];
 
     CGFloat y = 4;
     switch (_tab) {
-        case DS3TabAuto:    y = [self buildAutoTab:y]; break;
-        case DS3TabGold:    y = [self buildGoldTab:y]; break;
-        case DS3TabDrops:   y = [self buildDropsTab:y]; break;
-        case DS3TabCombat:  y = [self buildCombatTab:y]; break;
-        case DS3TabTurret:  y = [self buildTurretTab:y]; break;
-        case DS3TabArmy:    y = [self buildArmyTab:y]; break;
-        case DS3TabWorld:   y = [self buildWorldTab:y]; break;
-        case DS3TabBattle:  y = [self buildBattleTab:y]; break;
-        case DS3TabNet:     y = [self buildNetTab:y]; break;
+        case DS3TabAuto:  y = [self buildAutoTab:y]; break;
+        case DS3TabGold:  y = [self buildGoldTab:y]; break;
+        case DS3TabDrops: y = [self buildCrystalTab:y]; break;
+        case DS3TabNet:   y = [self buildNetTab:y]; break;
         default: break;
     }
     _content.contentSize = CGSizeMake(_content.bounds.size.width, y + 20);
@@ -452,12 +432,11 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     DS3Exploits *ex = [DS3Exploits shared];
     __weak typeof(self) weakSelf = self;
 
-    y = [self addSection:@"MỘT NÚT — BẬT RỒI CHƠI" y:y];
-    y = [self addNote:@"Bật công tắc dưới, vào map hard chơi bình thường. Mỗi trận app tự ghi log. Xong bấm COPY REPORT rồi dán cho tôi." y:y];
+    y = [self addSection:@"1 NÚT — BẬT RỒI CHƠI" y:y];
+    y = [self addNote:@"Bật, vào map hard chơi bình thường. Mỗi trận app tự ghi số. Xong bấm COPY REPORT đưa tôi." y:y];
 
-    y = [self addToggle:@"BẬT HẾT (AUTO)" value:c.autoMode setter:^(BOOL on) {
+    y = [self addToggle:@"BẬT HẾT (vàng + crystal)" value:c.autoMode setter:^(BOOL on) {
         DS3Config *cc = [DS3Config shared];
-        CW3Config *main = [CW3Config shared];
         cc.autoMode = on;
         if (on) {
             cc.goldOverrideOn = YES;
@@ -467,39 +446,21 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
             cc.slotGoldBox = YES;
             cc.slotCrystal = YES;
             cc.slotDrop3 = YES;
-            cc.slotDrop4 = YES;
+            cc.slotDrop4 = NO;
             cc.slotGunnerPiece = YES;
             cc.playtimeProbeOn = YES;
             cc.autoLogOn = YES;
             cc.netRingOn = YES;
-            cc.burstOn = YES;
-            cc.burstCount = 2;
-            cc.burstIntervalMs = 1800;
-            // Safety stack only: never kill the tower early (server skips the result screen),
-            // never touch damage/attack speed.
-            cc.autoKillTower = NO;
-            main.towerGodMode = YES;
-            main.antiFreeze = YES;
-            main.enemyZeroAtk = YES;
-            if (main.gameSpeed < 10.0f) main.gameSpeed = 10.0f;
-            main.skipAnimation = YES;
+            cc.burstOn = NO;
         } else {
             cc.goldOverrideOn = NO;
             cc.autoCalOn = NO;
             cc.dropOverrideOn = NO;
-            cc.burstOn = NO;
         }
         [cc save];
         [[DS3Exploits shared] applyOnce];
         [weakSelf rebuildTabContent];
     } y:y];
-
-    y = [self addToggle:@"Auto-kill CHỈ NGOÀI map (test Siege/Gunner)" value:c.autoKillNonMap
-                setter:^(BOOL on) {
-                    DS3Config *cc = [DS3Config shared];
-                    cc.autoKillNonMap = on;
-                    if (on && cc.autoKillDelayTicks < 200) cc.autoKillDelayTicks = 300;
-                } y:y];
 
     _liveLabel = [[UILabel alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 16)];
     _liveLabel.font = [UIFont systemFontOfSize:10.0];
@@ -507,10 +468,9 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     [_content addSubview:_liveLabel];
     y += 20;
 
-    y = [self addButtonRow:@[@"COPY REPORT", @"LƯU REPORT", @"XOÁ LOG"]
+    y = [self addButtonRow:@[@"COPY REPORT", @"LƯU FILE", @"XOÁ LOG"]
                      colors:@[[UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0],
-                              [UIColor darkGrayColor],
-                              [UIColor darkGrayColor]]
+                              [UIColor darkGrayColor], [UIColor darkGrayColor]]
                     actions:@[^{
                                   NSString *report = [[DS3Exploits shared] autoReport];
                                   [UIPasteboard generalPasteboard].string = report;
@@ -521,7 +481,6 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                                   NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
                                   NSString *path = [docs stringByAppendingPathComponent:@"ds3_report.txt"];
                                   [report writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
-                                  CW3LogInfo(@"DS3", @"report saved to %@", path);
                                },
                               ^{
                                   [[DS3Exploits shared] clearHistory];
@@ -530,10 +489,8 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                                }]
                           y:y];
 
-    y = [self addSection:@"REPORT (tự tổng hợp)" y:y];
-    y = [self addTextBlock:[ex autoReport] height:230 y:y];
-    y = [self addNote:@"AUTO bật sẵn: vàng 8k + tự dò trần, drop Mode 23 tự tăng khi ăn, playtime x4 khi bị nuốt, God Mode + heal để khỏi chết, game speed 10x, burst 2 lần, log tự động. KHÔNG auto-kill trụ và KHÔNG tăng damage để trận kết thúc đúng thứ tự, vẫn có bảng chọn chơi tiếp." y:y];
-    y = [self addNote:@"Không cần hiểu tab nào khác. Chỉ dùng tab AUTO." y:y];
+    y = [self addSection:@"REPORT" y:y];
+    y = [self addTextBlock:[ex autoReport] height:260 y:y];
     return y;
 }
 
@@ -542,21 +499,10 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     DS3Exploits *ex = [DS3Exploits shared];
     __weak typeof(self) weakSelf = self;
 
-    y = [self addSection:@"VÀNG TRẬN — Adventure Mode 3/24 (cmd 108)" y:y];
-    _liveLabel = [[UILabel alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 16)];
-    _liveLabel.font = [UIFont systemFontOfSize:10.0];
-    _liveLabel.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
-    [_content addSubview:_liveLabel];
-    y += 20;
-
-    y = [self addToggle:@"Bật override vàng" value:c.goldOverrideOn setter:^(BOOL on) {
-        c.goldOverrideOn = on;
-        if (on) [[DS3Exploits shared] applyOnce];
-    } y:y];
-
+    y = [self addSection:@"VÀNG — map Adventure (cmd 108)" y:y];
+    y = [self addToggle:@"Bật override vàng" value:c.goldOverrideOn setter:^(BOOL on) { c.goldOverrideOn = on; } y:y];
     y = [self addSlider:@"Vàng mỗi trận" min:1000 max:20000 value:(double)c.goldTarget step:250
                  setter:^(double v) { c.goldTarget = (int64_t)v; } y:y];
-
     y = [self addButtonRow:@[@"8.000", @"10.000", @"12.000", @"20.000"]
                      colors:@[[UIColor colorWithRed:0.16 green:0.45 blue:0.28 alpha:1.0],
                               [UIColor colorWithRed:0.42 green:0.34 blue:0.12 alpha:1.0],
@@ -568,16 +514,14 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                               ^{ [DS3Config shared].goldTarget = 20000; [weakSelf rebuildTabContent]; }]
                           y:y];
 
-    y = [self addSection:@"TỰ DÒ TRẦN (auto-calibrate)" y:y];
-    y = [self addToggle:@"Bật tự dò (mỗi trận +bước)" value:c.autoCalOn setter:^(BOOL on) {
+    y = [self addSection:@"TỰ DÒ TRẦN" y:y];
+    y = [self addToggle:@"Tự dò (mỗi trận +bước)" value:c.autoCalOn setter:^(BOOL on) {
         c.autoCalOn = on;
-        if (on) { c.goldOverrideOn = YES; }
+        if (on) c.goldOverrideOn = YES;
     } y:y];
-    y = [self addSlider:@"Bước tăng" min:50 max:1000 value:(double)c.autoCalStep step:50
-                 setter:^(double v) { c.autoCalStep = (NSInteger)v; } y:y];
-    y = [self addSlider:@"Trần tối đa" min:1000 max:50000 value:(double)c.autoCalMax step:500
-                 setter:^(double v) { c.autoCalMax = (int64_t)v; } y:y];
-    y = [self addNote:@"Auto: thắng trận → nếu money Δ >= target thì +bước; nếu bị nuốt (Δ=0) thì khoá trần đã học và tự tắt. Trần lưu theo stage." y:y];
+    y = [self addSlider:@"Bước tăng" min:50 max:1000 value:(double)c.autoCalStep step:50 setter:^(double v) { c.autoCalStep = (NSInteger)v; } y:y];
+    y = [self addSlider:@"Trần tối đa" min:1000 max:50000 value:(double)c.autoCalMax step:500 setter:^(double v) { c.autoCalMax = (int64_t)v; } y:y];
+    y = [self addNote:@"Thắng → Δ>=target thì +bước. Bị nuốt → khoá trần đã học, tự tắt. Trần lưu theo stage." y:y];
 
     y = [self addSection:@"TRẦN ĐÃ HỌC" y:y];
     y = [self addTextBlock:[ex stageCapsText] height:76 y:y];
@@ -586,225 +530,42 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                     actions:@[^{ [[DS3Config shared] clearCaps]; [weakSelf rebuildTabContent]; },
                               ^{ [UIPasteboard generalPasteboard].string = [[[DS3Exploits shared] history] componentsJoinedByString:@"\n"]; }]
                           y:y];
-    y = [self addTextBlock:[[ex history] componentsJoinedByString:@"\n"] height:86 y:y];
+    y = [self addTextBlock:[[ex history] componentsJoinedByString:@"\n"] height:96 y:y];
 
-    y = [self addSection:@"PLAYTIME & AUTO" y:y];
+    y = [self addSection:@"PLAYTIME" y:y];
     y = [self addToggle:@"Playtime boost" value:c.playtimeBoostOn setter:^(BOOL on) { c.playtimeBoostOn = on; } y:y];
     y = [self addSlider:@"Playtime ×" min:1 max:10 value:c.playtimeMult step:1 setter:^(double v) { c.playtimeMult = v; } y:y];
-    y = [self addToggle:@"Auto-kill tower" value:c.autoKillTower setter:^(BOOL on) { c.autoKillTower = on; } y:y];
-    y = [self addSlider:@"Auto-kill sau (giây)" min:1 max:60 value:(c.autoKillDelayTicks / 10.0) step:1
-                 setter:^(double v) { c.autoKillDelayTicks = (NSInteger)v * 10; } y:y];
-    y = [self addToggle:@"Auto heal quân" value:c.autoHealAllies setter:^(BOOL on) { c.autoHealAllies = on; } y:y];
-
-    y = [self addSection:@"BƠM NGAY" y:y];
     y = [self addButtonRow:@[@"Bơm vàng", @"Đọc bonus", @"Đọc earned"]
                      colors:@[[UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0],
                               [UIColor darkGrayColor], [UIColor darkGrayColor]]
-                    actions:@[^{
-                                 NSString *msg = [[DS3Exploits shared] injectGoldNow:[DS3Config shared].goldTarget];
-                                 CW3LogInfo(@"DS3", @"%@", msg);
-                               },
+                    actions:@[^{ [[DS3Exploits shared] injectGoldNow:[DS3Config shared].goldTarget]; },
                               ^{ CW3LogInfo(@"DS3", @"bonus=%lld", (long long)[[CW3Hooks shared] ds3ReadAdventureBonus]); },
                               ^{ CW3LogInfo(@"DS3", @"earned=%lld", (long long)[[CW3Hooks shared] ds3ReadAdventureEarned]); }]
                           y:y];
     return y;
 }
 
-- (CGFloat)buildDropsTab:(CGFloat)y {
+- (CGFloat)buildCrystalTab:(CGFloat)y {
     DS3Config *c = [DS3Config shared];
-    y = [self addSection:@"DROP / CRYSTAL (Mode 23 & 33)" y:y];
-    y = [self addNote:@"Mode 23: slot 0..3 (slot 1 = crystal xanh). Mode 33: slot 0,2,3,4 (slot 4 = mảnh Gunner). Crystal tím server-side, không bơm được." y:y];
-    y = [self addToggle:@"Bật override drop" value:c.dropOverrideOn setter:^(BOOL on) { c.dropOverrideOn = on; } y:y];
+    y = [self addSection:@"CRYSTAL XANH — Mode 23 (cmd 102)" y:y];
+    y = [self addNote:@"Chỉ Mode 23 gửi crystal lên server (Drops[1]). Crystal tím là server giữ, client không có field nào gửi lên." y:y];
+    y = [self addToggle:@"Bật override crystal" value:c.dropOverrideOn setter:^(BOOL on) { c.dropOverrideOn = on; } y:y];
+    y = [self addToggle:@"Tự tăng crystal (x2 mỗi lần ăn)" value:c.dropAutoOn setter:^(BOOL on) { c.dropAutoOn = on; } y:y];
+
+    y = [self addSection:@"SLOT 1 — CRYSTAL" y:y];
+    y = [self addToggle:@"Bật slot 1" value:c.slotCrystal setter:^(BOOL on) { c.slotCrystal = on; } y:y];
+    y = [self addSlider:@"Số crystal mỗi trận" min:0 max:500 value:(double)c.dropAmount1 step:1 setter:^(double v) { c.dropAmount1 = (NSInteger)v; } y:y];
 
     y = [self addSection:@"SLOT 0 — GOLD BOX (×100)" y:y];
     y = [self addToggle:@"Bật slot 0" value:c.slotGoldBox setter:^(BOOL on) { c.slotGoldBox = on; } y:y];
-    y = [self addSlider:@"Số lượng slot 0" min:0 max:500 value:(double)c.dropAmount0 step:1 setter:^(double v) { c.dropAmount0 = (NSInteger)v; } y:y];
-
-    y = [self addSection:@"SLOT 1 — CRYSTAL (Mode 23)" y:y];
-    y = [self addToggle:@"Bật slot 1" value:c.slotCrystal setter:^(BOOL on) { c.slotCrystal = on; } y:y];
-    y = [self addSlider:@"Số lượng slot 1" min:0 max:500 value:(double)c.dropAmount1 step:1 setter:^(double v) { c.dropAmount1 = (NSInteger)v; } y:y];
-
-    y = [self addSection:@"SLOT 2 — DROP #3" y:y];
-    y = [self addToggle:@"Bật slot 2" value:c.slotDrop3 setter:^(BOOL on) { c.slotDrop3 = on; } y:y];
-    y = [self addSlider:@"Số lượng slot 2" min:0 max:500 value:(double)c.dropAmount2 step:1 setter:^(double v) { c.dropAmount2 = (NSInteger)v; } y:y];
-
-    y = [self addSection:@"SLOT 3 — DROP #4" y:y];
-    y = [self addToggle:@"Bật slot 3" value:c.slotDrop4 setter:^(BOOL on) { c.slotDrop4 = on; } y:y];
-    y = [self addSlider:@"Số lượng slot 3" min:0 max:500 value:(double)c.dropAmount3 step:1 setter:^(double v) { c.dropAmount3 = (NSInteger)v; } y:y];
+    y = [self addSlider:@"Số gold box" min:0 max:500 value:(double)c.dropAmount0 step:1 setter:^(double v) { c.dropAmount0 = (NSInteger)v; } y:y];
 
     y = [self addSection:@"SLOT 4 — MẢNH GUNNER (Mode 33)" y:y];
     y = [self addToggle:@"Bật slot 4" value:c.slotGunnerPiece setter:^(BOOL on) { c.slotGunnerPiece = on; } y:y];
-    y = [self addSlider:@"Số lượng slot 4" min:0 max:500 value:(double)c.dropAmount4 step:1 setter:^(double v) { c.dropAmount4 = (NSInteger)v; } y:y];
+    y = [self addSlider:@"Số mảnh" min:0 max:500 value:(double)c.dropAmount4 step:1 setter:^(double v) { c.dropAmount4 = (NSInteger)v; } y:y];
 
     y = [self addButton:@"Bơm loot ngay (trận này)" color:[UIColor colorWithRed:0.30 green:0.20 blue:0.55 alpha:1.0]
-                 action:^{
-        NSString *msg = [[DS3Exploits shared] injectDropsNow];
-        CW3LogInfo(@"DS3", @"%@", msg);
-    } y:y];
-    return y;
-}
-
-- (CGFloat)buildCombatTab:(CGFloat)y {
-    CW3Config *c = [CW3Config shared];
-    y = [self addSection:@"COMBAT" y:y];
-    y = [self addSlider:@"Damage Mult" min:1 max:100 value:c.damageMultiplier step:0.5 setter:^(double v) { c.damageMultiplier = (float)v; } y:y];
-    y = [self addSlider:@"Ally HP Mult" min:1 max:500 value:c.hpMultiplier step:1 setter:^(double v) { c.hpMultiplier = (float)v; } y:y];
-    y = [self addSlider:@"Attack Speed" min:1 max:50 value:c.attackSpeedMult step:0.5 setter:^(double v) { c.attackSpeedMult = (float)v; } y:y];
-    y = [self addSlider:@"Move Speed" min:1 max:5 value:c.moveSpeedMult step:0.1 setter:^(double v) { c.moveSpeedMult = (float)v; } y:y];
-    y = [self addToggle:@"Kill Aura" value:c.killAura setter:^(BOOL on) { c.killAura = on; } y:y];
-    y = [self addToggle:@"1-Hit Kill" value:c.oneHitKill setter:^(BOOL on) { c.oneHitKill = on; } y:y];
-    y = [self addToggle:@"God Mode" value:c.towerGodMode setter:^(BOOL on) { c.towerGodMode = on; } y:y];
-    y = [self addToggle:@"Enemy 1 DMG" value:c.enemyZeroAtk setter:^(BOOL on) { c.enemyZeroAtk = on; } y:y];
-    y = [self addToggle:@"Freeze quái" value:c.enemyFreeze setter:^(BOOL on) { c.enemyFreeze = on; } y:y];
-    y = [self addToggle:@"Xoá đạn quái" value:c.deleteEnemyProj setter:^(BOOL on) { c.deleteEnemyProj = on; } y:y];
-    y = [self addToggle:@"Anti Freeze (miễn CC)" value:c.antiFreeze setter:^(BOOL on) { c.antiFreeze = on; } y:y];
-    y = [self addToggle:@"Always Unit Ult" value:c.alwaysUnitUlt setter:^(BOOL on) { c.alwaysUnitUlt = on; } y:y];
-    y = [self addToggle:@"Mega Knockback" value:c.megaKnockback setter:^(BOOL on) { c.megaKnockback = on; } y:y];
-    y = [self addToggle:@"Super Armor" value:c.superArmor setter:^(BOOL on) { c.superArmor = on; } y:y];
-    y = [self addToggle:@"No Cooldown (Hero/Gunner)" value:c.noCooldown setter:^(BOOL on) { c.noCooldown = on; } y:y];
-    y = [self addToggle:@"Auto Cast Skills" value:c.autoCastSkills setter:^(BOOL on) { c.autoCastSkills = on; } y:y];
-    return y;
-}
-
-- (CGFloat)buildTurretTab:(CGFloat)y {
-    CW3Config *c = [CW3Config shared];
-    y = [self addSection:@"TURRET & STORM" y:y];
-    y = [self addSlider:@"Turret DMG Mult" min:1 max:50 value:c.turretDmgMult step:0.5 setter:^(double v) { c.turretDmgMult = (float)v; } y:y];
-    y = [self addToggle:@"Turret Auto Aim" value:c.turretAutoAim setter:^(BOOL on) { c.turretAutoAim = on; } y:y];
-    y = [self addToggle:@"Turret Auto Fire" value:c.turretAutoFire setter:^(BOOL on) { c.turretAutoFire = on; } y:y];
-    y = [self addToggle:@"Turret Rapid Fire" value:c.turretRapidFire setter:^(BOOL on) { c.turretRapidFire = on; } y:y];
-    y = [self addToggle:@"Turret Multi-Shot" value:c.turretMultiShot setter:^(BOOL on) { c.turretMultiShot = on; } y:y];
-    y = [self addToggle:@"Infinite Arrows" value:c.infiniteArrows setter:^(BOOL on) { c.infiniteArrows = on; } y:y];
-    y = [self addToggle:@"Tắt turret quái" value:c.disableEnemyTurret setter:^(BOOL on) { c.disableEnemyTurret = on; } y:y];
-    y = [self addToggle:@"Storm vĩnh viễn" value:c.permSpecStorm setter:^(BOOL on) { c.permSpecStorm = on; } y:y];
-    y = [self addButtonRow:@[@"Meteor", @"Lightning+Ice", @"Apocalypse"]
-                     colors:@[[UIColor brownColor], [UIColor colorWithRed:0.20 green:0.32 blue:0.55 alpha:1.0], [UIColor purpleColor]]
-                    actions:@[^{ [[DS3Exploits shared] stormPreset:0]; },
-                              ^{ [[DS3Exploits shared] stormPreset:1]; },
-                              ^{ [[DS3Exploits shared] stormPreset:2]; }]
-                          y:y];
-    return y;
-}
-
-- (CGFloat)buildArmyTab:(CGFloat)y {
-    CW3Config *c = [CW3Config shared];
-    y = [self addSection:@"MANA & SPAWN" y:y];
-    y = [self addToggle:@"Free Mana Spawn" value:c.freeManaSpawn setter:^(BOOL on) { c.freeManaSpawn = on; } y:y];
-    y = [self addToggle:@"Zero Mana Cost" value:c.zeroManaCost setter:^(BOOL on) { c.zeroManaCost = on; } y:y];
-    y = [self addToggle:@"Khoá mana quái" value:c.lockEnemyMana setter:^(BOOL on) { c.lockEnemyMana = on; } y:y];
-    y = [self addToggle:@"No Unit Cooldown" value:c.noUnitCooldown setter:^(BOOL on) { c.noUnitCooldown = on; } y:y];
-    y = [self addToggle:@"Double Spawn (x2)" value:c.doubleSpawn setter:^(BOOL on) { c.doubleSpawn = on; } y:y];
-    y = [self addToggle:@"Spawn Shield" value:c.spawnShield setter:^(BOOL on) { c.spawnShield = on; } y:y];
-    y = [self addToggle:@"Bỏ giới hạn 200 quân" value:c.noUnitLimit setter:^(BOOL on) { c.noUnitLimit = on; } y:y];
-    y = [self addToggle:@"Auto Spam quân" value:c.autoSpamUnits setter:^(BOOL on) { c.autoSpamUnits = on; } y:y];
-    y = [self addToggle:@"Full Aura" value:c.allCombatAuras setter:^(BOOL on) { c.allCombatAuras = on; } y:y];
-    y = [self addToggle:@"Enemy Curse Aura" value:c.enemyCurseAura setter:^(BOOL on) { c.enemyCurseAura = on; } y:y];
-    y = [self addToggle:@"Seal Enemy Spawn" value:c.sealEnemySpawn setter:^(BOOL on) { c.sealEnemySpawn = on; } y:y];
-    y = [self addToggle:@"Perm Skill Buffs" value:c.permSkillBuffs setter:^(BOOL on) { c.permSkillBuffs = on; } y:y];
-
-    y = [self addSection:@"DECK & 7★" y:y];
-    y = [self addToggle:@"Max Level (30)" value:c.unitMaxLevel setter:^(BOOL on) { c.unitMaxLevel = on; } y:y];
-    y = [self addToggle:@"Max Enchant (+20)" value:c.unitMaxEnchant setter:^(BOOL on) { c.unitMaxEnchant = on; } y:y];
-    y = [self addToggle:@"Max Giant (Tier 5)" value:c.unitMaxGiant setter:^(BOOL on) { c.unitMaxGiant = on; } y:y];
-    y = [self addToggle:@"Max Pet" value:c.unitMaxPet setter:^(BOOL on) { c.unitMaxPet = on; } y:y];
-    y = [self addToggle:@"Swap 7★ Unit" value:c.swap7StarUnit setter:^(BOOL on) { c.swap7StarUnit = on; } y:y];
-    y = [self addButtonRow:@[@"7★ trước", @"7★ sau"]
-                     colors:@[[UIColor darkGrayColor], [UIColor darkGrayColor]]
-                    actions:@[^{ [[DS3Exploits shared] step7Star:-1]; },
-                              ^{ [[DS3Exploits shared] step7Star:1]; }]
-                          y:y];
-    y = [self addSection:@"SLOT DECK (0 = tất cả, 1..7)" y:y];
-    y = [self addSlider:@"Slot áp buff/swap" min:0 max:7 value:(double)c.targetDeckSlot step:1
-                 setter:^(double v) { c.targetDeckSlot = (NSInteger)v; } y:y];
-    y = [self addButton:@"Heal toàn bộ quân" color:[UIColor colorWithRed:0.18 green:0.42 blue:0.30 alpha:1.0]
-                 action:^{ [[DS3Exploits shared] healAllies]; } y:y];
-    return y;
-}
-
-- (CGFloat)buildWorldTab:(CGFloat)y {
-    CW3Config *c = [CW3Config shared];
-    y = [self addSection:@"WORLD" y:y];
-    y = [self addSlider:@"Game Speed" min:1 max:20 value:c.gameSpeed step:0.5 setter:^(double v) { c.gameSpeed = (float)v; } y:y];
-    y = [self addSlider:@"Camera Zoom" min:0.6 max:1.6 value:c.cameraZoom step:0.1 setter:^(double v) { c.cameraZoom = (float)v; } y:y];
-    y = [self addSlider:@"Ally Visual Scale" min:1 max:3 value:c.allyVisualScale step:0.1 setter:^(double v) { c.allyVisualScale = (float)v; } y:y];
-    y = [self addToggle:@"Skip Animation" value:c.skipAnimation setter:^(BOOL on) { c.skipAnimation = on; } y:y];
-    y = [self addToggle:@"Mini Enemies" value:c.miniEnemies setter:^(BOOL on) { c.miniEnemies = on; } y:y];
-    y = [self addToggle:@"Auto Win Farm" value:c.autoWinFarm setter:^(BOOL on) { c.autoWinFarm = on; } y:y];
-    y = [self addToggle:@"Verbose Net Log" value:c.verboseNetLog setter:^(BOOL on) { c.verboseNetLog = on; } y:y];
-    y = [self addButtonRow:@[@"FPS 30", @"FPS 60", @"FPS 120"]
-                     colors:@[[UIColor darkGrayColor], [UIColor darkGrayColor], [UIColor darkGrayColor]]
-                    actions:@[^{ c.targetFps = 0; }, ^{ c.targetFps = 60; }, ^{ c.targetFps = 120; }]
-                          y:y];
-    y = [self addButton:@"Reset camera zoom" color:[UIColor darkGrayColor]
-                 action:^{ [[DS3Exploits shared] resetCameraZoom]; } y:y];
-    return y;
-}
-
-- (CGFloat)buildBattleTab:(CGFloat)y {
-    DS3Config *c = [DS3Config shared];
-    __weak typeof(self) weakSelf = self;
-
-    y = [self addSection:@"BATTLE — live actions" y:y];
-    _liveLabel = [[UILabel alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 16)];
-    _liveLabel.font = [UIFont systemFontOfSize:10.0];
-    _liveLabel.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];
-    [_content addSubview:_liveLabel];
-    y += 22;
-
-    y = [self addButtonRow:@[@"Instant Win", @"Heal", @"Push"]
-                     colors:@[[UIColor colorWithRed:0.52 green:0.20 blue:0.20 alpha:1.0],
-                              [UIColor colorWithRed:0.18 green:0.42 blue:0.30 alpha:1.0],
-                              [UIColor colorWithRed:0.24 green:0.30 blue:0.55 alpha:1.0]]
-                    actions:@[^{ [[DS3Exploits shared] instantWin]; },
-                              ^{ [[DS3Exploits shared] healAllies]; },
-                              ^{ [[DS3Exploits shared] pushEnemiesBack]; }]
-                          y:y];
-    y = [self addButtonRow:@[@"Pull", @"7★ trước", @"7★ sau"]
-                     colors:@[[UIColor colorWithRed:0.24 green:0.30 blue:0.55 alpha:1.0],
-                              [UIColor darkGrayColor], [UIColor darkGrayColor]]
-                    actions:@[^{ [[DS3Exploits shared] pullEnemiesFront]; },
-                              ^{ [[DS3Exploits shared] step7Star:-1]; },
-                              ^{ [[DS3Exploits shared] step7Star:1]; }]
-                          y:y];
-
-    y = [self addSection:@"SCORE — Mode 23 / 39 / 41" y:y];
-    y = [self addToggle:@"Bật score" value:c.scoreOn setter:^(BOOL on) { c.scoreOn = on; } y:y];
-    y = [self addSlider:@"Score (×10 triệu)" min:0 max:999 value:(c.scoreTarget / 10000000.0) step:1
-                 setter:^(double v) { c.scoreTarget = (int64_t)v * 10000000LL; } y:y];
-    y = [self addButtonRow:@[@"100M", @"1B", @"9.99B"]
-                     colors:@[[UIColor darkGrayColor], [UIColor darkGrayColor], [UIColor darkGrayColor]]
-                    actions:@[^{ c.scoreTarget = 100000000LL; [weakSelf rebuildTabContent]; },
-                              ^{ c.scoreTarget = 1000000000LL; [weakSelf rebuildTabContent]; },
-                              ^{ c.scoreTarget = 9990000000LL; [weakSelf rebuildTabContent]; }]
-                          y:y];
-    y = [self addButton:@"Áp score ngay" color:[UIColor colorWithRed:0.30 green:0.20 blue:0.55 alpha:1.0]
-                 action:^{ [[DS3Exploits shared] applyScoreNow]; } y:y];
-
-    y = [self addSection:@"GUNNER (Mode 33)" y:y];
-    y = [self addToggle:@"Bật kill count" value:c.gunnerKillsOn setter:^(BOOL on) { c.gunnerKillsOn = on; } y:y];
-    y = [self addSlider:@"Kill count" min:0 max:99999 value:(double)c.gunnerKills step:1
-                 setter:^(double v) { c.gunnerKills = (NSInteger)v; } y:y];
-    y = [self addButton:@"Áp kill count ngay" color:[UIColor darkGrayColor] action:^{ [[DS3Exploits shared] applyGunnerKillsNow]; } y:y];
-
-    y = [self addSection:@"TOWER 132" y:y];
-    y = [self addToggle:@"Bật floor" value:c.towerFloorOn setter:^(BOOL on) { c.towerFloorOn = on; } y:y];
-    y = [self addSlider:@"Floor" min:0 max:100000 value:(double)c.towerFloor step:100
-                 setter:^(double v) { c.towerFloor = (NSInteger)v; } y:y];
-    y = [self addButton:@"Áp floor ngay" color:[UIColor darkGrayColor] action:^{ [[DS3Exploits shared] applyTowerFloorNow]; } y:y];
-
-    y = [self addSection:@"THỬ NGHIỆM (rủi ro)" y:y];
-    y = [self addToggle:@"cmd108 slot6 (GS+0x233154)" value:c.slot6On setter:^(BOOL on) { c.slot6On = on; } y:y];
-    y = [self addSlider:@"slot6 value" min:0 max:64 value:(double)c.slot6Value step:1
-                 setter:^(double v) { c.slot6Value = (NSInteger)v; } y:y];
-    y = [self addToggle:@"cmd108 slot9 (GS+0x24479C)" value:c.slot9On setter:^(BOOL on) { c.slot9On = on; } y:y];
-    y = [self addSlider:@"slot9 value" min:0 max:64 value:(double)c.slot9Value step:1
-                 setter:^(double v) { c.slot9Value = (NSInteger)v; } y:y];
-    y = [self addToggle:@"Raid record stg_seq (cmd 222)" value:c.raidSeqOn setter:^(BOOL on) { c.raidSeqOn = on; } y:y];
-    y = [self addSlider:@"Raid seq (×1 triệu)" min:0 max:9999 value:(c.raidSeqValue / 1000000.0) step:1
-                 setter:^(double v) { c.raidSeqValue = (int64_t)v * 1000000LL; } y:y];
-    y = [self addButton:@"Áp raid seq ngay" color:[UIColor colorWithRed:0.35 green:0.20 blue:0.20 alpha:1.0]
-                 action:^{ [[DS3Exploits shared] applyRaidSeqNow]; } y:y];
-    y = [self addNote:@"Các mục trên ghi thẳng vào bộ nhớ trận đang mở, chưa xác minh server chấp nhận. Bật cái nào chịu rủi ro mất reward trận đó." y:y];
+                 action:^{ [[DS3Exploits shared] injectDropsNow]; } y:y];
     return y;
 }
 
@@ -812,12 +573,12 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     DS3Config *c = [DS3Config shared];
     __weak typeof(self) weakSelf = self;
 
-    y = [self addSection:@"NET / SERVER LOG (live)" y:y];
-    y = [self addToggle:@"Bắt log server (ring)" value:c.netRingOn setter:^(BOOL on) { c.netRingOn = on; } y:y];
+    y = [self addSection:@"LOG SERVER (live)" y:y];
+    y = [self addToggle:@"Bắt log" value:c.netRingOn setter:^(BOOL on) { c.netRingOn = on; } y:y];
     y = [self addToggle:@"Log money Δ" value:c.logMoneyDelta setter:^(BOOL on) { c.logMoneyDelta = on; } y:y];
-    y = [self addToggle:@"Auto-copy [NET][SVR] sau trận" value:c.autoCopySvr setter:^(BOOL on) { c.autoCopySvr = on; } y:y];
+    y = [self addToggle:@"Auto-copy sau trận" value:c.autoCopySvr setter:^(BOOL on) { c.autoCopySvr = on; } y:y];
 
-    _netView = [[UITextView alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 220)];
+    _netView = [[UITextView alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 260)];
     _netView.editable = NO;
     _netView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.45];
     _netView.textColor = [UIColor colorWithRed:0.65 green:0.90 blue:0.70 alpha:1.0];
@@ -826,36 +587,28 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     _netView.layer.cornerRadius = 8;
     _netView.text = [[[DS3Exploits shared] netLines] componentsJoinedByString:@"\n"];
     [_content addSubview:_netView];
-    y += 228;
+    y += 268;
 
-    y = [self addSection:@"PACKET / BURST (thử nghiệm)" y:y];
-    y = [self addTextBlock:[[DS3Exploits shared] capturedPacketHex] height:44 y:y];
-    y = [self addToggle:@"Burst replay sau trận" value:c.burstOn setter:^(BOOL on) { c.burstOn = on; } y:y];
-    y = [self addSlider:@"Số lần replay" min:1 max:10 value:(double)c.burstCount step:1
-                 setter:^(double v) { c.burstCount = (NSInteger)v; } y:y];
-    y = [self addSlider:@"Giãn cách (ms)" min:300 max:5000 value:(double)c.burstIntervalMs step:100
-                 setter:^(double v) { c.burstIntervalMs = (NSInteger)v; } y:y];
-    y = [self addButtonRow:@[@"Replay 1 lần", @"Refresh", @"Clear"]
-                     colors:@[[UIColor colorWithRed:0.40 green:0.20 blue:0.20 alpha:1.0],
-                              [UIColor darkGrayColor], [UIColor darkGrayColor]]
-                    actions:@[^{ [[DS3Exploits shared] replayCapturedPacket]; },
-                              ^{ [weakSelf refreshIfVisible]; },
-                              ^{ [[DS3Exploits shared] clearNetLines]; }]
+    y = [self addButtonRow:@[@"Refresh", @"Clear", @"Copy log"]
+                     colors:@[[UIColor darkGrayColor], [UIColor darkGrayColor], [UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0]]
+                    actions:@[^{ [weakSelf refreshIfVisible]; },
+                              ^{ [[DS3Exploits shared] clearNetLines]; },
+                              ^{ [UIPasteboard generalPasteboard].string = [[[DS3Exploits shared] netLines] componentsJoinedByString:@"\n"]; }]
                           y:y];
 
-    y = [self addSection:@"CONFIG" y:y];
-    y = [self addButtonRow:@[@"Export", @"Import", @"Copy NET"]
-                     colors:@[[UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0],
+    y = [self addSection:@"PACKET" y:y];
+    y = [self addTextBlock:[[DS3Exploits shared] capturedPacketHex] height:44 y:y];
+    y = [self addButtonRow:@[@"Replay", @"Export cfg", @"Import cfg"]
+                     colors:@[[UIColor colorWithRed:0.40 green:0.20 blue:0.20 alpha:1.0],
                               [UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0],
-                              [UIColor darkGrayColor]]
-                    actions:@[^{ [UIPasteboard generalPasteboard].string = [[DS3Config shared] exportJSON]; },
+                              [UIColor colorWithRed:0.24 green:0.30 blue:0.62 alpha:1.0]]
+                    actions:@[^{ [[DS3Exploits shared] replayCapturedPacket]; },
+                              ^{ [UIPasteboard generalPasteboard].string = [[DS3Config shared] exportJSON]; },
                               ^{
                                   NSString *clip = [UIPasteboard generalPasteboard].string;
-                                  BOOL ok = [[DS3Config shared] importJSON:clip ?: @""];
-                                  CW3LogInfo(@"DS3", @"import=%@", ok ? @"OK" : @"FAIL");
+                                  [[DS3Config shared] importJSON:clip ?: @""];
                                   [weakSelf rebuildTabContent];
-                              },
-                              ^{ [UIPasteboard generalPasteboard].string = [[[DS3Exploits shared] netLines] componentsJoinedByString:@"\n"]; }]
+                              }]
                           y:y];
     return y;
 }

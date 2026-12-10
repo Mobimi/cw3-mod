@@ -37,14 +37,18 @@
 
     // 1. Draggable floating pill button
     UIButton *pill = [UIButton buttonWithType:UIButtonTypeCustom];
-    pill.frame = CGRectMake(16, 48, 62, 30);
-    pill.backgroundColor = [UIColor colorWithRed:0.08 green:0.10 blue:0.16 alpha:0.94];
-    pill.layer.cornerRadius = 15;
+    pill.frame = CGRectMake(16, 48, 64, 32);
+    pill.backgroundColor = [UIColor colorWithRed:0.30 green:0.16 blue:0.55 alpha:0.96];
+    pill.layer.cornerRadius = 16;
     pill.layer.borderWidth = 1.4;
-    pill.layer.borderColor = [UIColor colorWithRed:0.25 green:0.80 blue:1.0 alpha:0.95].CGColor;
-    [pill setTitle:@"CW3 v3" forState:UIControlStateNormal];
+    pill.layer.borderColor = [UIColor colorWithRed:0.62 green:0.48 blue:1.0 alpha:0.95].CGColor;
+    pill.layer.shadowColor = [UIColor colorWithRed:0.45 green:0.25 blue:0.95 alpha:1.0].CGColor;
+    pill.layer.shadowOpacity = 0.55;
+    pill.layer.shadowRadius = 8;
+    pill.layer.shadowOffset = CGSizeMake(0, 2);
+    [pill setTitle:@"CW3" forState:UIControlStateNormal];
     [pill setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    pill.titleLabel.font = [UIFont boldSystemFontOfSize:11];
+    pill.titleLabel.font = [UIFont boldSystemFontOfSize:13];
     [pill addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
 
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePillPan:)];
@@ -71,20 +75,24 @@
 
     // 2. Main overlay panel
     CGSize scr = window.bounds.size;
-    CGFloat pw = MIN(380.0, scr.width - 24.0);
-    CGFloat ph = MIN(340.0, scr.height - 36.0);
+    CGFloat pw = MIN(410.0, scr.width - 20.0);
+    CGFloat ph = MIN(470.0, scr.height - 30.0);
     UIView *panel = [[UIView alloc] initWithFrame:CGRectMake((scr.width - pw) * 0.5, (scr.height - ph) * 0.5, pw, ph)];
-    panel.backgroundColor = [UIColor colorWithRed:0.06 green:0.07 blue:0.11 alpha:0.96];
-    panel.layer.cornerRadius = 14;
-    panel.layer.borderWidth = 1.0;
-    panel.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
+    panel.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.115 alpha:0.97];
+    panel.layer.cornerRadius = 18;
+    panel.layer.borderWidth = 1.2;
+    panel.layer.borderColor = [UIColor colorWithRed:0.48 green:0.36 blue:0.95 alpha:0.55].CGColor;
+    panel.layer.shadowColor = [UIColor blackColor].CGColor;
+    panel.layer.shadowOpacity = 0.55;
+    panel.layer.shadowRadius = 18;
+    panel.layer.shadowOffset = CGSizeMake(0, 6);
     panel.hidden = YES;
 
     // Header
-    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(12, 8, pw - 56, 22)];
-    title.text = @"CW3Client v3.0 ULTIMATE";
-    title.textColor = [UIColor colorWithRed:0.42 green:0.86 blue:1.0 alpha:1.0];
-    title.font = [UIFont boldSystemFontOfSize:14];
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(14, 8, pw - 56, 24)];
+    title.text = @"CW3 MOD";
+    title.textColor = [UIColor colorWithRed:0.72 green:0.62 blue:1.0 alpha:1.0];
+    title.font = [UIFont boldSystemFontOfSize:16];
     [panel addSubview:title];
 
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -99,7 +107,16 @@
     tabs.frame = CGRectMake(6, 34, pw - 12, 28);
     tabs.apportionsSegmentWidthsByContent = YES;
     tabs.selectedSegmentIndex = 0;
-    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:10]} forState:UIControlStateNormal];
+    tabs.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
+    tabs.layer.cornerRadius = 9;
+    tabs.clipsToBounds = YES;
+    if (@available(iOS 13.0, *)) tabs.selectedSegmentTintColor = [UIColor colorWithRed:0.42 green:0.30 blue:0.82 alpha:1.0];
+    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:10],
+                                   NSForegroundColorAttributeName: [UIColor colorWithWhite:0.85 alpha:1.0]}
+                        forState:UIControlStateNormal];
+    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:10],
+                                   NSForegroundColorAttributeName: [UIColor whiteColor]}
+                        forState:UIControlStateSelected];
     [tabs addTarget:self action:@selector(rebuildTabContent) forControlEvents:UIControlEventValueChanged];
     [panel addSubview:tabs];
     self.tabControl = tabs;
@@ -160,55 +177,81 @@
 
 - (CGFloat)addSectionHeader:(NSString *)title y:(CGFloat)y {
     CGFloat w = self.contentScroll.bounds.size.width;
-    UILabel *hdr = [[UILabel alloc] initWithFrame:CGRectMake(4, y + 4, w - 8, 18)];
-    hdr.text = title;
+    UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(4, y + 5, 3.5, 14)];
+    bar.backgroundColor = [UIColor colorWithRed:0.62 green:0.48 blue:1.0 alpha:1.0];
+    bar.layer.cornerRadius = 2;
+    [self.contentScroll addSubview:bar];
+
+    UILabel *hdr = [[UILabel alloc] initWithFrame:CGRectMake(13, y + 3, w - 17, 18)];
+    hdr.text = title.uppercaseString;
     hdr.textColor = [UIColor colorWithRed:0.98 green:0.82 blue:0.42 alpha:1.0];
-    hdr.font = [UIFont boldSystemFontOfSize:11.5];
+    hdr.font = [UIFont boldSystemFontOfSize:11.0];
     [self.contentScroll addSubview:hdr];
-    return y + 24;
+    return y + 26;
 }
 
 - (CGFloat)addToggle:(NSString *)title initial:(BOOL)val y:(CGFloat)y tag:(NSInteger)tag {
     CGFloat w = self.contentScroll.bounds.size.width;
-    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y + 4, w - 62, 24)];
-    lbl.text = title;
-    lbl.textColor = [UIColor colorWithWhite:0.93 alpha:1.0];
-    lbl.font = [UIFont systemFontOfSize:12.5];
-    [self.contentScroll addSubview:lbl];
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(4, y, w - 8, 38)];
+    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+    card.layer.cornerRadius = 9;
+    [self.contentScroll addSubview:card];
 
-    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(w - 54, y, 50, 30)];
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(11, 0, card.bounds.size.width - 66, 38)];
+    lbl.text = title;
+    lbl.textColor = [UIColor colorWithWhite:0.94 alpha:1.0];
+    lbl.font = [UIFont systemFontOfSize:12.5];
+    [card addSubview:lbl];
+
+    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(card.bounds.size.width - 54, 6, 50, 28)];
     sw.on = val;
     sw.tag = tag;
-    sw.transform = CGAffineTransformMakeScale(0.78, 0.78);
+    sw.transform = CGAffineTransformMakeScale(0.72, 0.72);
+    if (@available(iOS 13.0, *)) sw.onTintColor = [UIColor colorWithRed:0.45 green:0.34 blue:0.88 alpha:1.0];
     [sw addTarget:self action:@selector(onToggleChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.contentScroll addSubview:sw];
-    return y + 32;
+    [card addSubview:sw];
+    return y + 42;
 }
 
 - (CGFloat)addSlider:(NSString *)title min:(float)mn max:(float)mx val:(float)val y:(CGFloat)y tag:(NSInteger)tag {
     CGFloat w = self.contentScroll.bounds.size.width;
-    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 17)];
-    lbl.text = [NSString stringWithFormat:@"%@: %.1fx", title, val];
-    lbl.textColor = [UIColor colorWithRed:0.62 green:0.86 blue:1.0 alpha:1.0];
-    lbl.font = [UIFont systemFontOfSize:12];
-    lbl.tag = tag + 1000;
-    [self.contentScroll addSubview:lbl];
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(4, y, w - 8, 52)];
+    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
+    card.layer.cornerRadius = 9;
+    [self.contentScroll addSubview:card];
 
-    UISlider *sl = [[UISlider alloc] initWithFrame:CGRectMake(4, y + 17, w - 8, 22)];
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(11, 5, card.bounds.size.width - 72, 16)];
+    lbl.text = title;
+    lbl.textColor = [UIColor colorWithWhite:0.90 alpha:1.0];
+    lbl.font = [UIFont systemFontOfSize:12];
+    [card addSubview:lbl];
+
+    UILabel *valueLbl = [[UILabel alloc] initWithFrame:CGRectMake(card.bounds.size.width - 64, 5, 56, 16)];
+    valueLbl.text = [NSString stringWithFormat:@"%.1f", val];
+    valueLbl.tag = tag + 1000;
+    valueLbl.textAlignment = NSTextAlignmentRight;
+    valueLbl.textColor = [UIColor colorWithRed:0.62 green:0.86 blue:1.0 alpha:1.0];
+    valueLbl.font = [UIFont boldSystemFontOfSize:11.5];
+    [card addSubview:valueLbl];
+
+    UISlider *sl = [[UISlider alloc] initWithFrame:CGRectMake(9, 22, card.bounds.size.width - 18, 24)];
     sl.minimumValue = mn;
     sl.maximumValue = mx;
     sl.value = val;
     sl.tag = tag;
+    sl.minimumTrackTintColor = [UIColor colorWithRed:0.45 green:0.34 blue:0.88 alpha:1.0];
     [sl addTarget:self action:@selector(onSliderChanged:) forControlEvents:UIControlEventValueChanged];
-    [self.contentScroll addSubview:sl];
-    return y + 43;
+    [card addSubview:sl];
+    return y + 56;
 }
 
 - (UIButton *)makeButton:(NSString *)title frame:(CGRect)frame bg:(UIColor *)bg action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = frame;
     b.backgroundColor = bg;
-    b.layer.cornerRadius = 8;
+    b.layer.cornerRadius = 10;
+    b.layer.borderWidth = 0.8;
+    b.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
     [b setTitle:title forState:UIControlStateNormal];
     [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     b.titleLabel.font = [UIFont boldSystemFontOfSize:11.5];
@@ -758,20 +801,19 @@
 
 - (void)onSliderChanged:(UISlider *)sl {
     CW3Config *c = [CW3Config shared];
-    NSString *name = @"Val";
     switch (sl.tag) {
-        case 1: c.gameSpeed        = sl.value; name = @"Game Speed"; break;
-        case 2: c.damageMultiplier = sl.value; name = @"Damage Mult"; break;
-        case 3: c.hpMultiplier     = sl.value; name = @"Ally HP Mult"; break;
-        case 4: c.moveSpeedMult    = sl.value; name = @"Move Speed Mult"; break;
-        case 5: c.cameraZoom       = sl.value; name = @"Camera Zoom"; break;
-        case 6: c.allyVisualScale  = sl.value; name = @"Ally Giant Scale"; break;
-        case 7: c.attackSpeedMult  = sl.value; name = @"Attack Speed (Unit+Gun)"; break;
-        case 8: c.turretDmgMult    = sl.value; name = @"Turret Arrow DMG Mult"; break;
+        case 1: c.gameSpeed        = sl.value; break;
+        case 2: c.damageMultiplier = sl.value; break;
+        case 3: c.hpMultiplier     = sl.value; break;
+        case 4: c.moveSpeedMult    = sl.value; break;
+        case 5: c.cameraZoom       = sl.value; break;
+        case 6: c.allyVisualScale  = sl.value; break;
+        case 7: c.attackSpeedMult  = sl.value; break;
+        case 8: c.turretDmgMult    = sl.value; break;
     }
     UIView *v = [self.contentScroll viewWithTag:sl.tag + 1000];
     if ([v isKindOfClass:[UILabel class]]) {
-        ((UILabel *)v).text = [NSString stringWithFormat:@"%@: %.1fx", name, sl.value];
+        ((UILabel *)v).text = [NSString stringWithFormat:@"%.1f", sl.value];
     }
     [c save];
 }
