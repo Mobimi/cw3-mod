@@ -160,6 +160,12 @@ static constexpr size_t GS_OFF_RAID_INDEX          = 0x245E18;   // int32 curren
 static constexpr size_t RAID_RECORD_STRIDE         = 0xF0;
 static constexpr size_t RAID_RECORD_OFF_STG_SEQ    = 0x00;       // int64 sent as cmd 222 param[0]
 
+// outbound frame builder/sender (C, not hookable under the no-Substrate rule, but callable):
+//   RVA_FRAME_SEND(int cmd, void *params, int len)  -> frames + obfuscates + CFSocketSendData
+static constexpr uintptr_t RVA_FRAME_SEND        = 0x001A8D48;
+// 1-byte session sequence stamped into every outgoing payload (payload[2] on the wire)
+static constexpr size_t GS_OFF_NET_SEQ           = 0x22965C;
+
 // Last outgoing wire frame. Built by sub_1001A8D48, shipped by CFSocketSendData in
 // sub_1001A8990 (the game does NOT use ClinetConnector::Send - that class is dead code).
 //   +0x00 u32 length of payload      +0x04 payload (cmd int16 LE + params, XOR-obfuscated)

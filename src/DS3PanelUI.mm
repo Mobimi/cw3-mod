@@ -542,6 +542,17 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                               ^{ CW3LogInfo(@"DS3", @"bonus=%lld", (long long)[[CW3Hooks shared] ds3ReadAdventureBonus]); },
                               ^{ CW3LogInfo(@"DS3", @"earned=%lld", (long long)[[CW3Hooks shared] ds3ReadAdventureEarned]); }]
                           y:y];
+
+    y = [self addSection:@"SPAM WIN (gửi lại trận thắng)" y:y];
+    y = [self addNote:@"Gửi lại packet cmd 108 vừa bắt được, cách nhau 0,7s, mỗi lần seq mới + playtime lệch. Xem ví có cộng thêm không." y:y];
+    y = [self addButtonRow:@[@"x3", @"x5", @"x10"]
+                     colors:@[[UIColor colorWithRed:0.30 green:0.22 blue:0.10 alpha:1.0],
+                              [UIColor colorWithRed:0.36 green:0.24 blue:0.10 alpha:1.0],
+                              [UIColor colorWithRed:0.42 green:0.26 blue:0.10 alpha:1.0]]
+                    actions:@[^{ [[DS3Exploits shared] spamWin:3]; },
+                              ^{ [[DS3Exploits shared] spamWin:5]; },
+                              ^{ [[DS3Exploits shared] spamWin:10]; }]
+                          y:y];
     return y;
 }
 
