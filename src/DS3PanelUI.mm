@@ -494,6 +494,13 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         [weakSelf rebuildTabContent];
     } y:y];
 
+    y = [self addToggle:@"Auto-kill CHỈ NGOÀI map (test Siege/Gunner)" value:c.autoKillNonMap
+                setter:^(BOOL on) {
+                    DS3Config *cc = [DS3Config shared];
+                    cc.autoKillNonMap = on;
+                    if (on && cc.autoKillDelayTicks < 200) cc.autoKillDelayTicks = 300;
+                } y:y];
+
     _liveLabel = [[UILabel alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 16)];
     _liveLabel.font = [UIFont systemFontOfSize:10.0];
     _liveLabel.textColor = [UIColor colorWithWhite:0.62 alpha:1.0];

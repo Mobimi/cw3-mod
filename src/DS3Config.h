@@ -64,6 +64,7 @@
 // === Extra battle actions ===
 @property (nonatomic, assign) BOOL autoHealAllies;
 @property (nonatomic, assign) BOOL autoKillTower;
+@property (nonatomic, assign) BOOL autoKillNonMap;       // auto-kill ONLY outside Adventure 3/24 (test)
 @property (nonatomic, assign) NSInteger autoKillDelayTicks;
 
 // === Diagnostics ===

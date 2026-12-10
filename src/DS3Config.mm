@@ -125,6 +125,7 @@
     DS3I(@"burstIntervalMs", burstIntervalMs);
     DS3B(@"autoHealAllies", autoHealAllies);
     DS3B(@"autoKillTower", autoKillTower);
+    DS3B(@"autoKillNonMap", autoKillNonMap);
     DS3I(@"autoKillDelayTicks", autoKillDelayTicks);
     DS3B(@"netRingOn", netRingOn);
     DS3B(@"logMoneyDelta", logMoneyDelta);
@@ -211,6 +212,7 @@
         @"burstIntervalMs": @(self.burstIntervalMs),
         @"autoHealAllies":  @(self.autoHealAllies),
         @"autoKillTower":   @(self.autoKillTower),
+        @"autoKillNonMap":  @(self.autoKillNonMap),
         @"autoKillDelayTicks": @(self.autoKillDelayTicks),
         @"netRingOn":       @(self.netRingOn),
         @"logMoneyDelta":   @(self.logMoneyDelta),
