@@ -45,6 +45,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
     NSMutableArray *_toggleSetters;
     NSMutableArray *_sliderSetters;
+    NSTimer *_saveTimer;
 }
 
 + (instancetype)shared {
@@ -70,7 +71,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     fab.layer.cornerRadius = 10;
     fab.layer.borderWidth = 1.0;
     fab.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
-    [fab addTarget:self action:@selector(openPanel) forControlEvents:UIControlEventTouchUpInside];
+    [fab addTarget:self action:@selector(togglePanelFromFab) forControlEvents:UIControlEventTouchUpInside];
     [fab addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleFabPan:)]];
     [window addSubview:fab];
     _fab = fab;
@@ -196,6 +197,23 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         [b setTitleColor:(on ? [UIColor whiteColor] : [UIColor colorWithWhite:0.85 alpha:1.0])
                 forState:UIControlStateNormal];
     }
+}
+
+- (void)togglePanelFromFab {
+    if (_isOpen) [self closePanel];
+    else [self openPanel];
+}
+
+- (void)scheduleSave {
+    [_saveTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    _saveTimer = [NSTimer scheduledTimerWithTimeInterval:0.6 repeats:NO block:^(NSTimer *t) {
+        [weakSelf flushSave];
+    }];
+}
+
+- (void)flushSave {
+    [[DS3Config shared] save];
 }
 
 - (void)openPanel {
@@ -379,7 +397,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     if (sw.tag < 0 || sw.tag >= (NSInteger)_toggleSetters.count) return;
     void (^setter)(BOOL) = _toggleSetters[sw.tag];
     if (setter) setter(sw.on);
-    [[DS3Config shared] save];
+    [self scheduleSave];
 }
 
 - (void)onSlider:(UISlider *)slider {
@@ -392,11 +410,13 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         void (^setter)(double) = _sliderSetters[slider.tag];
         if (setter) setter(v);
     }
+    [self scheduleSave];
 }
 
 - (void)onButtonTapped:(UIButton *)b {
     void (^action)(void) = objc_getAssociatedObject(b, "ds3.action");
     if (action) action();
+    [self scheduleSave];
 }
 
 #pragma mark - tab content
