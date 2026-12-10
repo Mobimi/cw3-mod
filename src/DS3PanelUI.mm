@@ -547,10 +547,23 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
 - (CGFloat)buildCrystalTab:(CGFloat)y {
     DS3Config *c = [DS3Config shared];
+    __weak typeof(self) weakSelf = self;
     y = [self addSection:@"CRYSTAL XANH — Mode 23 (cmd 102)" y:y];
     y = [self addNote:@"Chỉ Mode 23 gửi crystal lên server (Drops[1]). Crystal tím là server giữ, client không có field nào gửi lên." y:y];
+    y = [self addButton:@"BẬT TEST MODE 23 (5 crystal/trận)" color:[UIColor colorWithRed:0.36 green:0.22 blue:0.62 alpha:1.0]
+                 action:^{
+        DS3Config *cc = [DS3Config shared];
+        cc.dropOverrideOn = YES;
+        cc.slotCrystal = YES;
+        cc.dropAmount1 = 5;
+        cc.dropAutoOn = YES;
+        cc.autoLogOn = YES;
+        cc.netRingOn = YES;
+        [cc save];
+        [weakSelf rebuildTabContent];
+    } y:y];
     y = [self addToggle:@"Bật override crystal" value:c.dropOverrideOn setter:^(BOOL on) { c.dropOverrideOn = on; } y:y];
-    y = [self addToggle:@"Tự tăng crystal (x2 mỗi lần ăn)" value:c.dropAutoOn setter:^(BOOL on) { c.dropAutoOn = on; } y:y];
+    y = [self addToggle:@"Tự dò ngưỡng (ăn thì x2, bị chặn thì giảm)" value:c.dropAutoOn setter:^(BOOL on) { c.dropAutoOn = on; } y:y];
 
     y = [self addSection:@"SLOT 1 — CRYSTAL" y:y];
     y = [self addToggle:@"Bật slot 1" value:c.slotCrystal setter:^(BOOL on) { c.slotCrystal = on; } y:y];
