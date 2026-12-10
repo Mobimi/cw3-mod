@@ -457,6 +457,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
     y = [self addToggle:@"BẬT HẾT (AUTO)" value:c.autoMode setter:^(BOOL on) {
         DS3Config *cc = [DS3Config shared];
+        CW3Config *main = [CW3Config shared];
         cc.autoMode = on;
         if (on) {
             cc.goldOverrideOn = YES;
@@ -474,6 +475,14 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
             cc.burstOn = YES;
             cc.burstCount = 2;
             cc.burstIntervalMs = 1800;
+            // Safety stack only: never kill the tower early (server skips the result screen),
+            // never touch damage/attack speed.
+            cc.autoKillTower = NO;
+            main.towerGodMode = YES;
+            main.antiFreeze = YES;
+            main.enemyZeroAtk = YES;
+            if (main.gameSpeed < 10.0f) main.gameSpeed = 10.0f;
+            main.skipAnimation = YES;
         } else {
             cc.goldOverrideOn = NO;
             cc.autoCalOn = NO;
@@ -516,7 +525,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
     y = [self addSection:@"REPORT (tự tổng hợp)" y:y];
     y = [self addTextBlock:[ex autoReport] height:230 y:y];
-    y = [self addNote:@"AUTO bật sẵn: vàng 8k + tự dò trần, drop Mode 23 tự tăng gấp đôi khi ăn, playtime x4 khi bị nuốt, auto-kill tower 3 giây cho nhanh, heal, burst 2 lần, log tự động." y:y];
+    y = [self addNote:@"AUTO bật sẵn: vàng 8k + tự dò trần, drop Mode 23 tự tăng khi ăn, playtime x4 khi bị nuốt, God Mode + heal để khỏi chết, game speed 10x, burst 2 lần, log tự động. KHÔNG auto-kill trụ và KHÔNG tăng damage để trận kết thúc đúng thứ tự, vẫn có bảng chọn chơi tiếp." y:y];
     y = [self addNote:@"Không cần hiểu tab nào khác. Chỉ dùng tab AUTO." y:y];
     return y;
 }
