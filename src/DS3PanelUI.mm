@@ -2,6 +2,8 @@
 #import <objc/runtime.h>
 #import "DS3Config.h"
 #import "DS3Exploits.h"
+#import "DS3Link.h"
+#import "DS3Macro.h"
 #import "CW3Hooks.h"
 #import "CW3Logger.h"
 
@@ -39,6 +41,8 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     NSMutableArray *_toggleSetters;
     NSMutableArray *_sliderSetters;
     NSTimer *_saveTimer;
+    UILabel *_macroLabel;
+    BOOL _panelDragging;
 }
 
 + (instancetype)shared {
@@ -106,8 +110,9 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 #pragma mark - shell
 
 - (void)buildPanelWithWindow:(UIWindow *)window {
-    CGFloat w = MIN(430.0, window.bounds.size.width - 30.0);
-    CGFloat h = window.bounds.size.height - 66.0;
+    // Compact card: never wider than 320pt, never taller than most of the screen.
+    CGFloat w = MIN(320.0, window.bounds.size.width - 28.0);
+    CGFloat h = MIN(window.bounds.size.height - 90.0, 520.0);
 
     UIView *panel = [[UIView alloc] initWithFrame:CGRectMake(window.bounds.size.width, 33, w, h)];
     panel.backgroundColor = [UIColor colorWithRed:0.045 green:0.055 blue:0.10 alpha:0.97];
@@ -145,6 +150,16 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
     [window addSubview:panel];
     _panel = panel;
+
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePanelPan:)];
+    pan.cancelsTouchesInView = NO;   // keep the buttons/scroll working
+    [panel addGestureRecognizer:pan];
+
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if ([defaults objectForKey:@"ds3_panel_y"]) {
+        CGPoint saved = CGPointMake([defaults doubleForKey:@"ds3_panel_x"], [defaults doubleForKey:@"ds3_panel_y"]);
+        if (saved.y > 0) panel.center = saved;
+    }
 
     [self buildTabBar];
     _tab = DS3TabAuto;
@@ -209,8 +224,11 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     _isAnimating = YES;
     _panel.hidden = NO;
     [self rebuildTabContent];
+    CGFloat y = _panel.center.y;
+    CGFloat x = (_panel.superview.bounds.size.width - _panel.bounds.size.width) * 0.5;
     [UIView animateWithDuration:0.28 animations:^{
-        self->_panel.frame = CGRectMake(15, 33, self->_panel.bounds.size.width, self->_panel.bounds.size.height);
+        self->_panel.frame = CGRectMake(x, y - self->_panel.bounds.size.height * 0.5,
+                                        self->_panel.bounds.size.width, self->_panel.bounds.size.height);
     } completion:^(BOOL finished) {
         self->_isAnimating = NO;
         [self refreshIfVisible];
@@ -221,14 +239,41 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     if (!_isOpen || _isAnimating) return;
     _isAnimating = YES;
     CGFloat offX = _panel.superview.bounds.size.width;
+    CGFloat y = _panel.frame.origin.y;
     [UIView animateWithDuration:0.24 animations:^{
-        self->_panel.frame = CGRectMake(offX, 33, self->_panel.bounds.size.width, self->_panel.bounds.size.height);
+        self->_panel.frame = CGRectMake(offX, y, self->_panel.bounds.size.width, self->_panel.bounds.size.height);
     } completion:^(BOOL finished) {
         self->_panel.hidden = YES;
         self->_isOpen = NO;
         self->_isAnimating = NO;
         [[DS3Config shared] save];
     }];
+}
+
+/// Drag the card by its header only, so the inner scroll view keeps working.
+- (void)handlePanelPan:(UIPanGestureRecognizer *)gr {
+    if (gr.state == UIGestureRecognizerStateBegan) {
+        CGPoint p = [gr locationInView:_panel];
+        _panelDragging = (p.y <= 44.0);
+    }
+    if (!_panelDragging || !_panel.superview) return;
+
+    UIView *sup = _panel.superview;
+    CGPoint t = [gr translationInView:sup];
+    CGPoint c = CGPointMake(_panel.center.x + t.x, _panel.center.y + t.y);
+    CGFloat hw = _panel.bounds.size.width * 0.5, hh = _panel.bounds.size.height * 0.5;
+    c.x = MAX(hw, MIN(c.x, sup.bounds.size.width - hw));
+    c.y = MAX(hh, MIN(c.y, sup.bounds.size.height - hh));
+    _panel.center = c;
+    [gr setTranslation:CGPointZero inView:sup];
+
+    if (gr.state == UIGestureRecognizerStateEnded || gr.state == UIGestureRecognizerStateCancelled) {
+        _panelDragging = NO;
+        NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+        [ud setDouble:c.x forKey:@"ds3_panel_x"];
+        [ud setDouble:c.y forKey:@"ds3_panel_y"];
+        [ud synchronize];
+    }
 }
 
 - (void)refreshIfVisible {
@@ -239,7 +284,8 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     if (s.inBattle) _hud.text = [ex hudLine];
 
     if (!_panel || _panel.hidden) return;
-    _statusLabel.text = [ex statusLine];
+    _statusLabel.text = [NSString stringWithFormat:@"%@  ·  MCP %@", [ex statusLine], [[DS3Link shared] statusLine]];
+    if (_macroLabel && _macroLabel.superview) _macroLabel.text = [[DS3Macro shared] statusLine];
     if (_tab == DS3TabNet && _netView) {
         NSArray<NSString *> *lines = [ex netLines];
         _netView.text = [lines componentsJoinedByString:@"\n"];
@@ -427,10 +473,93 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     [self refreshIfVisible];
 }
 
+#pragma mark - auto loop controls
+
+- (CGFloat)addStepper:(NSString *)title key:(NSString *)key min:(NSInteger)mn max:(NSInteger)mx y:(CGFloat)y {
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSInteger v = [ud integerForKey:key];
+    if (v < mn) v = mn;
+    if (v > mx) v = mx;
+    CGFloat w = _content.bounds.size.width;
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 124, 26)];
+    lbl.text = [NSString stringWithFormat:@"%@: %ld", title, (long)v];
+    lbl.font = [UIFont systemFontOfSize:11.5];
+    lbl.textColor = [UIColor colorWithWhite:0.82 alpha:1.0];
+    [_content addSubview:lbl];
+    for (NSInteger i = 0; i < 2; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.frame = CGRectMake(w - 118 + i * 60, y, 56, 26);
+        [b setTitle:(i == 0 ? @"−" : @"+") forState:UIControlStateNormal];
+        [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+        b.backgroundColor = [UIColor colorWithWhite:0.24 alpha:1.0];
+        b.layer.cornerRadius = 8;
+        b.tag = (i == 0 ? -1 : 1);
+        b.accessibilityLabel = key;   // the handler reads the key back from here
+        [b addTarget:self action:@selector(onStepperTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [_content addSubview:b];
+    }
+    return y + 31;
+}
+
+- (void)onStepperTapped:(UIButton *)b {
+    NSString *key = b.accessibilityLabel;
+    if (!key.length) return;
+    NSInteger mx = 999;
+    if ([key isEqualToString:@"ds3_loop_diff"]) mx = 5;
+    else if ([key isEqualToString:@"ds3_loop_stage"]) mx = 300;
+    else if ([key isEqualToString:@"ds3_loop_level"]) mx = 30;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    NSInteger v = [ud integerForKey:key] + b.tag;
+    if (v < 1) v = 1;
+    if (v > mx) v = mx;
+    [ud setInteger:v forKey:key];
+    [ud synchronize];
+    [self rebuildTabContent];
+}
+
 - (CGFloat)buildAutoTab:(CGFloat)y {
     DS3Config *c = [DS3Config shared];
     DS3Exploits *ex = [DS3Exploits shared];
     __weak typeof(self) weakSelf = self;
+
+    // ---- one-tap auto loop (macro record/replay) ----
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    BOOL gunner = ([ud integerForKey:@"ds3_loop_mode"] == 0);
+    UIColor *teal = [UIColor colorWithRed:0.10 green:0.45 blue:0.55 alpha:1.0];
+    UIColor *violet = [UIColor colorWithRed:0.40 green:0.22 blue:0.70 alpha:1.0];
+    UIColor *grey = [UIColor colorWithWhite:0.20 alpha:1.0];
+
+    y = [self addSection:@"AUTO LOOP — GUNNER / MAP" y:y];
+    y = [self addButtonRow:@[ gunner ? @"GUNNER ✓" : @"GUNNER", gunner ? @"MAP" : @"MAP ✓" ]
+                     colors:@[ gunner ? violet : grey, gunner ? grey : violet ]
+                    actions:@[^{ [ud setInteger:0 forKey:@"ds3_loop_mode"]; [weakSelf rebuildTabContent]; },
+                              ^{ [ud setInteger:1 forKey:@"ds3_loop_mode"]; [weakSelf rebuildTabContent]; }]
+                        y:y];
+    y = [self addStepper:@"Difficulty" key:@"ds3_loop_diff" min:1 max:5 y:y];
+    y = [self addStepper:@"Stage" key:@"ds3_loop_stage" min:1 max:300 y:y];
+    y = [self addStepper:@"Level" key:@"ds3_loop_level" min:1 max:30 y:y];
+    y = [self addNote:@"Gunner: vào 1 trận trước, HỌC NEXT, bấm next/retry ở bảng kết quả, rồi BẬT LOOP. Map: HỌC ENTRY khi đi từ menu vào màn, HỌC NEXT như trên. Difficulty/Stage/Level hiện chỉ ghi nhớ lựa chọn — chọn thật vẫn bằng tay lúc HỌC." y:y];
+    y = [self addButtonRow:@[@"HỌC ENTRY", @"HỌC NEXT"]
+                     colors:@[teal, violet]
+                    actions:@[^{ [[DS3Macro shared] startLearning:0]; [weakSelf rebuildTabContent]; },
+                              ^{ [[DS3Macro shared] startLearning:1]; [weakSelf rebuildTabContent]; }]
+                        y:y];
+    y = [self addButtonRow:@[@"BẬT LOOP", @"TẮT LOOP", @"REPLAY NEXT", @"XOÁ"]
+                     colors:@[violet, [UIColor darkGrayColor], teal, [UIColor darkGrayColor]]
+                    actions:@[^{ [[DS3Macro shared] setLoopOn:YES]; [weakSelf rebuildTabContent]; },
+                              ^{ [[DS3Macro shared] setLoopOn:NO]; [weakSelf rebuildTabContent]; },
+                              ^{ [[DS3Macro shared] replaySlot:1]; },
+                              ^{ [[DS3Macro shared] clearSlot:0]; [[DS3Macro shared] clearSlot:1];
+                                 [weakSelf rebuildTabContent]; }]
+                        y:y];
+
+    _macroLabel = [[UILabel alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 16)];
+    _macroLabel.font = [UIFont systemFontOfSize:10.0];
+    _macroLabel.textColor = [UIColor colorWithRed:0.55 green:0.90 blue:1.0 alpha:1.0];
+    _macroLabel.text = [[DS3Macro shared] statusLine];
+    [_content addSubview:_macroLabel];
+    y += 22;
 
     y = [self addSection:@"1 NÚT — BẬT RỒI CHƠI" y:y];
     y = [self addNote:@"Bật, vào map hard chơi bình thường. Mỗi trận app tự ghi số. Xong bấm COPY REPORT đưa tôi." y:y];

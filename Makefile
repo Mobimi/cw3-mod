@@ -15,7 +15,8 @@ CW3Client_FILES = \
 	src/DS3Config.mm \
 	src/DS3Exploits.mm \
 	src/DS3PanelUI.mm \
-	src/DS3Link.mm
+	src/DS3Link.mm \
+	src/DS3Macro.mm
 
 CW3Client_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-gnu-zero-variadic-macro-arguments
 CW3Client_CCFLAGS = -std=gnu++17 -fobjc-arc -Wno-deprecated-declarations -Wno-gnu-zero-variadic-macro-arguments

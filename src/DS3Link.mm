@@ -2,6 +2,7 @@
 #import "CW3Logger.h"
 #import "CW3Hooks.h"
 #import "DS3Config.h"
+#import "DS3Macro.h"
 #import "DS3Exploits.h"
 #import "CW3Offsets.h"
 
@@ -696,11 +697,30 @@ static void *ds3BeaconThread(void *ctx) {
     } else if ([name isEqualToString:@"instantWinBattle"]) {
         ds3OnMain(^{ [hk instantWinBattle]; });
         result = @"instantWinBattle";
+    } else if ([name isEqualToString:@"macroLearn"]) {
+        [[DS3Macro shared] startLearning:(NSInteger)arg];
+        result = [NSString stringWithFormat:@"learning slot %lld", (long long)arg];
+    } else if ([name isEqualToString:@"macroStop"]) {
+        [[DS3Macro shared] stopLearning];
+        result = [[DS3Macro shared] statusLine];
+    } else if ([name isEqualToString:@"macroLoop"]) {
+        [[DS3Macro shared] setLoopOn:(arg != 0)];
+        result = [[DS3Macro shared] statusLine];
+    } else if ([name isEqualToString:@"macroReplay"]) {
+        NSInteger sent = [[DS3Macro shared] replaySlot:(NSInteger)arg];
+        result = [NSString stringWithFormat:@"replayed %ld frame(s)", (long)sent];
+    } else if ([name isEqualToString:@"macroClear"]) {
+        [[DS3Macro shared] clearSlot:(NSInteger)arg];
+        result = [NSString stringWithFormat:@"cleared slot %lld", (long long)arg];
+    } else if ([name isEqualToString:@"macroStatus"]) {
+        result = [[[DS3Macro shared] summary] componentsJoinedByString:@" | "];
     } else {
         return @{ @"ok": @NO, @"err": @"unknown action",
                   @"known": @[ @"instantWin", @"healAllies", @"pushEnemiesBack", @"pullEnemiesFront",
                                @"injectDrops", @"injectGold", @"applyScore", @"replayPacket",
-                               @"spamWin", @"applyOnce", @"setBattleGold", @"instantWinBattle" ] };
+                               @"spamWin", @"applyOnce", @"setBattleGold", @"instantWinBattle",
+                               @"macroLearn", @"macroStop", @"macroLoop", @"macroReplay",
+                               @"macroClear", @"macroStatus" ] };
     }
     return @{ @"ok": @YES, @"action": name, @"result": result ?: @"" };
 }

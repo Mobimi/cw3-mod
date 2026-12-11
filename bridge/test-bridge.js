@@ -159,8 +159,18 @@ async function main() {
     check('cw3_shot saves a PNG', shot.includes('saved') && fs.existsSync(shotPath) && fs.statSync(shotPath).size > 40, shot);
     if (fs.existsSync(shotPath)) fs.unlinkSync(shotPath);
 
-    const unknown = await mcp.call('cw3_nope', {});
-    check('unknown tool is reported as an error',
+    const macro = mcp.text(await mcp.call('cw3_macro', { action: 'learn', slot: 1 }));
+    check('cw3_macro drives the loop actions', macro.includes('learn ->'), macro);
+    const macroStatus = mcp.text(await mcp.call('cw3_macro', { action: 'status' }));
+    check('cw3_macro status returns the device answer', macroStatus.length > 0, macroStatus);
+
+    const ents = mcp.text(await mcp.call('cw3_entities', { filter: 'enemy', max: 3 }));
+    check('cw3_entities scans the pool', /entities: \d+ ally, \d+ enemy/.test(ents), ents.slice(0, 200));
+
+    const watch = mcp.text(await mcp.call('cw3_watch', { addr: '0x1000', size: 8, seconds: 1, intervalMs: 200 }));
+    check('cw3_watch samples a region', watch.includes('watch 0x1000 size=8') && /^\s*\+\s*\d+ms/m.test(watch), watch);
+
+    const unknown = await mcp.call('cw3_nope', {});    check('unknown tool is reported as an error',
       unknown.isError === true && mcp.text(unknown).includes('unknown tool'), JSON.stringify(unknown));
 
     const ping = await mcp.rpc('tools/call', { name: 'cw3_mem_read', arguments: {} });

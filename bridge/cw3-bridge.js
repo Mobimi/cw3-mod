@@ -120,8 +120,8 @@ function request(dev, pathname, body, timeoutMs) {
       }
       headers.push('Connection: close');
       const head = `${payload ? 'POST' : 'GET'} ${pathname} HTTP/1.1\r\n${headers.join('\r\n')}\r\n\r\n`;
-      sock.write(head);
-      if (payload) sock.write(payload);
+      // One write: the in-game parser is happiest when the head and body arrive together.
+      sock.write(payload ? head + payload : head);
     });
 
     sock.on('data', (d) => { buf = Buffer.concat([buf, d]); });
@@ -191,6 +191,8 @@ function currentDevice() {
   }
   return device;
 }
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 function ok(text, extra) {
   const content = [{ type: 'text', text }];
@@ -334,6 +336,47 @@ const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'cw3_macro',
+    description: 'Drive the auto-loop macro inside the game. action=learn (slot 0 = ENTRY menu→battle, 1 = NEXT result→next battle), stop, loop (on:true/false), replay (slot), clear (slot), status.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', description: 'learn | stop | loop | replay | clear | status' },
+        slot: { type: 'number', description: '0 = ENTRY, 1 = NEXT (default 1)' },
+        on: { type: 'boolean', description: 'For action=loop: true to start looping, false to stop' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_entities',
+    description: 'List live entities from the game pool (600 slots, stride 408): team, type, sprite id, hp/maxhp, atk, position and the absolute address of each slot. Use it to find a stuck enemy or to write one entity field.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        filter: { type: 'string', description: 'all | enemy | ally (default all)' },
+        max: { type: 'number', description: 'Max rows to print (default 25, cap 200)' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_watch',
+    description: 'Poll one memory region for N seconds and return only the samples that changed. Use it to see which field moves when a battle ends, or whether the server overwrites a value you just wrote. Max 25s per call.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        addr: { type: 'string', description: 'Absolute address, hex' },
+        size: { type: 'number', description: 'Bytes per sample, 1..256 (default 16)' },
+        seconds: { type: 'number', description: 'Watch window, 1..25 (default 10)' },
+        intervalMs: { type: 'number', description: 'Sample period, 200..5000 (default 500)' },
+      },
+      required: ['addr'],
+      additionalProperties: false,
+    },
+  },
 ];
 
 async function callTool(name, args) {
@@ -408,6 +451,82 @@ async function callTool(name, args) {
   if (name === 'cw3_cfg') {
     const q = await api(dev, '/cfg', { key: args.key, value: args.value });
     return ok(`${q.key} = ${JSON.stringify(q.value)} (saved)`);
+  }
+
+  if (name === 'cw3_macro') {
+    const slot = Number(args.slot === undefined ? 1 : args.slot);
+    const map = {
+      learn: ['macroLearn', slot],
+      stop: ['macroStop', 0],
+      loop: ['macroLoop', args.on ? 1 : 0],
+      replay: ['macroReplay', slot],
+      clear: ['macroClear', slot],
+      status: ['macroStatus', 0],
+    };
+    const entry = map[args.action];
+    if (!entry) throw new Error(`action must be one of ${Object.keys(map).join(', ')}`);
+    const q = await api(device, '/act', { name: entry[0], arg: entry[1] });
+    return ok(`${args.action} -> ${q.result || 'done'}`);
+  }
+
+  if (name === 'cw3_entities') {
+    const st = await api(device, '/state');
+    const POOL_OFF = 0x1360n, STRIDE = 408n, COUNT = 600n;
+    const PER_CHUNK = 40n;
+    const pool = BigInt(st.gs) + POOL_OFF;
+    const filter = args.filter || 'all';
+    const limit = Math.min(Math.max(Number(args.max || 25), 1), 200);
+    const rows = [];
+    const counts = { ally: 0, enemy: 0 };
+    for (let i = 0n; i < COUNT; i += PER_CHUNK) {
+      const base = pool + i * STRIDE;
+      const size = Number((COUNT - i < PER_CHUNK ? COUNT - i : PER_CHUNK) * STRIDE);
+      const q = await api(device, '/mem', { op: 'read', addr: '0x' + base.toString(16), size });
+      const buf = Buffer.from(q.hex, 'hex');
+      for (let off = 0; off + 408 <= buf.length; off += 408) {
+        if (buf[off] !== 1) continue;
+        const idx = Number(i) + off / 408;
+        const team = buf[off + 28];
+        const kind = team === 1 ? 'ally' : 'enemy';
+        counts[kind]++;
+        if (filter !== 'all' && filter !== kind) continue;
+        const addr = '0x' + (base + BigInt(off)).toString(16);
+        rows.push(`idx=${idx} ${kind} type=${buf.readInt32LE(off + 20)} sprite=${buf.readInt32LE(off + 24)} ` +
+          `hp=${buf.readBigInt64LE(off + 120)}/${buf.readBigInt64LE(off + 112)} atk=${buf.readBigInt64LE(off + 128)} ` +
+          `pos=${buf.readFloatLE(off + 4).toFixed(1)},${buf.readFloatLE(off + 8).toFixed(1)} addr=${addr}`);
+      }
+    }
+    const head = `entities: ${counts.ally} ally, ${counts.enemy} enemy (filter=${filter})`;
+    const shown = rows.slice(0, limit);
+    const more = rows.length > shown.length ? `\n… ${rows.length - shown.length} more` : '';
+    return ok(`${head}\n${shown.join('\n')}${more}`);
+  }
+
+  if (name === 'cw3_watch') {
+    const size = Math.min(Math.max(Number(args.size || 16), 1), 256);
+    const seconds = Math.min(Math.max(Number(args.seconds || 10), 1), 25);
+    const intervalMs = Math.min(Math.max(Number(args.intervalMs || 500), 200), 5000);
+    const rows = [];
+    let prev = null;
+    const startedAt = Date.now();
+    const end = startedAt + seconds * 1000;
+    while (Date.now() < end) {
+      let line;
+      try {
+        const q = await api(device, '/mem', { op: 'read', addr: args.addr, size });
+        if (q.hex !== prev) {
+          prev = q.hex;
+          line = `+${String(Date.now() - startedAt).padStart(5)}ms ${q.hex} int=${q.int}`;
+        }
+      } catch (err) {
+        line = `+${String(Date.now() - startedAt).padStart(5)}ms ERR ${err.code || ''} ${err.message}`;
+      }
+      if (line) rows.push(line);
+      if (Date.now() >= end) break;
+      await sleep(intervalMs);
+    }
+    const head = `watch ${args.addr} size=${size} every ${intervalMs}ms for ${seconds}s`;
+    return ok(`${head}\n${rows.length ? rows.join('\n') : 'no change in the window'}`);
   }
 
   if (name === 'cw3_shot') {

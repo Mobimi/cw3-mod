@@ -18,6 +18,13 @@
 @property (nonatomic, strong) UIView *errorBadge;        // small red dot on the pill when new errors happened
 @property (nonatomic, strong) NSTimer *badgeWatchTimer;  // runs for the whole session, independent of menu open/closed
 @property (nonatomic, assign) NSUInteger lastAckErrorCount;
+@property (nonatomic, weak) UIView *currentCard;          // group card currently accepting rows (visual only)
+@property (nonatomic, assign) double suppressToggleUntil; // uptime until which a drag must not count as a tap
+
+// Layout / drag helpers (defined below; declared here so call order never matters).
+- (CGPoint)clampedCenter:(CGPoint)center forView:(UIView *)view inBounds:(CGRect)bounds;
+- (void)closeCurrentCardAtY:(CGFloat)bottomY;
+- (void)saveMenuPosition;
 @end
 
 @implementation CW3MenuUI
@@ -51,10 +58,21 @@
     pill.titleLabel.font = [UIFont boldSystemFontOfSize:13];
     [pill addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
 
+    // cancelsTouchesInView stays NO so the recognizer can never swallow the
+    // pill's own tap; a drag is kept apart from a tap via suppressToggleUntil.
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePillPan:)];
+    pan.cancelsTouchesInView = NO;
     [pill addGestureRecognizer:pan];
     [window addSubview:pill];
     self.floatingPill = pill;
+
+    // Restore the saved pill position. Clamped, so a screen-size change can never
+    // park the menu outside the window.
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    if ([ud objectForKey:@"cw3menu_x"] != nil) {
+        CGPoint saved = CGPointMake([ud doubleForKey:@"cw3menu_x"], [ud doubleForKey:@"cw3menu_y"]);
+        pill.center = [self clampedCenter:saved forView:pill inBounds:window.bounds];
+    }
 
     UIView *badge = [[UIView alloc] initWithFrame:CGRectMake(pill.bounds.size.width - 9, -2, 10, 10)];
     badge.backgroundColor = [UIColor colorWithRed:0.95 green:0.25 blue:0.25 alpha:1.0];
@@ -73,57 +91,89 @@
                                                            userInfo:nil
                                                             repeats:YES];
 
-    // 2. Main overlay panel
+    // 2. Compact overlay panel: capped width, rounded shell, scrollable body.
     CGSize scr = window.bounds.size;
-    CGFloat pw = MIN(410.0, scr.width - 20.0);
-    CGFloat ph = MIN(470.0, scr.height - 30.0);
+    CGFloat pw = MIN(340.0, scr.width - 24.0);
+    CGFloat ph = MIN(468.0, scr.height - 40.0);
     UIView *panel = [[UIView alloc] initWithFrame:CGRectMake((scr.width - pw) * 0.5, (scr.height - ph) * 0.5, pw, ph)];
-    panel.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.115 alpha:0.97];
-    panel.layer.cornerRadius = 18;
-    panel.layer.borderWidth = 1.2;
-    panel.layer.borderColor = [UIColor colorWithRed:0.48 green:0.36 blue:0.95 alpha:0.55].CGColor;
+    panel.backgroundColor = [UIColor colorWithRed:0.055 green:0.06 blue:0.115 alpha:0.96];
+    panel.layer.cornerRadius = 16;
+    panel.layer.borderWidth = 1.0;
+    panel.layer.borderColor = [UIColor colorWithRed:0.62 green:0.50 blue:1.0 alpha:0.70].CGColor;
     panel.layer.shadowColor = [UIColor blackColor].CGColor;
-    panel.layer.shadowOpacity = 0.55;
-    panel.layer.shadowRadius = 18;
-    panel.layer.shadowOffset = CGSizeMake(0, 6);
+    panel.layer.shadowOpacity = 0.50;
+    panel.layer.shadowRadius = 16;
+    panel.layer.shadowOffset = CGSizeMake(0, 5);
     panel.hidden = YES;
 
-    // Header
-    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(14, 8, pw - 56, 24)];
+    // Header: small title + close, and the free header area is the drag handle for
+    // the whole cluster (it has no controls of its own, so it cannot eat taps).
+    CGFloat headerH = 34.0;
+    UIView *dragStrip = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, pw, headerH)];
+    dragStrip.backgroundColor = [UIColor clearColor];
+    UIPanGestureRecognizer *panelPan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePillPan:)];
+    panelPan.cancelsTouchesInView = NO;
+    [dragStrip addGestureRecognizer:panelPan];
+    [panel addSubview:dragStrip];
+
+    UIView *grabber = [[UIView alloc] initWithFrame:CGRectMake((pw - 28.0) * 0.5, 3.0, 28.0, 3.0)];
+    grabber.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.18];
+    grabber.layer.cornerRadius = 1.5;
+    grabber.userInteractionEnabled = NO;
+    [dragStrip addSubview:grabber];
+
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(14.0, 9.0, pw - 58.0, 16.0)];
     title.text = @"CW3 MOD";
     title.textColor = [UIColor colorWithRed:0.72 green:0.62 blue:1.0 alpha:1.0];
-    title.font = [UIFont boldSystemFontOfSize:16];
+    title.font = [UIFont boldSystemFontOfSize:12.0];
     [panel addSubview:title];
 
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
-    closeBtn.frame = CGRectMake(pw - 36, 5, 28, 28);
+    closeBtn.frame = CGRectMake(pw - 36.0, 3.0, 30.0, 26.0);
     [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
-    [closeBtn setTitleColor:[UIColor lightGrayColor] forState:UIControlStateNormal];
+    [closeBtn setTitleColor:[UIColor colorWithWhite:0.72 alpha:1.0] forState:UIControlStateNormal];
+    closeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
     [closeBtn addTarget:self action:@selector(toggleMenu) forControlEvents:UIControlEventTouchUpInside];
     [panel addSubview:closeBtn];
 
-    // 6 Clean Tabs: Combat / Turret / Army / Buff Best / World / Debug
+    // 6 Clean Tabs: Combat / Turret / Army / Buff Best / World / Debug.
+    // Content-sized segments sit in a horizontal strip so no label is truncated
+    // on the narrower panel; the control itself is unchanged.
+    UIScrollView *tabScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(10.0, headerH, pw - 20.0, 30.0)];
+    tabScroll.showsHorizontalScrollIndicator = NO;
+    tabScroll.alwaysBounceHorizontal = YES;
+    tabScroll.delaysContentTouches = NO;
+    [panel addSubview:tabScroll];
+
     UISegmentedControl *tabs = [[UISegmentedControl alloc] initWithItems:@[@"Combat", @"Turret", @"Army", @"Buff Best", @"World", @"Debug"]];
-    tabs.frame = CGRectMake(6, 34, pw - 12, 28);
-    tabs.apportionsSegmentWidthsByContent = YES;
     tabs.selectedSegmentIndex = 0;
     tabs.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
     tabs.layer.cornerRadius = 9;
     tabs.clipsToBounds = YES;
     if (@available(iOS 13.0, *)) tabs.selectedSegmentTintColor = [UIColor colorWithRed:0.42 green:0.30 blue:0.82 alpha:1.0];
-    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:10],
-                                   NSForegroundColorAttributeName: [UIColor colorWithWhite:0.85 alpha:1.0]}
+    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:9.5],
+                                   NSForegroundColorAttributeName: [UIColor colorWithWhite:0.84 alpha:1.0]}
                         forState:UIControlStateNormal];
-    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:10],
+    [tabs setTitleTextAttributes:@{NSFontAttributeName: [UIFont boldSystemFontOfSize:9.5],
                                    NSForegroundColorAttributeName: [UIColor whiteColor]}
                         forState:UIControlStateSelected];
     [tabs addTarget:self action:@selector(rebuildTabContent) forControlEvents:UIControlEventValueChanged];
-    [panel addSubview:tabs];
+    tabs.apportionsSegmentWidthsByContent = YES;
+    [tabs sizeToFit];
+    CGFloat tabIntrinsicW = tabs.bounds.size.width;
+    BOOL tabScrolls = (tabIntrinsicW > tabScroll.bounds.size.width + 0.5);
+    tabs.apportionsSegmentWidthsByContent = tabScrolls;
+    CGFloat tabW = tabScrolls ? tabIntrinsicW : tabScroll.bounds.size.width;
+    tabs.frame = CGRectMake(0.0, 0.0, tabW, tabScroll.bounds.size.height);
+    [tabScroll addSubview:tabs];
+    tabScroll.contentSize = CGSizeMake(tabW, tabScroll.bounds.size.height);
     self.tabControl = tabs;
 
-    // Content scroll view
-    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(10, 68, pw - 20, ph - 76)];
+    // Content scroll view (vertical; every tab builder keeps filling it).
+    CGFloat contentY = headerH + tabScroll.bounds.size.height + 6.0;
+    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(10.0, contentY, pw - 20.0, MAX(ph - contentY - 8.0, 60.0))];
     scroll.showsVerticalScrollIndicator = YES;
+    scroll.alwaysBounceVertical = YES;
     [panel addSubview:scroll];
     self.contentScroll = scroll;
 
@@ -139,31 +189,92 @@
     self.errorBadge.hidden = !(cur > self.lastAckErrorCount);
 }
 
+#pragma mark - Drag & saved position
+
+// Clamps a requested center so the view stays fully inside `bounds`. Degenerate
+// (not-yet-laid-out or zero) bounds leave the requested center untouched.
+- (CGPoint)clampedCenter:(CGPoint)center forView:(UIView *)view inBounds:(CGRect)bounds {
+    if (!view || bounds.size.width <= 0.0 || bounds.size.height <= 0.0) return center;
+    CGFloat halfW = view.bounds.size.width * 0.5;
+    CGFloat halfH = view.bounds.size.height * 0.5;
+    CGFloat minX = CGRectGetMinX(bounds) + halfW;
+    CGFloat maxX = CGRectGetMaxX(bounds) - halfW;
+    CGFloat minY = CGRectGetMinY(bounds) + halfH;
+    CGFloat maxY = CGRectGetMaxY(bounds) - halfH;
+    center.x = (maxX < minX) ? CGRectGetMidX(bounds) : MAX(minX, MIN(center.x, maxX));
+    center.y = (maxY < minY) ? CGRectGetMidY(bounds) : MAX(minY, MIN(center.y, maxY));
+    return center;
+}
+
+- (void)saveMenuPosition {
+    if (!self.floatingPill) return;
+    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    CGPoint c = self.floatingPill.center;
+    [ud setDouble:(double)c.x forKey:@"cw3menu_x"];
+    [ud setDouble:(double)c.y forKey:@"cw3menu_y"];
+    [ud synchronize];
+}
+
+// One-finger drag of the whole cluster. Installed on the pill and on the panel's
+// header strip; both share this handler so the panel always travels with the pill.
+// Each view is clamped on its own, so a view that hits the window edge simply
+// stops there while the other keeps following the finger.
 - (void)handlePillPan:(UIPanGestureRecognizer *)gr {
-    UIView *v = gr.view;
-    UIView *bounds = v.superview;
-    CGPoint t = [gr translationInView:bounds];
-    CGPoint newCenter = CGPointMake(v.center.x + t.x, v.center.y + t.y);
+    UIWindow *win = self.hostWindow;
+    UIButton *pill = self.floatingPill;
+    if (!win || !pill) return;
 
-    // Keep the pill fully inside the host window — otherwise a drag past
-    // the edge can leave it stuck off-screen with no way to reopen the menu.
-    CGFloat halfW = v.bounds.size.width * 0.5;
-    CGFloat halfH = v.bounds.size.height * 0.5;
-    CGFloat minX = halfW, maxX = bounds.bounds.size.width - halfW;
-    CGFloat minY = halfH, maxY = bounds.bounds.size.height - halfH;
-    newCenter.x = MAX(minX, MIN(newCenter.x, maxX));
-    newCenter.y = MAX(minY, MIN(newCenter.y, maxY));
+    if (gr.state == UIGestureRecognizerStateEnded ||
+        gr.state == UIGestureRecognizerStateCancelled ||
+        gr.state == UIGestureRecognizerStateFailed) {
+        // cancelsTouchesInView is NO, so the pill button can still deliver its
+        // touch-up after a drag. Drop exactly that one synthesized tap, otherwise
+        // every drag would toggle the menu. Panel-header drags need no guard:
+        // the ✕ is a sibling of the strip, never a touch target of this recognizer.
+        if (gr.view == pill) {
+            self.suppressToggleUntil = [NSProcessInfo processInfo].systemUptime + 0.25;
+        }
+        [self saveMenuPosition];
+        return;
+    }
+    if (gr.state != UIGestureRecognizerStateBegan && gr.state != UIGestureRecognizerStateChanged) return;
 
-    v.center = newCenter;
-    [gr setTranslation:CGPointZero inView:bounds];
+    CGPoint delta = [gr translationInView:win];
+    [gr setTranslation:CGPointZero inView:win];
+    if (delta.x == 0.0 && delta.y == 0.0) return;
+
+    CGRect clip = win.bounds;
+    pill.center = [self clampedCenter:CGPointMake(pill.center.x + delta.x, pill.center.y + delta.y)
+                              forView:pill
+                             inBounds:clip];
+    UIView *panel = self.panelView;
+    if (panel) {
+        panel.center = [self clampedCenter:CGPointMake(panel.center.x + delta.x, panel.center.y + delta.y)
+                                   forView:panel
+                                  inBounds:clip];
+    }
 }
 
 - (void)toggleMenu {
-    self.panelView.hidden = !self.panelView.hidden;
-    [self.hostWindow bringSubviewToFront:self.panelView];
+    UIView *panel = self.panelView;
+    if (!panel) return;
+
+    // A drag that ended just now must not be re-interpreted as a tap on the pill.
+    if (self.suppressToggleUntil > 0.0) {
+        double until = self.suppressToggleUntil;
+        self.suppressToggleUntil = 0.0;
+        if ([NSProcessInfo processInfo].systemUptime < until) return;
+    }
+
+    panel.hidden = !panel.hidden;
+    [self.hostWindow bringSubviewToFront:panel];
     [self.hostWindow bringSubviewToFront:self.floatingPill];
 
-    if (!self.panelView.hidden) {
+    if (!panel.hidden) {
+        // Re-clamp on open: the window may have been resized since the last drag.
+        if (self.hostWindow) {
+            panel.center = [self clampedCenter:panel.center forView:panel inBounds:self.hostWindow.bounds];
+        }
         [self rebuildTabContent];
     } else {
         [self.debugTimer invalidate];
@@ -175,86 +286,125 @@
 
 #pragma mark - UI Helpers
 
+// Closes the group card that is currently accepting rows. The card is a purely
+// decorative background: rows keep the callers' absolute-y layout and are added
+// to the scroll view after the card, so they always draw on top of it.
+- (void)closeCurrentCardAtY:(CGFloat)bottomY {
+    UIView *card = self.currentCard;
+    if (!card) return;
+    self.currentCard = nil;
+    CGRect f = card.frame;
+    f.size.height = MAX(bottomY - CGRectGetMinY(f), 24.0);
+    card.frame = f;
+}
+
 - (CGFloat)addSectionHeader:(NSString *)title y:(CGFloat)y {
+    [self closeCurrentCardAtY:y - 2.0];
     CGFloat w = self.contentScroll.bounds.size.width;
-    UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(4, y + 5, 3.5, 14)];
-    bar.backgroundColor = [UIColor colorWithRed:0.62 green:0.48 blue:1.0 alpha:1.0];
-    bar.layer.cornerRadius = 2;
+    CGFloat cardTop = y + 6.0;
+
+    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0.0, cardTop, w, 24.0)];
+    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.07];
+    card.layer.cornerRadius = 12.0;
+    card.layer.borderWidth = 0.5;
+    card.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.08].CGColor;
+    card.userInteractionEnabled = NO;   // decorative only: never eat a touch
+    [self.contentScroll addSubview:card];
+    self.currentCard = card;
+
+    UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(9.0, cardTop + 7.0, 3.0, 11.0)];
+    bar.backgroundColor = [UIColor colorWithRed:0.72 green:0.62 blue:1.0 alpha:1.0];
+    bar.layer.cornerRadius = 1.5;
+    bar.userInteractionEnabled = NO;
     [self.contentScroll addSubview:bar];
 
-    UILabel *hdr = [[UILabel alloc] initWithFrame:CGRectMake(13, y + 3, w - 17, 18)];
+    UILabel *hdr = [[UILabel alloc] initWithFrame:CGRectMake(16.0, cardTop + 6.0, w - 26.0, 13.0)];
     hdr.text = title.uppercaseString;
-    hdr.textColor = [UIColor colorWithRed:0.98 green:0.82 blue:0.42 alpha:1.0];
-    hdr.font = [UIFont boldSystemFontOfSize:11.0];
+    hdr.textColor = [UIColor colorWithRed:0.72 green:0.62 blue:1.0 alpha:1.0];
+    hdr.font = [UIFont boldSystemFontOfSize:9.5];
+    hdr.adjustsFontSizeToFitWidth = YES;
+    hdr.minimumScaleFactor = 0.8;
     [self.contentScroll addSubview:hdr];
-    return y + 26;
+    return cardTop + 24.0;
 }
 
 - (CGFloat)addToggle:(NSString *)title initial:(BOOL)val y:(CGFloat)y tag:(NSInteger)tag {
     CGFloat w = self.contentScroll.bounds.size.width;
-    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(4, y, w - 8, 38)];
-    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-    card.layer.cornerRadius = 9;
-    [self.contentScroll addSubview:card];
+    CGFloat rowH = 32.0;
+    UIView *row = [[UIView alloc] initWithFrame:CGRectMake(4.0, y, w - 8.0, rowH)];
+    row.layer.cornerRadius = 9.0;
+    // Inside a group card the card itself is the background; standalone rows keep
+    // their own subtle pill so they never float ungrouped on the panel.
+    row.backgroundColor = self.currentCard ? [UIColor clearColor] : [UIColor colorWithWhite:1.0 alpha:0.05];
+    [self.contentScroll addSubview:row];
 
-    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(11, 0, card.bounds.size.width - 66, 38)];
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(10.0, 0.0, row.bounds.size.width - 60.0, rowH)];
     lbl.text = title;
     lbl.textColor = [UIColor colorWithWhite:0.94 alpha:1.0];
-    lbl.font = [UIFont systemFontOfSize:12.5];
-    [card addSubview:lbl];
+    lbl.font = [UIFont systemFontOfSize:11.5];
+    lbl.adjustsFontSizeToFitWidth = YES;
+    lbl.minimumScaleFactor = 0.85;
+    [row addSubview:lbl];
 
-    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(card.bounds.size.width - 54, 6, 50, 28)];
+    UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(row.bounds.size.width - 48.0, 2.0, 50.0, 28.0)];
     sw.on = val;
     sw.tag = tag;
-    sw.transform = CGAffineTransformMakeScale(0.72, 0.72);
+    sw.transform = CGAffineTransformMakeScale(0.70, 0.70);
     if (@available(iOS 13.0, *)) sw.onTintColor = [UIColor colorWithRed:0.45 green:0.34 blue:0.88 alpha:1.0];
     [sw addTarget:self action:@selector(onToggleChanged:) forControlEvents:UIControlEventValueChanged];
-    [card addSubview:sw];
-    return y + 42;
+    [row addSubview:sw];
+    return y + rowH + 2.0;
 }
 
 - (CGFloat)addSlider:(NSString *)title min:(float)mn max:(float)mx val:(float)val y:(CGFloat)y tag:(NSInteger)tag {
     CGFloat w = self.contentScroll.bounds.size.width;
-    UIView *card = [[UIView alloc] initWithFrame:CGRectMake(4, y, w - 8, 52)];
-    card.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.055];
-    card.layer.cornerRadius = 9;
-    [self.contentScroll addSubview:card];
+    CGFloat rowH = 46.0;
+    UIView *row = [[UIView alloc] initWithFrame:CGRectMake(4.0, y, w - 8.0, rowH)];
+    row.layer.cornerRadius = 9.0;
+    row.backgroundColor = self.currentCard ? [UIColor clearColor] : [UIColor colorWithWhite:1.0 alpha:0.05];
+    [self.contentScroll addSubview:row];
 
-    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(11, 5, card.bounds.size.width - 72, 16)];
+    UILabel *lbl = [[UILabel alloc] initWithFrame:CGRectMake(10.0, 6.0, row.bounds.size.width - 78.0, 14.0)];
     lbl.text = title;
     lbl.textColor = [UIColor colorWithWhite:0.90 alpha:1.0];
-    lbl.font = [UIFont systemFontOfSize:12];
-    [card addSubview:lbl];
+    lbl.font = [UIFont systemFontOfSize:11.0];
+    lbl.adjustsFontSizeToFitWidth = YES;
+    lbl.minimumScaleFactor = 0.8;
+    [row addSubview:lbl];
 
-    UILabel *valueLbl = [[UILabel alloc] initWithFrame:CGRectMake(card.bounds.size.width - 64, 5, 56, 16)];
+    // Tag stays tag+1000: onSliderChanged: finds this label via viewWithTag:,
+    // which searches the whole subtree (row -> contentScroll).
+    UILabel *valueLbl = [[UILabel alloc] initWithFrame:CGRectMake(row.bounds.size.width - 64.0, 6.0, 54.0, 14.0)];
     valueLbl.text = [NSString stringWithFormat:@"%.1f", val];
     valueLbl.tag = tag + 1000;
     valueLbl.textAlignment = NSTextAlignmentRight;
     valueLbl.textColor = [UIColor colorWithRed:0.62 green:0.86 blue:1.0 alpha:1.0];
-    valueLbl.font = [UIFont boldSystemFontOfSize:11.5];
-    [card addSubview:valueLbl];
+    valueLbl.font = [UIFont boldSystemFontOfSize:10.5];
+    [row addSubview:valueLbl];
 
-    UISlider *sl = [[UISlider alloc] initWithFrame:CGRectMake(9, 22, card.bounds.size.width - 18, 24)];
+    UISlider *sl = [[UISlider alloc] initWithFrame:CGRectMake(8.0, 21.0, row.bounds.size.width - 16.0, 22.0)];
     sl.minimumValue = mn;
     sl.maximumValue = mx;
     sl.value = val;
     sl.tag = tag;
     sl.minimumTrackTintColor = [UIColor colorWithRed:0.45 green:0.34 blue:0.88 alpha:1.0];
     [sl addTarget:self action:@selector(onSliderChanged:) forControlEvents:UIControlEventValueChanged];
-    [card addSubview:sl];
-    return y + 56;
+    [row addSubview:sl];
+    return y + rowH + 2.0;
 }
 
 - (UIButton *)makeButton:(NSString *)title frame:(CGRect)frame bg:(UIColor *)bg action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = frame;
-    b.backgroundColor = bg;
-    b.layer.cornerRadius = 10;
-    b.layer.borderWidth = 0.8;
-    b.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+    b.backgroundColor = [bg colorWithAlphaComponent:0.88];
+    b.layer.cornerRadius = 9.0;
+    b.layer.borderWidth = 0.5;
+    b.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
     [b setTitle:title forState:UIControlStateNormal];
     [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont boldSystemFontOfSize:11.5];
+    b.titleLabel.font = [UIFont boldSystemFontOfSize:10.5];
+    b.titleLabel.adjustsFontSizeToFitWidth = YES;
+    b.titleLabel.minimumScaleFactor = 0.75;
     [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
@@ -268,6 +418,8 @@
     self.buffBestTimer = nil;
     self.sevenStarLabel = nil;
     self.buffBestStatusLabel = nil;
+    self.debugTextView = nil;
+    self.currentCard = nil;
     for (UIView *sub in self.contentScroll.subviews) [sub removeFromSuperview];
 
     NSInteger idx = self.tabControl.selectedSegmentIndex;
@@ -277,6 +429,10 @@
     else if (idx == 3) [self buildBuffBestTab];
     else if (idx == 4) [self buildWorldTab];
     else [self buildDebugTab];
+
+    // Every builder ends by setting contentSize to cursor+10, so the last group
+    // card grows to just under that to cover its rows.
+    [self closeCurrentCardAtY:self.contentScroll.contentSize.height - 10.0];
 }
 
 - (void)buildCombatTab {
@@ -297,6 +453,8 @@
     [self.contentScroll addSubview:[self makeButton:@"Kéo Quái Về" frame:CGRectMake(8 + halfW, y, halfW, 29) bg:blue action:@selector(onPullEnemies)]];
     y += 35;
 
+    // Group the leading slider block into its own card (presentation only).
+    y = [self addSectionHeader:@"— Sức Mạnh Cơ Bản —" y:y];
     y = [self addSlider:@"Damage Mult"            min:1.0f max:100.0f val:c.damageMultiplier y:y tag:2];
     y = [self addSlider:@"Ally HP Mult"           min:1.0f max:500.0f val:c.hpMultiplier     y:y tag:3];
     y = [self addSlider:@"Attack Speed (Unit+Gun)" min:1.0f max:50.0f val:c.attackSpeedMult  y:y tag:7];
@@ -421,11 +579,11 @@
 
     // Live telemetry box right inside Buff Best so user sees immediate effect
     UILabel *statusLbl = [[UILabel alloc] initWithFrame:CGRectMake(4, y, w - 8, 46)];
-    statusLbl.backgroundColor = [UIColor colorWithWhite:0.08 alpha:1.0];
+    statusLbl.backgroundColor = [UIColor colorWithWhite:0.06 alpha:0.92];
     statusLbl.textColor = [UIColor colorWithRed:0.55 green:0.95 blue:0.72 alpha:1.0];
-    statusLbl.font = [UIFont fontWithName:@"Menlo" size:10] ?: [UIFont systemFontOfSize:10];
+    statusLbl.font = [UIFont fontWithName:@"Menlo" size:9.5] ?: [UIFont systemFontOfSize:10];
     statusLbl.numberOfLines = 3;
-    statusLbl.layer.cornerRadius = 6;
+    statusLbl.layer.cornerRadius = 8;
     statusLbl.layer.masksToBounds = YES;
     [self.contentScroll addSubview:statusLbl];
     self.buffBestStatusLabel = statusLbl;
