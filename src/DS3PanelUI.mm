@@ -546,11 +546,15 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                               ^{ [[DS3Macro shared] startLearning:1]; [weakSelf rebuildTabContent]; },
                               ^{ [[DS3Macro shared] stopLearning]; [weakSelf rebuildTabContent]; }]
                         y:y];
-    y = [self addButtonRow:@[@"BẬT LOOP", @"TẮT LOOP", @"REPLAY NEXT", @"XOÁ"]
-                     colors:@[violet, [UIColor darkGrayColor], teal, [UIColor darkGrayColor]]
+    y = [self addButtonRow:@[@"CHẠY ENTRY", @"CHẠY NEXT"]
+                     colors:@[teal, violet]
+                    actions:@[^{ [[DS3Macro shared] replaySlot:0]; },
+                              ^{ [[DS3Macro shared] replaySlot:1]; }]
+                        y:y];
+    y = [self addButtonRow:@[@"BẬT LOOP", @"TẮT LOOP", @"XOÁ"]
+                     colors:@[violet, [UIColor darkGrayColor], [UIColor darkGrayColor]]
                     actions:@[^{ [[DS3Macro shared] setLoopOn:YES]; [weakSelf rebuildTabContent]; },
                               ^{ [[DS3Macro shared] setLoopOn:NO]; [weakSelf rebuildTabContent]; },
-                              ^{ [[DS3Macro shared] replaySlot:1]; },
                               ^{ [[DS3Macro shared] clearSlot:0]; [[DS3Macro shared] clearSlot:1];
                                  [weakSelf rebuildTabContent]; }]
                         y:y];
