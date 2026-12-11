@@ -540,10 +540,11 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     y = [self addStepper:@"Stage" key:@"ds3_loop_stage" min:1 max:300 y:y];
     y = [self addStepper:@"Level" key:@"ds3_loop_level" min:1 max:30 y:y];
     y = [self addNote:@"Gunner: vào 1 trận trước, HỌC NEXT, bấm next/retry ở bảng kết quả, rồi BẬT LOOP. Map: HỌC ENTRY khi đi từ menu vào màn, HỌC NEXT như trên. Difficulty/Stage/Level hiện chỉ ghi nhớ lựa chọn — chọn thật vẫn bằng tay lúc HỌC." y:y];
-    y = [self addButtonRow:@[@"HỌC ENTRY", @"HỌC NEXT"]
-                     colors:@[teal, violet]
+    y = [self addButtonRow:@[@"HỌC ENTRY", @"HỌC NEXT", @"DỪNG HỌC"]
+                     colors:@[teal, violet, [UIColor colorWithRed:0.55 green:0.25 blue:0.20 alpha:1.0]]
                     actions:@[^{ [[DS3Macro shared] startLearning:0]; [weakSelf rebuildTabContent]; },
-                              ^{ [[DS3Macro shared] startLearning:1]; [weakSelf rebuildTabContent]; }]
+                              ^{ [[DS3Macro shared] startLearning:1]; [weakSelf rebuildTabContent]; },
+                              ^{ [[DS3Macro shared] stopLearning]; [weakSelf rebuildTabContent]; }]
                         y:y];
     y = [self addButtonRow:@[@"BẬT LOOP", @"TẮT LOOP", @"REPLAY NEXT", @"XOÁ"]
                      colors:@[violet, [UIColor darkGrayColor], teal, [UIColor darkGrayColor]]

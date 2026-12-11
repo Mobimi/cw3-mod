@@ -221,6 +221,9 @@ static NSString *DS3HexPreview(NSData *data) {
 #pragma mark - Loop
 
 - (void)setLoopOn:(BOOL)on {
+    // Turning the loop on always ends a learn session: leftover battle frames
+    // would otherwise keep appending to the slot we are about to replay.
+    if (on) [self stopLearning];
     BOOL inBattle = [[CW3Hooks shared] snapshot].inBattle;
     NSInteger nextFrames = 0;
     @synchronized (self) {
