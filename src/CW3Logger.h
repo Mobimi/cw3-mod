@@ -32,6 +32,11 @@ typedef NS_ENUM(NSInteger, CW3LogLevel) {
 /// Recent log lines for the in-app Debug console
 - (NSArray<NSString *> *)recentLines;
 
+/// Lines logged after the monotonic absolute index `since`. `outNext` receives the
+/// index to pass on the following call; `outDropped` is YES when lines fell out of
+/// the ring buffer before the caller could read them.
+- (NSArray<NSString *> *)linesSince:(NSUInteger)since next:(NSUInteger *)outNext dropped:(BOOL *)outDropped;
+
 /// Running counts since launch, for a live "errors/warnings so far" indicator in the Debug tab.
 - (NSUInteger)errorCount;
 - (NSUInteger)warnCount;

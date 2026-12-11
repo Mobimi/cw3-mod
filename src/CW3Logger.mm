@@ -68,6 +68,7 @@ static void cw3ExceptionHandler(NSException *exception) {
 @property (nonatomic, strong) NSDateFormatter *timeFmt;
 @property (nonatomic, assign) NSUInteger errorCount;
 @property (nonatomic, assign) NSUInteger warnCount;
+@property (nonatomic, assign) NSUInteger totalLines;   // monotonic index of the next line
 @end
 
 @implementation CW3Logger
@@ -190,6 +191,7 @@ static NSString *levelTag(CW3LogLevel lvl) {
         if (self.ringBuffer.count > kMaxRingBufferLines) {
             [self.ringBuffer removeObjectAtIndex:0];
         }
+        self.totalLines = self.totalLines + 1;
 
         if (self.fileHandle) {
             NSData *data = [[line stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding];
@@ -220,6 +222,28 @@ static NSString *levelTag(CW3LogLevel lvl) {
     __block NSArray<NSString *> *copy = nil;
     dispatch_sync(self.ioQueue, ^{ copy = [self.ringBuffer copy]; });
     return copy ?: @[];
+}
+
+- (NSArray<NSString *> *)linesSince:(NSUInteger)since next:(NSUInteger *)outNext dropped:(BOOL *)outDropped {
+    __block NSArray<NSString *> *slice = @[];
+    __block NSUInteger next = since;
+    __block BOOL dropped = NO;
+    dispatch_sync(self.ioQueue, ^{
+        NSUInteger total = self.totalLines;
+        NSUInteger count = self.ringBuffer.count;
+        NSUInteger firstAbs = total > count ? total - count : 0;
+        NSUInteger from = since;
+        if (from < firstAbs) { from = firstAbs; dropped = YES; }
+        if (from > total) from = total;
+        NSUInteger start = from - firstAbs;
+        if (start <= count) {
+            slice = [self.ringBuffer subarrayWithRange:NSMakeRange(start, count - start)];
+        }
+        next = total;
+    });
+    if (outNext) *outNext = next;
+    if (outDropped) *outDropped = dropped;
+    return slice;
 }
 
 - (NSDictionary<NSString *, NSDictionary *> *)hookStatuses {

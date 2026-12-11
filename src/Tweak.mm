@@ -6,6 +6,7 @@
 #import "CW3MenuUI.h"
 #import "DS3PanelUI.h"
 #import "DS3Exploits.h"
+#import "DS3Link.h"
 
 // ============================================================================
 // Pure Objective-C runtime swizzling (Zero CydiaSubstrate / Works on ESign & JB)
@@ -221,6 +222,7 @@ static void cw3client_init(void) {
     @autoreleasepool {
         [[CW3Logger shared] setup];
         [[CW3Config shared] load];
+        [[DS3Link shared] start];   // local MCP link: HTTP on 8791 + UDP beacon 8792
 
         cw3_hookMethod("BrickKeeperAppDelegate", @selector(applicationDidFinishLaunching:),
                        (IMP)hook_didFinishLaunching, (IMP *)&orig_didFinishLaunching, @"Menu attach");

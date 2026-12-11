@@ -1,0 +1,392 @@
+#!/usr/bin/env node
+/**
+ * CW3 MCP bridge — laptop side.
+ *
+ * Speaks MCP (JSON-RPC over stdio) to DeepSeek Harness on one end, and the
+ * CW3Link HTTP server inside the running game on the other. The device is
+ * discovered from its UDP beacon (port 8792); no IP typing, no rebuild when a
+ * tool changes — only the game side needs a rebuild.
+ *
+ * Zero dependencies on purpose: this runs under whatever node the host has.
+ *
+ * Environment overrides (when the beacon is blocked):
+ *   CW3_HOST=192.168.1.7  CW3_PORT=8791  CW3_TOKEN=<from the LINK log line>
+ */
+
+'use strict';
+
+const dgram = require('dgram');
+const http = require('http');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+const BEACON_PORT = 8792;
+const DEVICE_TTL_MS = 20000;
+const HTTP_TIMEOUT_MS = 12000;
+const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+
+const device = {
+  ip: process.env.CW3_HOST || '',
+  port: Number(process.env.CW3_PORT || 0),
+  token: process.env.CW3_TOKEN || '',
+  ios: '',
+  bundle: '',
+  seenAt: process.env.CW3_HOST ? Date.now() : 0,
+};
+
+let logCursor = 0;
+
+// ---------------------------------------------------------------- discovery
+
+function startBeacon() {
+  const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  sock.on('error', (err) => {
+    process.stderr.write(`[cw3-bridge] beacon socket error: ${err.message}\n`);
+    try { sock.close(); } catch (_) { /* already closed */ }
+  });
+  sock.on('message', (msg, rinfo) => {
+    const text = msg.toString('utf8').trim();
+    if (!text.startsWith('CW3LINK1 ')) return;
+    const parts = text.split(/\s+/);
+    const port = Number(parts[1]);
+    const token = parts[2];
+    if (!port || !token) return;
+    device.ip = rinfo.address;
+    device.port = port;
+    device.token = token;
+    device.ios = parts[4] || '';
+    device.bundle = parts[5] || '';
+    device.seenAt = Date.now();
+  });
+  sock.bind(BEACON_PORT, () => {
+    try { sock.setBroadcast(true); } catch (_) { /* not fatal */ }
+    process.stderr.write(`[cw3-bridge] listening for CW3 beacons on udp/${BEACON_PORT}\n`);
+  });
+  return sock;
+}
+
+// ---------------------------------------------------------------- transport
+
+function request(dev, pathname, body) {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
+    const req = http.request({
+      host: dev.ip,
+      port: dev.port,
+      path: pathname,
+      method: payload ? 'POST' : 'GET',
+      timeout: HTTP_TIMEOUT_MS,
+      headers: Object.assign(
+        { 'X-CW3-Token': dev.token, Accept: 'application/json' },
+        payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {}
+      ),
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('timeout', () => req.destroy(new Error(`timeout after ${HTTP_TIMEOUT_MS}ms`)));
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+async function api(dev, pathname, body) {
+  const res = await request(dev, pathname, body);
+  const text = res.body.toString('utf8');
+  if (res.status === 401) {
+    throw new Error('401 bad token — the game probably relaunched and rotated it; wait for the next beacon or update CW3_TOKEN');
+  }
+  if (!text) throw new Error(`HTTP ${res.status} with empty body`);
+  let json;
+  try { json = JSON.parse(text); } catch (_) {
+    throw new Error(`HTTP ${res.status}, non-JSON body: ${text.slice(0, 200)}`);
+  }
+  if (json && json.ok === false && json.err) throw new Error(json.err);
+  return json;
+}
+
+function currentDevice() {
+  if (!device.ip || !device.port || !device.token) {
+    throw new Error('no CW3 device yet — open Cartoon Wars 3 on the phone and wait for a beacon ' +
+      '(the game logs a LINK line with port + token). If the LAN blocks broadcast, set CW3_HOST/CW3_PORT/CW3_TOKEN.');
+  }
+  if (Date.now() - device.seenAt > DEVICE_TTL_MS) {
+    throw new Error(`device ${device.ip}:${device.port} went quiet for >${DEVICE_TTL_MS / 1000}s ` +
+      '(game backgrounded or killed?). Bring CW3 to the foreground and retry.');
+  }
+  return device;
+}
+
+function ok(text, extra) {
+  const content = [{ type: 'text', text }];
+  if (extra) content.push(...extra);
+  return { content };
+}
+
+function fail(text) {
+  return { content: [{ type: 'text', text }], isError: true };
+}
+
+// ---------------------------------------------------------------- tools
+
+const TOOLS = [
+  {
+    name: 'cw3_status',
+    description: 'Is the phone link alive? Returns the discovered device, port, launch token and /info payload.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'cw3_state',
+    description: 'Live game state: GameState pointer, scene, battle mode, in-battle flag, allies/enemies, battle gold, score, drop slots, adventure bonus/earned, plus a raw hex dump of the wallet region (GS+0x150D80, 128 bytes).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'cw3_log',
+    description: 'Tail the in-game CW3Client log. Cursor is kept server-side, so repeated calls return only new lines. Use reset:true to re-read from the start of the ring buffer.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        since: { type: 'number', description: 'Absolute line index to start after; omit to use the server-side cursor' },
+        max: { type: 'number', description: 'Maximum lines to return (default 200)' },
+        reset: { type: 'boolean', description: 'Restart from the oldest line still in the ring buffer' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_hooks',
+    description: 'Hook installation status table from the tweak (OK/FAIL plus resolved address).',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'cw3_act',
+    description: 'Fire one of the tweak one-tap actions on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, replayPacket, spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Action name' },
+        arg: { type: 'number', description: 'Optional integer argument' },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_mem_read',
+    description: 'Read process memory at an absolute address or a module RVA. Addresses are hex strings ("0x1a2b3c").',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        addr: { type: 'string', description: 'Absolute address, hex' },
+        rva: { type: 'string', description: 'Module RVA, hex (imagebase 0x100000000 + slide)' },
+        size: { type: 'number', description: 'Bytes to read, 1..65536 (default 16)' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_mem_write',
+    description: 'Write process memory at an absolute address or module RVA. Provide hex bytes, or int with an optional size 1..8.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        addr: { type: 'string', description: 'Absolute address, hex' },
+        rva: { type: 'string', description: 'Module RVA, hex' },
+        hex: { type: 'string', description: 'Bytes as hex, e.g. "01000000"' },
+        int: { type: 'number', description: 'Integer value to write little-endian' },
+        size: { type: 'number', description: 'Width for int writes, 1..8 (default 8)' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_enc',
+    description: 'Decode an EncryptedInt / EncryptedInt64 at an address by calling its own vtable getter (slot 16 by default, 40 for arrays). Use wide:1 for int64.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        addr: { type: 'string', description: 'Absolute address of the EncryptedInt object, hex' },
+        vt: { type: 'number', description: 'Vtable slot for the getter (default 16, arrays use 40)' },
+        wide: { type: 'boolean', description: 'Call as int64 getter' },
+      },
+      required: ['addr'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_cfg',
+    description: 'Set one DS3Config field live (prefix must be on the allowlist: auto/drop/gold/score/slot/gunner/tower/raid/net/log/playtime/burst) and save it to disk.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        key: { type: 'string', description: 'DS3Config property name' },
+        value: { description: 'New value (number, boolean or string)' },
+      },
+      required: ['key', 'value'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_shot',
+    description: 'Screenshot the game window on the phone and save it as PNG on the laptop; returns the path. OpenGL surfaces often come back black — treat that as a limitation, not a failure.',
+    inputSchema: {
+      type: 'object',
+      properties: { path: { type: 'string', description: 'Optional destination path' } },
+      additionalProperties: false,
+    },
+  },
+];
+
+async function callTool(name, args) {
+  const dev = currentDevice();
+
+  if (name === 'cw3_status') {
+    const info = await api(dev, '/info');
+    return ok(`device ${dev.ip}:${dev.port} token=${dev.token.slice(0, 4)}… ios=${info.ios} model=${info.model}\n` +
+      `pid=${info.pid} uptime=${info.uptime}s requests=${info.requests} slide=${info.slide} imagebase=${info.imagebase}`);
+  }
+
+  if (name === 'cw3_state') {
+    const st = await api(dev, '/state');
+    const head = `gs=${st.gs} scene=${st.scene} mode=${st.mode} inBattle=${st.inBattle} ` +
+      `allies=${st.allies} enemies=${st.enemies} gold=${st.gold} score=${st.score} towerFloor=${st.towerFloor} ` +
+      `drops=[${st.drops}] advBonus=${st.adventureBonus} advEarned=${st.adventureEarned} ticks=${st.ticks}`;
+    const extra = st.walletRaw ? `\nwalletRaw(GS+0x150D80,128B)=${st.walletRaw}` : '';
+    const caps = st.stageCaps ? `\nstageCaps=${JSON.stringify(st.stageCaps)}` : '';
+    return ok(head + extra + caps);
+  }
+
+  if (name === 'cw3_log') {
+    const max = Math.min(Math.max(args.max || 200, 1), 2000);
+    let since = args.reset ? 0 : (typeof args.since === 'number' ? args.since : logCursor);
+    const q = await api(dev, `/log?since=${since}&max=${max}`);
+    logCursor = q.next;
+    if (!q.lines.length) return ok(`no new lines (cursor ${q.next})`);
+    const note = q.dropped ? `\n[dropped: ring buffer wrapped before the cursor]\n` : '';
+    return ok(note + q.lines.join('\n') + `\n[cursor ${q.next}, ${q.lines.length} new line(s)]`);
+  }
+
+  if (name === 'cw3_hooks') {
+    const q = await api(dev, '/hooks');
+    const rows = Object.keys(q.hooks).sort().map((k) => {
+      const h = q.hooks[k];
+      return `${h.ok ? 'OK  ' : 'FAIL'} ${k} @${h.addr} ${h.detail}`;
+    });
+    return ok(rows.join('\n') || 'no hooks recorded');
+  }
+
+  if (name === 'cw3_act') {
+    const q = await api(dev, '/act', { name: args.name, arg: args.arg });
+    return ok(`${args.name} -> ${q.result || 'done'}`);
+  }
+
+  if (name === 'cw3_mem_read') {
+    const q = await api(dev, '/mem', { op: 'read', addr: args.addr, rva: args.rva, size: args.size });
+    return ok(`${q.addr} +${q.size} = ${q.hex}\nint64=${q.int}`);
+  }
+
+  if (name === 'cw3_mem_write') {
+    const body = { op: 'write', addr: args.addr, rva: args.rva };
+    if (args.hex !== undefined) body.hex = args.hex;
+    if (args.int !== undefined) body.int = args.int;
+    if (args.size !== undefined) body.size = args.size;
+    const q = await api(dev, '/mem', body);
+    return ok(`wrote ${q.size} byte(s) at ${q.addr}`);
+  }
+
+  if (name === 'cw3_enc') {
+    const q = await api(dev, '/enc', { addr: args.addr, vt: args.vt, wide: args.wide ? 1 : 0 });
+    return ok(`${q.addr} vt=${q.vt} getter=${q.fn} -> ${q.value}`);
+  }
+
+  if (name === 'cw3_cfg') {
+    const q = await api(dev, '/cfg', { key: args.key, value: args.value });
+    return ok(`${q.key} = ${JSON.stringify(q.value)} (saved)`);
+  }
+
+  if (name === 'cw3_shot') {
+    const res = await request(dev, '/shot');
+    if (res.status !== 200) throw new Error(`screenshot failed: HTTP ${res.status} ${res.body.toString('utf8').slice(0, 120)}`);
+    const out = args.path || path.join(os.tmpdir(), `cw3-shot-${Date.now()}.png`);
+    fs.writeFileSync(out, res.body);
+    return ok(`saved ${res.body.length} bytes to ${out}`);
+  }
+
+  throw new Error(`unknown tool ${name}`);
+}
+
+// ---------------------------------------------------------------- MCP
+
+function send(msg) {
+  process.stdout.write(JSON.stringify(msg) + '\n');
+}
+
+function reply(id, result) { send({ jsonrpc: '2.0', id, result }); }
+function replyError(id, code, message) { send({ jsonrpc: '2.0', id, error: { code, message } }); }
+
+async function handle(msg) {
+  const { id, method, params } = msg;
+  const isNotification = id === undefined || id === null;
+
+  if (method === 'initialize') {
+    const asked = params && params.protocolVersion;
+    reply(id, {
+      protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+      capabilities: { tools: { listChanged: false } },
+      serverInfo: { name: 'cw3-link', version: '1.0.0' },
+    });
+    return;
+  }
+  if (method === 'notifications/initialized' || method === 'notifications/cancelled') return;
+  if (method === 'ping') { if (!isNotification) reply(id, {}); return; }
+
+  if (method === 'tools/list') {
+    reply(id, { tools: TOOLS });
+    return;
+  }
+  if (method === 'tools/call') {
+    const name = params && params.name;
+    const args = (params && params.arguments) || {};
+    try {
+      reply(id, await callTool(name, args));
+    } catch (err) {
+      reply(id, fail(`${name}: ${err.message}`));
+    }
+    return;
+  }
+  if (method === 'resources/list') { reply(id, { resources: [] }); return; }
+  if (method === 'prompts/list') { reply(id, { prompts: [] }); return; }
+  if (isNotification) return;
+  replyError(id, -32601, `method not found: ${method}`);
+}
+
+function main() {
+  startBeacon();
+  process.stderr.write('[cw3-bridge] MCP stdio ready\n');
+
+  let buffer = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => {
+    buffer += chunk;
+    let idx;
+    while ((idx = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx + 1);
+      if (!line) continue;
+      let msg;
+      try { msg = JSON.parse(line); } catch (_) {
+        process.stderr.write(`[cw3-bridge] bad JSON line: ${line.slice(0, 200)}\n`);
+        continue;
+      }
+      handle(msg).catch((err) => {
+        process.stderr.write(`[cw3-bridge] handler error: ${err.message}\n`);
+      });
+    }
+  });
+  process.stdin.on('end', () => process.exit(0));
+}
+
+main();
