@@ -7,18 +7,31 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    # macos-15-intel kept hanging on the Theos install; build on the arm64 image
+    # instead and fail fast instead of spinning forever.
+    runs-on: macos-14
+    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install Theos & tools
+        timeout-minutes: 12
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 30
         run: |
+          set -euo pipefail
           brew install ldid xz dpkg
-          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+          git -C "$HOME/theos" submodule update --init --depth 1 --recursive
           mkdir -p "$HOME/theos/sdks"
-          curl -sL https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz | tar -xJ -C "$HOME/theos/sdks"
+          curl -fsSL --retry 3 --retry-delay 5 \
+            https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz \
+            | tar -xJ -C "$HOME/theos/sdks"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
       - name: Build standalone .dylib (No-Substrate for ESign/Sideload) & rootful .deb
