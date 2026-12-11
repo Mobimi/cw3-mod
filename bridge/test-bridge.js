@@ -26,9 +26,10 @@ function check(name, condition, detail) {
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
-function startChild(file, label, withStdin) {
+function startChild(file, label, withStdin, extraEnv) {
   const child = spawn(process.execPath, [path.join(__dirname, file)], {
     stdio: [withStdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+    env: Object.assign({}, process.env, extraEnv || {}),
   });
   child.stderr.on('data', (d) => process.stderr.write(`[${label}!] ${d.toString().trim()}\n`));
   // child stdout is the MCP protocol stream; only surface it for the mock.
@@ -85,10 +86,14 @@ function makeClient(child) {
 async function main() {
   console.log(`node ${process.version}`);
 
-  const mock = startChild('mock-device.js', 'mock');
+  // Use a private beacon port so a live DSH bridge holding udp/8792 cannot steal
+  // the mock's packets (Windows delivers a datagram to one bound socket).
+  const TEST_BEACON_PORT = '8892';
+
+  const mock = startChild('mock-device.js', 'mock', false, { MOCK_BEACON_PORT: TEST_BEACON_PORT });
   await sleep(700);
 
-  const bridge = startChild('cw3-bridge.js', 'bridge', true);
+  const bridge = startChild('cw3-bridge.js', 'bridge', true, { CW3_BEACON_PORT: TEST_BEACON_PORT });
   const mcp = makeClient(bridge);
   await sleep(1600); // let at least one beacon arrive
 

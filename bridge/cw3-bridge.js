@@ -11,17 +11,24 @@
  *
  * Environment overrides (when the beacon is blocked):
  *   CW3_HOST=192.168.1.7  CW3_PORT=8791  CW3_TOKEN=<from the LINK log line>
+ *
+ * Each one is pinned independently: set CW3_HOST/CW3_PORT to reach the game
+ * through a USB tunnel (iproxy) while the rotating token still arrives by
+ * beacon. Set CW3_TOKEN too when beacons cannot reach the laptop at all.
  */
 
 'use strict';
 
 const dgram = require('dgram');
-const http = require('http');
+const net = require('net');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const BEACON_PORT = 8792;
+const BEACON_PORT = Number(process.env.CW3_BEACON_PORT || 8792);
+const PIN_HOST = Boolean(process.env.CW3_HOST);
+const PIN_PORT = Boolean(process.env.CW3_PORT);
+const PIN_TOKEN = Boolean(process.env.CW3_TOKEN);
 const DEVICE_TTL_MS = 20000;
 const HTTP_TIMEOUT_MS = 12000;
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -33,6 +40,8 @@ const device = {
   ios: '',
   bundle: '',
   seenAt: process.env.CW3_HOST ? Date.now() : 0,
+  beacons: 0,
+  lastBeaconAt: 0,
 };
 
 let logCursor = 0;
@@ -52,12 +61,14 @@ function startBeacon() {
     const port = Number(parts[1]);
     const token = parts[2];
     if (!port || !token) return;
-    device.ip = rinfo.address;
-    device.port = port;
-    device.token = token;
+    if (!PIN_HOST) device.ip = rinfo.address;
+    if (!PIN_PORT) device.port = port;
+    if (!PIN_TOKEN) device.token = token;
     device.ios = parts[4] || '';
     device.bundle = parts[5] || '';
     device.seenAt = Date.now();
+    device.lastBeaconAt = Date.now();
+    device.beacons += 1;
   });
   sock.bind(BEACON_PORT, () => {
     try { sock.setBroadcast(true); } catch (_) { /* not fatal */ }
@@ -68,33 +79,83 @@ function startBeacon() {
 
 // ---------------------------------------------------------------- transport
 
-function request(dev, pathname, body) {
+/**
+ * Raw HTTP/1.1 over a plain socket.
+ *
+ * `Host` is deliberately the FIRST header: the in-game parser shipped before
+ * the DS3Link fix skipped one header line, so a token in line 1 was invisible
+ * (it answered 401). Keeping Host first works with both that build and the
+ * fixed one. Responses are plain `Content-Length` bodies with `Connection: close`.
+ */
+function request(dev, pathname, body, timeoutMs) {
   return new Promise((resolve, reject) => {
-    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), 'utf8');
-    const req = http.request({
-      host: dev.ip,
-      port: dev.port,
-      path: pathname,
-      method: payload ? 'POST' : 'GET',
-      timeout: HTTP_TIMEOUT_MS,
-      headers: Object.assign(
-        { 'X-CW3-Token': dev.token, Accept: 'application/json' },
-        payload ? { 'Content-Type': 'application/json', 'Content-Length': payload.length } : {}
-      ),
-    }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    const ms = timeoutMs || HTTP_TIMEOUT_MS;
+    const payload = body === undefined ? '' : JSON.stringify(body);
+    const sock = net.connect({ host: dev.ip, port: dev.port });
+    let buf = Buffer.alloc(0);
+    let done = false;
+
+    const finish = (err, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { sock.destroy(); } catch (_) { /* already gone */ }
+      if (err) reject(err); else resolve(value);
+    };
+
+    const timer = setTimeout(() => {
+      const err = new Error(`timeout after ${ms}ms`);
+      err.code = 'ETIMEDOUT';
+      finish(err);
+    }, ms);
+
+    sock.on('connect', () => {
+      const headers = [
+        `Host: ${dev.ip}:${dev.port}`,
+        `X-CW3-Token: ${dev.token}`,
+        'Accept: application/json',
+      ];
+      if (payload) {
+        headers.push('Content-Type: application/json', `Content-Length: ${Buffer.byteLength(payload)}`);
+      }
+      headers.push('Connection: close');
+      const head = `${payload ? 'POST' : 'GET'} ${pathname} HTTP/1.1\r\n${headers.join('\r\n')}\r\n\r\n`;
+      sock.write(head);
+      if (payload) sock.write(payload);
     });
-    req.on('timeout', () => req.destroy(new Error(`timeout after ${HTTP_TIMEOUT_MS}ms`)));
-    req.on('error', reject);
-    if (payload) req.write(payload);
-    req.end();
+
+    sock.on('data', (d) => { buf = Buffer.concat([buf, d]); });
+    sock.on('error', (err) => finish(err));
+    sock.on('end', () => {
+      try { finish(null, parseHttpResponse(buf)); } catch (err) { finish(err); }
+    });
   });
 }
 
-async function api(dev, pathname, body) {
-  const res = await request(dev, pathname, body);
+function parseHttpResponse(buf) {
+  const split = buf.indexOf('\r\n\r\n');
+  if (split < 0) throw new Error('incomplete HTTP response (no header terminator)');
+  const head = buf.slice(0, split).toString('utf8').split('\r\n');
+  const status = Number((head[0].split(' ')[1]) || 0);
+  let length = -1;
+  const headers = {};
+  for (const line of head.slice(1)) {
+    const i = line.indexOf(':');
+    if (i < 0) continue;
+    const k = line.slice(0, i).trim().toLowerCase();
+    const v = line.slice(i + 1).trim();
+    headers[k] = v;
+    if (k === 'content-length') length = Number(v);
+  }
+  const body = buf.slice(split + 4);
+  if (length >= 0 && body.length !== length) {
+    throw new Error(`short body: got ${body.length} of ${length} bytes`);
+  }
+  return { status, headers, body };
+}
+
+async function api(dev, pathname, body, timeoutMs) {
+  const res = await request(dev, pathname, body, timeoutMs);
   const text = res.body.toString('utf8');
   if (res.status === 401) {
     throw new Error('401 bad token — the game probably relaunched and rotated it; wait for the next beacon or update CW3_TOKEN');
@@ -108,14 +169,25 @@ async function api(dev, pathname, body) {
   return json;
 }
 
+function describeDevice() {
+  if (!device.ip || !device.port || !device.token) return 'no device: no beacon received yet';
+  const age = Math.round((Date.now() - (device.lastBeaconAt || device.seenAt)) / 1000);
+  const portSource = Number(process.env.CW3_PORT) ? 'env' : 'beacon';
+  return `device ${device.ip}:${device.port} (${portSource}) token=${device.token.slice(0, 4)}… ` +
+    `beacons=${device.beacons} last=${age}s ago ios=${device.ios || '?'}`;
+}
+
 function currentDevice() {
   if (!device.ip || !device.port || !device.token) {
     throw new Error('no CW3 device yet — open Cartoon Wars 3 on the phone and wait for a beacon ' +
       '(the game logs a LINK line with port + token). If the LAN blocks broadcast, set CW3_HOST/CW3_PORT/CW3_TOKEN.');
   }
   if (Date.now() - device.seenAt > DEVICE_TTL_MS) {
-    throw new Error(`device ${device.ip}:${device.port} went quiet for >${DEVICE_TTL_MS / 1000}s ` +
-      '(game backgrounded or killed?). Bring CW3 to the foreground and retry.');
+    // A pinned host+port stays valid without beacons as long as the token is known.
+    if (!(PIN_HOST && PIN_PORT && device.token)) {
+      throw new Error(`device ${device.ip}:${device.port} went quiet for >${DEVICE_TTL_MS / 1000}s ` +
+        '(game backgrounded or killed?). Bring CW3 to the foreground and retry.');
+    }
   }
   return device;
 }
@@ -128,6 +200,30 @@ function ok(text, extra) {
 
 function fail(text) {
   return { content: [{ type: 'text', text }], isError: true };
+}
+
+/// Turn a socket failure into the one thing the human should try next.
+function hintForTransport(err) {
+  const code = err.code || '';
+  if (code === 'ETIMEDOUT' || code === 'EHOSTUNREACH' || code === 'ENETUNREACH') {
+    return 'Beacon arrives but TCP does not: the game is almost certainly backgrounded ' +
+      '(iOS freezes the process, so nothing accepts the connection) — bring Cartoon Wars 3 ' +
+      'to the foreground and keep it there while probing. If it is already in the foreground, ' +
+      'the router is isolating wireless clients (AP/client isolation) — turn that off, or feed ' +
+      'the bridge CW3_HOST/CW3_PORT/CW3_TOKEN from the [LINK] log line over a path that allows unicast.';
+  }
+  if (code === 'ECONNREFUSED') {
+    if (PIN_HOST && /^(127\.|localhost)/.test(device.ip)) {
+      return `Nothing is listening on ${device.ip}:${device.port}: the USB tunnel is down or iproxy exited. ` +
+        `Start it again: iproxy.exe ${device.port} ${device.port} (phone plugged in, unlocked, Trusted).`;
+    }
+    return 'Nothing is listening on that port. Either the app relaunched on another port ' +
+      '(wait for a fresh beacon) or the link never bound — check the [LINK] line in the game log.';
+  }
+  if (code === 'ECONNRESET' || code === 'EPIPE') {
+    return 'Connection dropped mid-request — token mismatch or the app crashed. Re-read the token from the newest beacon.';
+  }
+  return 'Unexpected transport failure; see the code above.';
 }
 
 // ---------------------------------------------------------------- tools
@@ -244,9 +340,16 @@ async function callTool(name, args) {
   const dev = currentDevice();
 
   if (name === 'cw3_status') {
-    const info = await api(dev, '/info');
-    return ok(`device ${dev.ip}:${dev.port} token=${dev.token.slice(0, 4)}… ios=${info.ios} model=${info.model}\n` +
-      `pid=${info.pid} uptime=${info.uptime}s requests=${info.requests} slide=${info.slide} imagebase=${info.imagebase}`);
+    if (!device.ip || !device.port || !device.token) return ok(describeDevice());
+    let info;
+    try {
+      info = await api(device, '/info', undefined, 5000);
+    } catch (err) {
+      return ok(`${describeDevice()}\nHTTP /info FAILED: ${err.code ? err.code + ' ' : ''}${err.message}\n` +
+        hintForTransport(err));
+    }
+    return ok(`${describeDevice()}\nUP ios=${info.ios} model=${info.model} pid=${info.pid} ` +
+      `uptime=${info.uptime}s requests=${info.requests} slide=${info.slide} imagebase=${info.imagebase}`);
   }
 
   if (name === 'cw3_state') {

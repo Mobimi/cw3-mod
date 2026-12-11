@@ -373,6 +373,9 @@ static void *ds3BeaconThread(void *ctx) {
     char *lineEnd = strstr((char *)req, "\r\n");
     char *headerStart = (char *)req + headerLen;
     if (lineEnd) {
+        // Headers begin right after the request line's CRLF. Capture the offset
+        // before the line is split, otherwise the first header is skipped.
+        headerStart = lineEnd + 2;
         *lineEnd = 0;
         char *sp1 = strchr((char *)req, ' ');
         if (sp1) {
@@ -382,9 +385,6 @@ static void *ds3BeaconThread(void *ctx) {
             if (sp2) {
                 *sp2 = 0;
                 strlcpy(path, sp1 + 1, sizeof(path));
-                headerStart = sp2 + 1;
-                char *eol = strstr(headerStart, "\r\n");
-                headerStart = eol ? eol + 2 : (char *)req + headerLen;
             }
         }
         *lineEnd = '\r';
