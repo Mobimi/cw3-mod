@@ -50,6 +50,7 @@
     _slot9Value = 0;
     _raidSeqValue = 0;
     _autoKillDelayTicks = 180;
+    _autoWinMapDelayTicks = 40;
     _netRingOn = YES;
     _logMoneyDelta = YES;
     return self;
@@ -127,6 +128,8 @@
     DS3B(@"autoKillTower", autoKillTower);
     DS3B(@"autoKillNonMap", autoKillNonMap);
     DS3I(@"autoKillDelayTicks", autoKillDelayTicks);
+    DS3B(@"autoWinMap", autoWinMap);
+    DS3I(@"autoWinMapDelayTicks", autoWinMapDelayTicks);
     DS3B(@"netRingOn", netRingOn);
     DS3B(@"logMoneyDelta", logMoneyDelta);
     DS3B(@"autoCopySvr", autoCopySvr);
@@ -214,6 +217,8 @@
         @"autoKillTower":   @(self.autoKillTower),
         @"autoKillNonMap":  @(self.autoKillNonMap),
         @"autoKillDelayTicks": @(self.autoKillDelayTicks),
+        @"autoWinMap":      @(self.autoWinMap),
+        @"autoWinMapDelayTicks": @(self.autoWinMapDelayTicks),
         @"netRingOn":       @(self.netRingOn),
         @"logMoneyDelta":   @(self.logMoneyDelta),
         @"autoCopySvr":     @(self.autoCopySvr),

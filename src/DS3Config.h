@@ -66,6 +66,8 @@
 @property (nonatomic, assign) BOOL autoKillTower;
 @property (nonatomic, assign) BOOL autoKillNonMap;       // auto-kill ONLY outside Adventure 3/24 (test)
 @property (nonatomic, assign) NSInteger autoKillDelayTicks;
+@property (nonatomic, assign) BOOL autoWinMap;               // Adventure 3/24: soften enemy castle to hp 1 so the game's own victory path runs
+@property (nonatomic, assign) NSInteger autoWinMapDelayTicks; // ticks after battle start before the castle is softened (10 Hz)
 
 // === Diagnostics ===
 @property (nonatomic, assign) BOOL netRingOn;

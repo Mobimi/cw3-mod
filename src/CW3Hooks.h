@@ -33,6 +33,9 @@ typedef struct {
 
 /// One-tap battle actions (all verified against CW3.i64).
 - (void)instantWinBattle;
+/// Adventure 3/24: drop every enemy castle to 1 HP instead of 0, so the game's own
+/// damage path runs the victory sequence (hard zeroing can skip the result screen).
+- (int)softenEnemyCastle;
 - (void)healAllAllies;
 - (void)pushbackEnemies;
 - (void)pullEnemiesFront;

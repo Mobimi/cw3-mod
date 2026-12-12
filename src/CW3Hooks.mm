@@ -1197,6 +1197,30 @@ static void *readStateManagerFromView(id gameMainView) {
     CW3LogInfo(@"ACTION", @"Instant Win triggered (enemy towers zeroed=%d)", destroyed);
 }
 
+- (int)softenEnemyCastle {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return 0;
+    uintptr_t poolBase = gs + CW3Offsets::GS_OFF_ENTITY_POOL;
+    int softened = 0;
+    for (size_t i = 1; i < CW3Offsets::ENTITY_COUNT; i++) {
+        uintptr_t ent = poolBase + i * CW3Offsets::ENTITY_STRIDE;
+        uint8_t active = 0, team = 0;
+        int32_t etype = 0;
+        if (!CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_ACTIVE, active) || !active) continue;
+        CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_TEAM, team);
+        CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_TYPE, etype);
+        if (team != CW3Offsets::ENT_TEAM_ENEMY) continue;
+        if (!(etype == 4 || i == 1)) continue;
+        int64_t hp = 0;
+        if (!CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, hp)) continue;
+        if (hp <= 1) continue;
+        CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, (int64_t)1);
+        softened++;
+    }
+    CW3LogInfo(@"ACTION", @"Enemy castle softened to 1 HP (n=%d)", softened);
+    return softened;
+}
+
 - (void)healAllAllies {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs) return;

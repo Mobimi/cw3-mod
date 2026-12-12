@@ -566,6 +566,25 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     [_content addSubview:_macroLabel];
     y += 22;
 
+    y = [self addSection:@"ADVENTURE MAP — WIN NGAY" y:y];
+    y = [self addToggle:@"Tự win mỗi trận (hạ thành địch còn 1 máu)" value:c.autoWinMap setter:^(BOOL on) {
+        DS3Config *cc = [DS3Config shared];
+        cc.autoWinMap = on;
+        [cc save];
+    } y:y];
+    y = [self addButtonRow:@[@"WIN NGAY", @"CHẬM HƠN", @"NHANH HƠN"]
+                     colors:@[violet, grey, grey]
+                    actions:@[^{ int n = [[DS3Exploits shared] softenWinMap];
+                                  CW3LogInfo(@"DS3", @"win-ngay: softened=%d", n); },
+                              ^{ DS3Config *cc = [DS3Config shared];
+                                 cc.autoWinMapDelayTicks = MIN(150, cc.autoWinMapDelayTicks + 10);
+                                 [cc save]; [weakSelf rebuildTabContent]; },
+                              ^{ DS3Config *cc = [DS3Config shared];
+                                 cc.autoWinMapDelayTicks = MAX(5, cc.autoWinMapDelayTicks - 10);
+                                 [cc save]; [weakSelf rebuildTabContent]; }]
+                        y:y];
+    y = [self addNote:[NSString stringWithFormat:@"Bật → vào map, sau %ld giây thành địch còn 1 máu, lính bắn 1 phát là win + hiện bảng thưởng như thường. 'WIN NGAY' hạ tay giữa trận.", (long)(c.autoWinMapDelayTicks / 10)] y:y];
+
     y = [self addSection:@"1 NÚT — BẬT RỒI CHƠI" y:y];
     y = [self addNote:@"Bật, vào map hard chơi bình thường. Mỗi trận app tự ghi số. Xong bấm COPY REPORT đưa tôi." y:y];
 
