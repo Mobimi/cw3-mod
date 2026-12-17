@@ -51,6 +51,13 @@
     _raidSeqValue = 0;
     _autoKillDelayTicks = 180;
     _autoWinMapDelayTicks = 40;
+    _stageSpoofValue = 200;
+    _raidStage = 0;
+    _raidLevel = 0;
+    _raidLimit = 0;
+    _teamFieldA = 0;
+    _teamFieldB = 0;
+    _shopQty = 5;
     _netRingOn = YES;
     _logMoneyDelta = YES;
     return self;
@@ -130,6 +137,25 @@
     DS3I(@"autoKillDelayTicks", autoKillDelayTicks);
     DS3B(@"autoWinMap", autoWinMap);
     DS3I(@"autoWinMapDelayTicks", autoWinMapDelayTicks);
+    DS3B(@"stageSpoofOn", stageSpoofOn);
+    DS3I(@"stageSpoofValue", stageSpoofValue);
+    DS3B(@"slot4On", slot4On);
+    DS3I(@"slot4Value", slot4Value);
+    DS3B(@"slot5On", slot5On);
+    DS3I(@"slot5Value", slot5Value);
+    DS3B(@"slot7On", slot7On);
+    DS3I(@"slot7Value", slot7Value);
+    DS3B(@"slot8On", slot8On);
+    DS3I(@"slot8Value", slot8Value);
+    DS3B(@"raidTamperOn", raidTamperOn);
+    DS3I(@"raidStage", raidStage);
+    DS3I(@"raidLevel", raidLevel);
+    DS3I(@"raidLimit", raidLimit);
+    DS3B(@"teamFieldOn", teamFieldOn);
+    DS3I(@"teamFieldA", teamFieldA);
+    DS3I(@"teamFieldB", teamFieldB);
+    DS3B(@"shopQtyOn", shopQtyOn);
+    DS3I(@"shopQty", shopQty);
     DS3B(@"netRingOn", netRingOn);
     DS3B(@"logMoneyDelta", logMoneyDelta);
     DS3B(@"autoCopySvr", autoCopySvr);
@@ -170,6 +196,16 @@
     if (_gunnerKills < 0) _gunnerKills = 0;
     if (_towerFloor < 0) _towerFloor = 0;
     if (_towerFloor > 100000) _towerFloor = 100000;
+    if (_stageSpoofValue < 1) _stageSpoofValue = 1;
+    if (_stageSpoofValue > 300) _stageSpoofValue = 300;
+    if (_raidStage < 0) _raidStage = 0;
+    if (_raidLevel < 0) _raidLevel = 0;
+    if (_raidLimit < 0) _raidLimit = 0;
+    if (_raidStage > 300) _raidStage = 300;
+    if (_raidLevel > 999) _raidLevel = 999;
+    if (_raidLimit > 99999) _raidLimit = 99999;
+    if (_shopQty < 2) _shopQty = 2;
+    if (_shopQty > 99) _shopQty = 99;
 }
 
 - (NSDictionary *)dictionaryValue {
@@ -219,6 +255,25 @@
         @"autoKillDelayTicks": @(self.autoKillDelayTicks),
         @"autoWinMap":      @(self.autoWinMap),
         @"autoWinMapDelayTicks": @(self.autoWinMapDelayTicks),
+        @"stageSpoofOn":    @(self.stageSpoofOn),
+        @"stageSpoofValue": @(self.stageSpoofValue),
+        @"slot4On":         @(self.slot4On),
+        @"slot4Value":      @(self.slot4Value),
+        @"slot5On":         @(self.slot5On),
+        @"slot5Value":      @(self.slot5Value),
+        @"slot7On":         @(self.slot7On),
+        @"slot7Value":      @(self.slot7Value),
+        @"slot8On":         @(self.slot8On),
+        @"slot8Value":      @(self.slot8Value),
+        @"raidTamperOn":    @(self.raidTamperOn),
+        @"raidStage":       @(self.raidStage),
+        @"raidLevel":       @(self.raidLevel),
+        @"raidLimit":       @(self.raidLimit),
+        @"teamFieldOn":     @(self.teamFieldOn),
+        @"teamFieldA":      @(self.teamFieldA),
+        @"teamFieldB":      @(self.teamFieldB),
+        @"shopQtyOn":       @(self.shopQtyOn),
+        @"shopQty":         @(self.shopQty),
         @"netRingOn":       @(self.netRingOn),
         @"logMoneyDelta":   @(self.logMoneyDelta),
         @"autoCopySvr":     @(self.autoCopySvr),

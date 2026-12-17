@@ -160,6 +160,30 @@ static constexpr size_t GS_OFF_RAID_INDEX          = 0x245E18;   // int32 curren
 static constexpr size_t RAID_RECORD_STRIDE         = 0xF0;
 static constexpr size_t RAID_RECORD_OFF_STG_SEQ    = 0x00;       // int64 sent as cmd 222 param[0]
 
+// ---- Deep exploit wave (2026-12-17) ----
+// cmd 108 param[3] = 10*GS[0x1FF490] + GS[0x1FF4A0] (both EncryptedInt, get16/set24)
+static constexpr size_t GS_OFF_ADV_STAGE_CHAP      = 0x1FF490;
+static constexpr size_t GS_OFF_ADV_STAGE_NUM       = 0x1FF4A0;
+// cmd 108 extra window slots (p4/p5 are bytes, p7/p8 int32)
+static constexpr size_t GS_OFF_ADV_WIN_SLOT4       = 0x228C8C;  // p4 = byte ^ 1
+static constexpr size_t GS_OFF_ADV_WIN_SLOT5       = 0x22F554;  // p5 = byte
+static constexpr size_t GS_OFF_ADV_WIN_SLOT7       = 0x233208;  // p7 = (int != 0)
+static constexpr size_t GS_OFF_ADV_WIN_SLOT8       = 0x245394;  // p8 = int + 1
+// mode 106 (Team Battle) cmd 236 params p1/p2
+static constexpr size_t GS_OFF_TEAM_FIELD_A         = 0x246024;
+static constexpr size_t GS_OFF_TEAM_FIELD_B         = 0x2460DC;
+// mode 104 (Raid) cmd 222 record extra fields (record = GS+0x2454B8 + idx*0xF0)
+static constexpr size_t RAID_RECORD_OFF_STAGE       = 0x04;
+static constexpr size_t RAID_RECORD_OFF_LEVEL       = 0x08;
+static constexpr size_t RAID_RECORD_OFF_LIMIT       = 0x0C;
+static constexpr size_t RAID_RECORD_OFF_CHKSUM      = 0xE4;
+// checksum helper used by cmd 222/236/304/278: int32 (void *gs, int64_t val)
+static constexpr uintptr_t RVA_CHECKSUM             = 0x00036B14;
+// star grid: star = base + 0x370*type + 0x2C*(stage/10) + 4*(stage%10)
+static constexpr size_t GS_OFF_STAR_GRID            = 0x1DF378;
+static constexpr size_t STAR_GRID_TYPE_STRIDE       = 0x370;
+static constexpr size_t STAR_GRID_CHAP_STRIDE       = 0x2C;
+
 // outbound frame builder/sender (C, not hookable under the no-Substrate rule, but callable):
 //   RVA_FRAME_SEND(int cmd, void *params, int len)  -> frames + obfuscates + CFSocketSendData
 static constexpr uintptr_t RVA_FRAME_SEND        = 0x001A8D48;

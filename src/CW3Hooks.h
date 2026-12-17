@@ -74,4 +74,17 @@ typedef struct {
 /// Read current raid record values for diagnostics; returns NO when no record/index.
 - (BOOL)ds3ReadRaidRecord:(int64_t *)seq idx:(int32_t *)idx;
 
+#pragma mark - Deep exploit wave (2026-12-17)
+
+/// Adventure cmd 108 p3: stage = 10*chap + num (two EncryptedInts).
+- (BOOL)ds3SetAdventureStage:(int32_t)stage;
+/// Adventure cmd 108 extra window slot: 4=p4, 5=p5, 7=p7, 8=p8.
+- (BOOL)ds3SetAdventureWindowSlot:(NSInteger)slot value:(int32_t)value;
+/// Mode 104 (Raid): write record stage/level/limit and refresh rec+0xE4 chksum.
+- (BOOL)ds3TamperRaidRecordStage:(int32_t)stage level:(int32_t)level limit:(int32_t)limit;
+/// Mode 106 (Team Battle): write cmd 236 p1/p2 fields (0x246024 / 0x2460DC).
+- (BOOL)ds3SetTeamFields:(int32_t)a b:(int32_t)b;
+/// Local star grid: set every stage star to 3 (client-side unlock). Returns count changed.
+- (int)ds3UnlockAllStars;
+
 @end

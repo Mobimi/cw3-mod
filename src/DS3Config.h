@@ -69,6 +69,23 @@
 @property (nonatomic, assign) BOOL autoWinMap;               // Adventure 3/24: soften enemy castle to hp 1 so the game's own victory path runs
 @property (nonatomic, assign) NSInteger autoWinMapDelayTicks; // ticks after battle start before the castle is softened (10 Hz)
 
+// === Deep exploit wave (2026-12-17) ===
+@property (nonatomic, assign) BOOL stageSpoofOn;          // cmd 108 p3 stage spoof
+@property (nonatomic, assign) NSInteger stageSpoofValue;  // 1..300
+@property (nonatomic, assign) BOOL slot4On; @property (nonatomic, assign) NSInteger slot4Value; // byte ^ 1
+@property (nonatomic, assign) BOOL slot5On; @property (nonatomic, assign) NSInteger slot5Value; // byte
+@property (nonatomic, assign) BOOL slot7On; @property (nonatomic, assign) NSInteger slot7Value; // int != 0
+@property (nonatomic, assign) BOOL slot8On; @property (nonatomic, assign) NSInteger slot8Value; // int + 1
+@property (nonatomic, assign) BOOL raidTamperOn;         // mode 104 record stage/level/limit + chksum
+@property (nonatomic, assign) NSInteger raidStage;
+@property (nonatomic, assign) NSInteger raidLevel;
+@property (nonatomic, assign) NSInteger raidLimit;
+@property (nonatomic, assign) BOOL teamFieldOn;          // mode 106 cmd 236 p1/p2
+@property (nonatomic, assign) NSInteger teamFieldA;
+@property (nonatomic, assign) NSInteger teamFieldB;
+@property (nonatomic, assign) BOOL shopQtyOn;            // cmd 130 p1 quantity tamper
+@property (nonatomic, assign) NSInteger shopQty;
+
 // === Diagnostics ===
 @property (nonatomic, assign) BOOL netRingOn;
 @property (nonatomic, assign) BOOL logMoneyDelta;

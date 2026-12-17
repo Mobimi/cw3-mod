@@ -1527,4 +1527,76 @@ static void *readStateManagerFromView(id gameMainView) {
     return ok;
 }
 
+#pragma mark - Deep exploit wave (2026-12-17)
+
+- (BOOL)ds3SetAdventureStage:(int32_t)stage {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || stage < 0) return NO;
+    if (!isAdventureMapMode(g_snap.battleMode)) return NO;
+    int32_t chap = stage / 10, num = stage % 10;
+    BOOL okA = writeEncryptedIntSet24(gs + CW3Offsets::GS_OFF_ADV_STAGE_CHAP, chap);
+    BOOL okB = writeEncryptedIntSet24(gs + CW3Offsets::GS_OFF_ADV_STAGE_NUM, num);
+    return okA && okB;
+}
+
+- (BOOL)ds3SetAdventureWindowSlot:(NSInteger)slot value:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || !isAdventureMapMode(g_snap.battleMode)) return NO;
+    switch (slot) {
+        case 4: return CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_ADV_WIN_SLOT4, (uint8_t)(value & 1));
+        case 5: return CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_ADV_WIN_SLOT5, (uint8_t)(value & 1));
+        case 7: return CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_ADV_WIN_SLOT7, value);
+        case 8: return CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_ADV_WIN_SLOT8, value);
+        default: return NO;
+    }
+}
+
+- (BOOL)ds3TamperRaidRecordStage:(int32_t)stage level:(int32_t)level limit:(int32_t)limit {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || g_snap.battleMode != 104) return NO;
+    int32_t idx = -1;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RAID_INDEX, idx)) return NO;
+    if (idx < 0 || idx > 63) return NO;
+    uintptr_t rec = gs + CW3Offsets::GS_OFF_RAID_RECORD + (size_t)idx * CW3Offsets::RAID_RECORD_STRIDE;
+    if (!CW3Offsets::safeWrite<int32_t>(rec + CW3Offsets::RAID_RECORD_OFF_STAGE, stage)) return NO;
+    if (!CW3Offsets::safeWrite<int32_t>(rec + CW3Offsets::RAID_RECORD_OFF_LEVEL, level)) return NO;
+    if (!CW3Offsets::safeWrite<int32_t>(rec + CW3Offsets::RAID_RECORD_OFF_LIMIT, limit)) return NO;
+    // Inbound gate: rec+0xE4 == sub_100036B14(gs, stage+level+limitime)
+    uintptr_t fnAddr = CW3Offsets::resolveAddress(CW3Offsets::RVA_CHECKSUM);
+    uintptr_t probe = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>(fnAddr, probe)) return NO;
+    typedef int32_t (*ds3ChecksumFn)(void *, int64_t);
+    int32_t sum = stage + level + limit;
+    int32_t chk = ((ds3ChecksumFn)fnAddr)((void *)gs, (int64_t)sum);
+    return CW3Offsets::safeWrite<int32_t>(rec + CW3Offsets::RAID_RECORD_OFF_CHKSUM, chk);
+}
+
+- (BOOL)ds3SetTeamFields:(int32_t)a b:(int32_t)b {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || g_snap.battleMode != 106) return NO;
+    BOOL okA = CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_TEAM_FIELD_A, a);
+    BOOL okB = CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_TEAM_FIELD_B, b);
+    return okA && okB;
+}
+
+- (int)ds3UnlockAllStars {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return 0;
+    int n = 0;
+    for (int t = 0; t < 3; t++) {
+        for (int ch = 0; ch < 20; ch++) {
+            for (int st = 0; st < 10; st++) {
+                uintptr_t addr = gs + CW3Offsets::GS_OFF_STAR_GRID
+                    + (size_t)t * CW3Offsets::STAR_GRID_TYPE_STRIDE
+                    + (size_t)ch * CW3Offsets::STAR_GRID_CHAP_STRIDE + (size_t)st * 4;
+                int32_t cur = 0;
+                if (CW3Offsets::safeRead<int32_t>(addr, cur) && cur < 3) {
+                    if (CW3Offsets::safeWrite<int32_t>(addr, 3)) n++;
+                }
+            }
+        }
+    }
+    return n;
+}
+
 @end

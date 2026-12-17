@@ -15,6 +15,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     DS3TabGold,
     DS3TabDrops,
     DS3TabNet,
+    DS3TabDeep,
     DS3TabCount
 };
 
@@ -172,7 +173,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 }
 
 - (void)buildTabBar {
-    NSArray<NSString *> *names = @[@"AUTO", @"GOLD", @"CRYSTAL", @"LOG"];
+    NSArray<NSString *> *names = @[@"AUTO", @"GOLD", @"CRYSTAL", @"LOG", @"DEEP"];
     CGFloat x = 0;
     for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -467,6 +468,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         case DS3TabGold:  y = [self buildGoldTab:y]; break;
         case DS3TabDrops: y = [self buildCrystalTab:y]; break;
         case DS3TabNet:   y = [self buildNetTab:y]; break;
+        case DS3TabDeep:  y = [self buildDeepTab:y]; break;
         default: break;
     }
     _content.contentSize = CGSizeMake(_content.bounds.size.width, y + 20);
@@ -743,6 +745,58 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 
     y = [self addButton:@"Bơm loot ngay (trận này)" color:[UIColor colorWithRed:0.30 green:0.20 blue:0.55 alpha:1.0]
                  action:^{ [[DS3Exploits shared] injectDropsNow]; } y:y];
+    return y;
+}
+
+- (CGFloat)buildDeepTab:(CGFloat)y {
+    DS3Config *c = [DS3Config shared];
+
+    y = [self addSection:@"ADVENTURE — STAGE SPOOF (cmd 108 p3)" y:y];
+    y = [self addToggle:@"Bật stage spoof" value:c.stageSpoofOn setter:^(BOOL on) { c.stageSpoofOn = on; } y:y];
+    y = [self addSlider:@"Stage gửi lên server" min:1 max:300 value:(double)c.stageSpoofValue step:1
+                 setter:^(double v) { c.stageSpoofValue = (NSInteger)v; } y:y];
+    y = [self addNote:@"Đánh màn thật nhưng packet win gửi stage = số này. Thử 200 khi đang ở màn thấp → xem server có tính cap/mở màn theo stage ảo." y:y];
+
+    y = [self addSection:@"CMD 108 — SLOT 4 / 5 / 7 / 8" y:y];
+    y = [self addToggle:@"Bật slot 4 (byte ^ 1)" value:c.slot4On setter:^(BOOL on) { c.slot4On = on; } y:y];
+    y = [self addSlider:@"slot4" min:0 max:1 value:(double)c.slot4Value step:1 setter:^(double v) { c.slot4Value = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Bật slot 5 (byte)" value:c.slot5On setter:^(BOOL on) { c.slot5On = on; } y:y];
+    y = [self addSlider:@"slot5" min:0 max:1 value:(double)c.slot5Value step:1 setter:^(double v) { c.slot5Value = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Bật slot 7 (int != 0)" value:c.slot7On setter:^(BOOL on) { c.slot7On = on; } y:y];
+    y = [self addSlider:@"slot7" min:0 max:1 value:(double)c.slot7Value step:1 setter:^(double v) { c.slot7Value = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Bật slot 8 (int + 1)" value:c.slot8On setter:^(BOOL on) { c.slot8On = on; } y:y];
+    y = [self addSlider:@"slot8" min:0 max:100 value:(double)c.slot8Value step:1 setter:^(double v) { c.slot8Value = (NSInteger)v; } y:y];
+
+    y = [self addSection:@"RAID (104) / TEAM BATTLE (106)" y:y];
+    y = [self addToggle:@"Raid 104 — sửa record" value:c.raidTamperOn setter:^(BOOL on) { c.raidTamperOn = on; } y:y];
+    y = [self addSlider:@"raid stage" min:0 max:300 value:(double)c.raidStage step:1 setter:^(double v) { c.raidStage = (NSInteger)v; } y:y];
+    y = [self addSlider:@"raid level" min:0 max:30 value:(double)c.raidLevel step:1 setter:^(double v) { c.raidLevel = (NSInteger)v; } y:y];
+    y = [self addSlider:@"raid limit" min:0 max:3600 value:(double)c.raidLimit step:10 setter:^(double v) { c.raidLimit = (NSInteger)v; } y:y];
+    y = [self addNote:@"Raid: ghi record + tính lại chksum sub_100036B14(stage+level+limit) trước khi gửi cmd 222." y:y];
+    y = [self addToggle:@"Team 106 — sửa 0x246024 / 0x2460DC" value:c.teamFieldOn setter:^(BOOL on) { c.teamFieldOn = on; } y:y];
+    y = [self addSlider:@"team field A (0x246024)" min:0 max:200 value:(double)c.teamFieldA step:1 setter:^(double v) { c.teamFieldA = (NSInteger)v; } y:y];
+    y = [self addSlider:@"team field B (0x2460DC)" min:0 max:200 value:(double)c.teamFieldB step:1 setter:^(double v) { c.teamFieldB = (NSInteger)v; } y:y];
+
+    y = [self addSection:@"SHOP QTY — cmd 130 p1" y:y];
+    y = [self addToggle:@"Bật shop quantity" value:c.shopQtyOn setter:^(BOOL on) { c.shopQtyOn = on; } y:y];
+    y = [self addSlider:@"Số lượng mua (p1)" min:2 max:99 value:(double)c.shopQty step:1 setter:^(double v) { c.shopQty = (NSInteger)v; } y:y];
+    y = [self addNote:@"Mua 1 món trong shop → hook bắt cmd 130 → tự gửi lại packet với p1 = số này, seq mới." y:y];
+
+    y = [self addSection:@"MAIL SPAM — cmd 86 p0" y:y];
+    y = [self addButtonRow:@[@"MAIL x3", @"MAIL x5", @"MAIL x10"]
+                     colors:@[[UIColor colorWithRed:0.30 green:0.22 blue:0.10 alpha:1.0],
+                              [UIColor colorWithRed:0.36 green:0.24 blue:0.10 alpha:1.0],
+                              [UIColor colorWithRed:0.42 green:0.26 blue:0.10 alpha:1.0]]
+                    actions:@[^{ [[DS3Exploits shared] mailSpam:3]; },
+                              ^{ [[DS3Exploits shared] mailSpam:5]; },
+                              ^{ [[DS3Exploits shared] mailSpam:10]; }]
+                        y:y];
+    y = [self addNote:@"Bấm claim 1 mail trước (để hook bắt cmd 86), xong bấm MAIL xN để gửi lại cùng số mail với seq mới." y:y];
+
+    y = [self addSection:@"UNLOCK STARS — local" y:y];
+    y = [self addButton:@"MAX STAR (3 × mọi màn)" color:[UIColor colorWithRed:0.25 green:0.42 blue:0.30 alpha:1.0]
+                 action:^{ [[DS3Exploits shared] unlockAllStars]; } y:y];
+    y = [self addNote:@"Ghi star grid client (20 chương × 10 màn × 3 loại) = 3. Chỉ local, không lên server." y:y];
     return y;
 }
 
