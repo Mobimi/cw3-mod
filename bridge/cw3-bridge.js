@@ -273,6 +273,33 @@ const TOOLS = [
     },
   },
   {
+    name: 'cw3_tap',
+    description: 'Tap the live game view at (x,y) in view points (the 812x375 landscape view). Injects through the game state manager touch handler; optional holdMs 20..2000.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        x: { type: 'number', description: 'X in view points' },
+        y: { type: 'number', description: 'Y in view points' },
+        holdMs: { type: 'number', description: 'Optional touch hold in ms (20..2000, default 60)' },
+      },
+      required: ['x', 'y'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cw3_swipe',
+    description: 'Swipe the live game view from (x1,y1) to (x2,y2) in view points over ms milliseconds (80..3000, default 500).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        x1: { type: 'number' }, y1: { type: 'number' }, x2: { type: 'number' }, y2: { type: 'number' },
+        ms: { type: 'number', description: 'Optional duration in ms (80..3000, default 500)' },
+      },
+      required: ['x1', 'y1', 'x2', 'y2'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'cw3_mem_read',
     description: 'Read process memory at an absolute address or a module RVA. Addresses are hex strings ("0x1a2b3c").',
     inputSchema: {
@@ -431,6 +458,16 @@ async function callTool(name, args) {
   if (name === 'cw3_act') {
     const q = await api(dev, '/act', { name: args.name, arg: args.arg });
     return ok(`${args.name} -> ${q.result || 'done'}`);
+  }
+
+  if (name === 'cw3_tap') {
+    const q = await api(dev, '/tap', { x: args.x, y: args.y, holdMs: args.holdMs });
+    return ok(`tap (${args.x}, ${args.y}) -> sent (${q.holdMs}ms)`);
+  }
+
+  if (name === 'cw3_swipe') {
+    const q = await api(dev, '/swipe', { x1: args.x1, y1: args.y1, x2: args.x2, y2: args.y2, ms: args.ms });
+    return ok(`swipe (${args.x1}, ${args.y1}) -> (${args.x2}, ${args.y2}) -> sent (${q.ms}ms)`);
   }
 
   if (name === 'cw3_mem_read') {

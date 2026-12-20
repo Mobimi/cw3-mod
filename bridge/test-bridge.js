@@ -144,6 +144,11 @@ async function main() {
 
     const act = mcp.text(await mcp.call('cw3_act', { name: 'instantWin' }));
     check('cw3_act fires an action', act.includes('instantWin -> instantWin fired'), act);
+    const tap = mcp.text(await mcp.call('cw3_tap', { x: 100, y: 200 }));
+    check('cw3_tap sends a synthetic touch', tap.includes('tap (100, 200) -> sent (60ms)'), tap);
+    const swipe = mcp.text(await mcp.call('cw3_swipe', { x1: 300, y1: 200, x2: 100, y2: 200, ms: 400 }));
+    check('cw3_swipe sends a synthetic swipe',
+      swipe.includes('swipe (300, 200) -> (100, 200) -> sent (400ms)'), swipe);
 
     const mem = mcp.text(await mcp.call('cw3_mem_read', { addr: '0x1000', size: 8 }));
     check('cw3_mem_read returns hex + int', /0x1000 \+8 = [0-9a-f]{16}/.test(mem), mem);

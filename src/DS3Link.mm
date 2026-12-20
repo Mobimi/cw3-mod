@@ -8,6 +8,8 @@
 
 #import <UIKit/UIKit.h>
 #import <dispatch/dispatch.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
 #import <mach/mach.h>
 #import <mach-o/dyld.h>
 #import <sys/socket.h>
@@ -58,11 +60,21 @@ static void *ds3BeaconThread(void *ctx);
 
 static void ds3SendAll(int fd, const void *buf, size_t len) {
     const uint8_t *p = (const uint8_t *)buf;
+    int stalls = 0;
     while (len > 0) {
         ssize_t n = send(fd, p, len, 0);
-        if (n <= 0) return;
-        p += (size_t)n;
-        len -= (size_t)n;
+        if (n > 0) {
+            stalls = 0;
+            p += (size_t)n;
+            len -= (size_t)n;
+            continue;
+        }
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK) && stalls++ < 50) {
+            usleep(20 * 1000);
+            continue;
+        }
+        return;
     }
 }
 
@@ -179,6 +191,46 @@ static NSString *ds3LANIP(void) {
 // ============================================================================
 // DS3Link
 // ============================================================================
+
+typedef void (*DS3TouchDispatchFn)(void *, void *);
+
+static id ds3GameMainView(void) {
+    Class cls = objc_getClass("bzGameMainView");
+    if (!cls) return nil;
+    SEL sel = sel_registerName("getSingleton");
+    if (!class_getClassMethod(cls, sel)) return nil;
+    return ((id (*)(id, SEL))objc_msgSend)((id)cls, sel);
+}
+
+/// Drives the game's own touch path (sub_1001A98EC -> current state vtable+0x38).
+static BOOL ds3SendTouchPhase(float x, float y, int phase) {
+    id view = ds3GameMainView();
+    if (!view) return NO;
+    static ptrdiff_t off = -1;
+    if (off < 0) {
+        Ivar iv = class_getInstanceVariable(object_getClass(view), "stateManager");
+        off = iv ? ivar_getOffset(iv) : 0x1b0;
+    }
+    uintptr_t sm = 0;
+    if (!CW3Offsets::safeRead<uintptr_t>((uintptr_t)(__bridge void *)view + (uintptr_t)off, sm) || !sm)
+        return NO;
+    uintptr_t fn = CW3Offsets::resolveAddress(CW3Offsets::RVA_TOUCH_DISPATCH);
+    if (!fn) return NO;
+    struct {
+        int32_t reserved;
+        float x;
+        float y;
+        int32_t count;
+        int32_t phase;
+    } ev = { 0, x, y, 1, phase };
+    ((DS3TouchDispatchFn)fn)((void *)sm, &ev);
+    return YES;
+}
+
+@interface DS3Link ()
+- (NSDictionary *)handleTap:(NSDictionary *)req;
+- (NSDictionary *)handleSwipe:(NSDictionary *)req;
+@end
 
 @implementation DS3Link
 
@@ -303,6 +355,9 @@ static void *ds3ServerThread(void *ctx) {
         setsockopt(cfd, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, sizeof(noSigPipe));
         int noDelay = 1;
         setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, &noDelay, sizeof(noDelay));
+        // Accepted sockets may inherit O_NONBLOCK; large /shot replies would abort at EAGAIN.
+        int fl = fcntl(cfd, F_GETFL);
+        if (fl >= 0) fcntl(cfd, F_SETFL, fl & ~O_NONBLOCK);
         @autoreleasepool { [link serveConnection:cfd]; }
         ::close(cfd);
     }
@@ -541,6 +596,18 @@ static void *ds3BeaconThread(void *ctx) {
     if ([path isEqualToString:@"/act"] && !isGet) return ds3JSON([self handleAct:rawBody]);
     if ([path isEqualToString:@"/cfg"] && !isGet) return ds3JSON([self handleCfg:rawBody]);
     if ([path isEqualToString:@"/enc"] && !isGet) return ds3JSON([self handleEnc:rawBody]);
+    if ([path isEqualToString:@"/tap"] && !isGet) {
+        id obj = rawBody.length ? [NSJSONSerialization JSONObjectWithData:rawBody options:0 error:nil] : nil;
+        if (![obj isKindOfClass:[NSDictionary class]])
+            return ds3JSON(@{ @"ok": @NO, @"err": @"body must be a JSON object" });
+        return ds3JSON([self handleTap:(NSDictionary *)obj]);
+    }
+    if ([path isEqualToString:@"/swipe"] && !isGet) {
+        id obj = rawBody.length ? [NSJSONSerialization JSONObjectWithData:rawBody options:0 error:nil] : nil;
+        if (![obj isKindOfClass:[NSDictionary class]])
+            return ds3JSON(@{ @"ok": @NO, @"err": @"body must be a JSON object" });
+        return ds3JSON([self handleSwipe:(NSDictionary *)obj]);
+    }
 
     return nil;
 }
@@ -826,6 +893,47 @@ static void *ds3BeaconThread(void *ctx) {
               @"vt": [NSString stringWithFormat:@"0x%lx", (unsigned long)vt],
               @"fn": [NSString stringWithFormat:@"0x%lx", (unsigned long)fn],
               @"value": @(value) };
+}
+
+// ---- synthetic input -------------------------------------------------------
+
+- (NSDictionary *)handleTap:(NSDictionary *)req {
+    double x = [req[@"x"] doubleValue];
+    double y = [req[@"y"] doubleValue];
+    if (x < 0 || y < 0 || x > 4096 || y > 4096)
+        return @{ @"ok": @NO, @"err": @"x/y out of range (0..4096)" };
+    double holdMs = req[@"holdMs"] ? [req[@"holdMs"] doubleValue] : 60.0;
+    holdMs = MAX(20.0, MIN(2000.0, holdMs));
+    __block BOOL sent = NO;
+    ds3OnMain(^{ sent = ds3SendTouchPhase((float)x, (float)y, 0); });
+    if (!sent) return @{ @"ok": @NO, @"err": @"game main view/stateManager unavailable" };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(holdMs * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
+        ds3SendTouchPhase((float)x, (float)y, 2);
+    });
+    return @{ @"ok": @YES, @"tap": @[@(x), @(y)], @"holdMs": @(holdMs) };
+}
+
+- (NSDictionary *)handleSwipe:(NSDictionary *)req {
+    double x1 = [req[@"x1"] doubleValue], y1 = [req[@"y1"] doubleValue];
+    double x2 = [req[@"x2"] doubleValue], y2 = [req[@"y2"] doubleValue];
+    if (x1 < 0 || y1 < 0 || x2 < 0 || y2 < 0 || x1 > 4096 || y1 > 4096 || x2 > 4096 || y2 > 4096)
+        return @{ @"ok": @NO, @"err": @"coordinates out of range (0..4096)" };
+    double ms = req[@"ms"] ? [req[@"ms"] doubleValue] : 500.0;
+    ms = MAX(80.0, MIN(3000.0, ms));
+    __block BOOL sent = NO;
+    ds3OnMain(^{ sent = ds3SendTouchPhase((float)x1, (float)y1, 0); });
+    if (!sent) return @{ @"ok": @NO, @"err": @"game main view/stateManager unavailable" };
+    const int steps = 16;
+    for (int i = 1; i <= steps; i++) {
+        double t = (double)i / (double)steps;
+        float x = (float)(x1 + (x2 - x1) * t);
+        float y = (float)(y1 + (y2 - y1) * t);
+        int phase = (i == steps) ? 2 : 1;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(ms * t * NSEC_PER_MSEC)),
+                       dispatch_get_main_queue(), ^{ ds3SendTouchPhase(x, y, phase); });
+    }
+    return @{ @"ok": @YES, @"swipe": @[@(x1), @(y1), @(x2), @(y2)], @"ms": @(ms) };
 }
 
 // ---- route: screenshot -----------------------------------------------------

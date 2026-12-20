@@ -125,6 +125,12 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/act') {
     return json(res, 200, { ok: true, action: body.name, result: `${body.name} fired` });
   }
+  if (url.pathname === '/tap') {
+    return json(res, 200, { ok: true, tap: [body.x, body.y], holdMs: body.holdMs || 60 });
+  }
+  if (url.pathname === '/swipe') {
+    return json(res, 200, { ok: true, swipe: [body.x1, body.y1, body.x2, body.y2], ms: body.ms || 500 });
+  }
   if (url.pathname === '/cfg') {
     return json(res, 200, { ok: true, key: body.key, value: body.value });
   }

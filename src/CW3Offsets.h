@@ -25,6 +25,7 @@ static constexpr uintptr_t RVA_UPDATE_ENTITY      = 0x0004AE28; // void GameStat
 static constexpr uintptr_t RVA_USE_SPEC_SKILL     = 0x0005FED8; // int64_t GameState::useSpecialSkill(void *gs, int skillId, int isPlayer)
 static constexpr uintptr_t RVA_GET_BATTLE_GOLD    = 0x0003C488; // int64_t GameState::getBattleGold(void *gs) [8-slot obfuscated]
 static constexpr uintptr_t RVA_SET_BATTLE_GOLD    = 0x001663D8; // void*   GameState::setBattleGold(void *gs, int64_t gold)
+static constexpr uintptr_t RVA_TOUCH_DISPATCH     = 0x001A98EC; // sub_1001A98EC(StateManager*, {0, f32 x, f32 y, i32 count, i32 phase})
 
 // StateManager struct offsets
 static constexpr size_t SM_OFF_CURRENT_STATE      = 80;         // *(void**)(stateMgr + 80) -> GameState*
