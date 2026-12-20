@@ -1455,21 +1455,38 @@ static void *readStateManagerFromView(id gameMainView) {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || value < 0) return NO;
     int32_t bMode = g_snap.battleMode;
-    if (bMode == 3 || bMode == 24 || bMode == 33 || bMode == 132) return NO;
+    // Mode 104 is Raid (record/curstep) and Mode 106 is Daily Challenge; neither sends salted score.
+    if (bMode == 3 || bMode == 24 || bMode == 33 || bMode == 132 || bMode == 104 || bMode == 106) return NO;
     if (!isScoreCandidateMode(bMode)) return NO;
 
     int64_t safeInt32 = (value > 2000000000LL) ? 2000000000LL : value;
-    BOOL ok = NO;
-    if (writeBattleGoldSafe(gs, bMode, (bMode == 23) ? value : safeInt32)) ok = YES;
+    int64_t saltTarget = (bMode == 23) ? value : safeInt32;
+    BOOL ok = NO, changed = NO;
+
+    int64_t curSalt = 0;
+    if (readBattleGoldSafe(gs, bMode, curSalt)) {
+        ok = YES;
+        if (curSalt < saltTarget && writeBattleGoldSafe(gs, bMode, saltTarget)) changed = YES;
+    }
     if (bMode == 23) {
-        if (writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, safeInt32)) ok = YES;
+        int64_t curEnc = 0;
+        if (readEncryptedInt64At(gs + CW3Offsets::GS_OFF_MODE23_SCORE, 16, curEnc)) {
+            ok = YES;
+            if (curEnc < safeInt32 &&
+                writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, safeInt32)) changed = YES;
+        }
     }
     if (bMode == 39 || bMode == 41) {
-        if (CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, (int32_t)safeInt32)) ok = YES;
+        int32_t disp = 0;
+        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, disp) &&
+            disp < (int32_t)safeInt32 &&
+            CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, (int32_t)safeInt32)) {
+            changed = YES;
+        }
     }
     if (ok) {
         g_snap.battleScore = value;
-        CW3LogInfo(@"DS3", @"score target %lld applied (mode=%d)", (long long)value, bMode);
+        if (changed) CW3LogInfo(@"DS3", @"score target %lld applied (mode=%d)", (long long)value, bMode);
     }
     return ok;
 }
@@ -1597,6 +1614,104 @@ static void *readStateManagerFromView(id gameMainView) {
         }
     }
     return n;
+}
+
+- (int)ds3PinWalletGold:(int32_t)gold green:(int32_t)green purple:(int32_t)purple {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return 0;
+    const size_t offs[3] = {
+        CW3Offsets::GS_OFF_WALLET_GOLD,
+        CW3Offsets::GS_OFF_WALLET_GREEN,
+        CW3Offsets::GS_OFF_WALLET_PURPLE
+    };
+    const int32_t targets[3] = { gold, green, purple };
+    int n = 0;
+    for (int i = 0; i < 3; i++) {
+        if (targets[i] < 0) continue;
+        uintptr_t addr = gs + offs[i];
+        int32_t cur = 0;
+        if (!readEncryptedIntAt(addr, 40, cur) || cur == targets[i]) continue;
+        if (writeEncryptedIntSet48(addr, targets[i])) n++;
+    }
+    return n;
+}
+
+- (BOOL)ds3ReadWalletGold:(int32_t *)gold green:(int32_t *)green purple:(int32_t *)purple {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    int32_t g = 0, gr = 0, p = 0;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_GOLD, 40, g)) return NO;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_GREEN, 40, gr)) return NO;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_PURPLE, 40, p)) return NO;
+    if (gold) *gold = g;
+    if (green) *green = gr;
+    if (purple) *purple = p;
+    return YES;
+}
+
+- (int)ds3PinDailyPoints:(int32_t)points {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || points < 0) return 0;
+    const size_t pointOffs[3] = {
+        CW3Offsets::GS_OFF_DAILY_EASY_POINT,
+        CW3Offsets::GS_OFF_DAILY_NORMAL_POINT,
+        CW3Offsets::GS_OFF_DAILY_HARD_POINT
+    };
+    const size_t maxOffs[3] = {
+        CW3Offsets::GS_OFF_DAILY_EASY_MAX,
+        CW3Offsets::GS_OFF_DAILY_NORMAL_MAX,
+        CW3Offsets::GS_OFF_DAILY_HARD_MAX
+    };
+    const size_t extraOffs[2] = {
+        CW3Offsets::GS_OFF_QUEST_POINT,
+        CW3Offsets::GS_OFF_CHALLENGE_POINT
+    };
+    int n = 0;
+    for (int i = 0; i < 3; i++) {
+        int32_t cur = 0;
+        if (CW3Offsets::safeRead<int32_t>(gs + pointOffs[i], cur) && cur != points &&
+            CW3Offsets::safeWrite<int32_t>(gs + pointOffs[i], points)) n++;
+        // Keep the UI ratio (point / target) coherent after the pin.
+        if (CW3Offsets::safeRead<int32_t>(gs + maxOffs[i], cur) && cur < points &&
+            CW3Offsets::safeWrite<int32_t>(gs + maxOffs[i], points)) n++;
+    }
+    for (int i = 0; i < 2; i++) {
+        int32_t cur = 0;
+        if (CW3Offsets::safeRead<int32_t>(gs + extraOffs[i], cur) && cur != points &&
+            CW3Offsets::safeWrite<int32_t>(gs + extraOffs[i], points)) n++;
+    }
+    return n;
+}
+
+- (BOOL)ds3ReadDailyPointsEasy:(int32_t *)easy normal:(int32_t *)normal hard:(int32_t *)hard
+                         quest:(int32_t *)quest challenge:(int32_t *)challenge {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    int32_t e = 0, n = 0, h = 0, q = 0, c = 0;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_DAILY_EASY_POINT, e)) return NO;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_DAILY_NORMAL_POINT, n)) return NO;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_DAILY_HARD_POINT, h)) return NO;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_QUEST_POINT, q)) return NO;
+    if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_CHALLENGE_POINT, c)) return NO;
+    if (easy) *easy = e;
+    if (normal) *normal = n;
+    if (hard) *hard = h;
+    if (quest) *quest = q;
+    if (challenge) *challenge = c;
+    return YES;
+}
+
+- (BOOL)ds3SetRaidStep:(int32_t)step {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || step < 0 || g_snap.battleMode != 104) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_RAID_STEP;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(addr, cur)) return NO;
+    if (cur == step) { g_snap.battleScore = step; return YES; }
+    if (!CW3Offsets::safeWrite<int32_t>(addr, step)) return NO;
+    g_snap.battleScore = step;
+    CW3LogInfo(@"DS3", @"raid curstep %d -> %d (mode=104)", cur, step);
+    return YES;
 }
 
 @end

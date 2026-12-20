@@ -155,11 +155,13 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
     if (t_inJsonHook || ![obj isKindOfClass:[NSDictionary class]]) return obj;
     t_inJsonHook = YES;
     @try {
+        obj = [[DS3Exploits shared] rewriteServerDict:(NSDictionary *)obj];
         NSDictionary *d = (NSDictionary *)obj;
         [[DS3Exploits shared] noteServerDict:d];
-        if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"piece"] ||
-            d[@"rwdtype"] || d[@"game"] || d[@"floor"] || d[@"getmoney"] || d[@"p_crystal"] ||
-            d[@"score"] || d[@"score1"] || d[@"input_gold"]) {
+        if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"crytal"] || d[@"redcry"] ||
+            d[@"piece"] || d[@"rwdtype"] || d[@"game"] || d[@"floor"] || d[@"getmoney"] ||
+            d[@"p_crystal"] || d[@"score"] || d[@"score1"] || d[@"input_gold"] ||
+            d[@"epoint"] || d[@"npoint"] || d[@"hpoint"] || d[@"qstpoint"]) {
             NSMutableString *summary = [NSMutableString string];
             if (d[@"result"])         [summary appendFormat:@"result=%@ ", d[@"result"]];
             if (d[@"gold"])           [summary appendFormat:@"gold=%@ ", d[@"gold"]];
@@ -169,7 +171,11 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
             if (d[@"input_stage"])    [summary appendFormat:@"inStg=%@ ", d[@"input_stage"]];
             if (d[@"getmoney"])       [summary appendFormat:@"getmoney=%@ ", d[@"getmoney"]];
             if (d[@"money"])          [summary appendFormat:@"money=%@ ", d[@"money"]];
-            if (d[@"crystal"])        [summary appendFormat:@"crystal=%@ ", d[@"crystal"]];
+            if (d[@"crystal"] || d[@"crytal"]) [summary appendFormat:@"crystal=%@ ", d[@"crystal"] ?: d[@"crytal"]];
+            if (d[@"redcry"])         [summary appendFormat:@"purple=%@ ", d[@"redcry"]];
+            if (d[@"epoint"] || d[@"npoint"] || d[@"hpoint"])
+                [summary appendFormat:@"daily=[%@,%@,%@] ", d[@"epoint"] ?: @0, d[@"npoint"] ?: @0, d[@"hpoint"] ?: @0];
+            if (d[@"qstpoint"])        [summary appendFormat:@"questPt=%@ ", d[@"qstpoint"]];
             if (d[@"p_money"])        [summary appendFormat:@"p_money=%@ ", d[@"p_money"]];
             if (d[@"p_crystal"])      [summary appendFormat:@"p_cry=%@ ", d[@"p_crystal"]];
             if (d[@"score"])          [summary appendFormat:@"score=%@ ", d[@"score"]];

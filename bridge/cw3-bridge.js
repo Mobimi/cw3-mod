@@ -238,7 +238,7 @@ const TOOLS = [
   },
   {
     name: 'cw3_state',
-    description: 'Live game state: GameState pointer, scene, battle mode, in-battle flag, allies/enemies, battle gold, score, drop slots, adventure bonus/earned, plus a raw hex dump of the wallet region (GS+0x150D80, 128 bytes).',
+    description: 'Live game state: GameState pointer, scene, battle mode, in-battle flag, allies/enemies, battle gold, score, drop slots, adventure bonus/earned, decoded wallet (gold/green/purple), daily/quest points, plus a raw hex dump of the wallet region (GS+0x150D80, 128 bytes).',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {
@@ -261,7 +261,7 @@ const TOOLS = [
   },
   {
     name: 'cw3_act',
-    description: 'Fire one of the tweak one-tap actions on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, replayPacket, spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle.',
+    description: 'Fire one of the tweak one-tap actions on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, applyWalletBypassNow, applyDailyBypassNow, bypassAllNow, bypassOff, replayPacket, spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -316,7 +316,7 @@ const TOOLS = [
   },
   {
     name: 'cw3_cfg',
-    description: 'Set one DS3Config field live (prefix must be on the allowlist: auto/drop/gold/score/slot/gunner/tower/raid/net/log/playtime/burst) and save it to disk.',
+    description: 'Set one DS3Config field live (prefix must be on the allowlist: auto/drop/gold/score/slot/gunner/tower/raid/net/log/playtime/burst/wallet/daily/team/shop) and save it to disk.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -402,7 +402,11 @@ async function callTool(name, args) {
       `drops=[${st.drops}] advBonus=${st.adventureBonus} advEarned=${st.adventureEarned} ticks=${st.ticks}`;
     const extra = st.walletRaw ? `\nwalletRaw(GS+0x150D80,128B)=${st.walletRaw}` : '';
     const caps = st.stageCaps ? `\nstageCaps=${JSON.stringify(st.stageCaps)}` : '';
-    return ok(head + extra + caps);
+    const wallet = (st.walletGold !== undefined)
+      ? `\nwallet gold=${st.walletGold} green=${st.walletGreen} purple=${st.walletPurple}` : '';
+    const daily = (st.dailyEasy !== undefined)
+      ? `\ndaily easy=${st.dailyEasy} normal=${st.dailyNormal} hard=${st.dailyHard} quest=${st.questPoint} point=${st.challengePoint}` : '';
+    return ok(head + extra + caps + wallet + daily);
   }
 
   if (name === 'cw3_log') {

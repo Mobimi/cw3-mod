@@ -43,7 +43,7 @@
     _dropAmount2 = 1;
     _dropAmount3 = 1;
     _dropAmount4 = 1;
-    _scoreTarget = 1000000000LL;
+    _scoreTarget = 100000000LL;
     _gunnerKills = 9999;
     _towerFloor = 100000;
     _slot6Value = 0;
@@ -55,9 +55,14 @@
     _raidStage = 0;
     _raidLevel = 0;
     _raidLimit = 0;
+    _raidStepTarget = 9999;
     _teamFieldA = 0;
     _teamFieldB = 0;
     _shopQty = 5;
+    _walletGoldTarget = 99999999LL;
+    _walletGreenTarget = 99999LL;
+    _walletPurpleTarget = 999999LL;
+    _dailyPointTarget = 999999LL;
     _netRingOn = YES;
     _logMoneyDelta = YES;
     return self;
@@ -154,8 +159,16 @@
     DS3B(@"teamFieldOn", teamFieldOn);
     DS3I(@"teamFieldA", teamFieldA);
     DS3I(@"teamFieldB", teamFieldB);
+    DS3B(@"raidStepOn", raidStepOn);
+    DS3L(@"raidStepTarget", raidStepTarget);
     DS3B(@"shopQtyOn", shopQtyOn);
     DS3I(@"shopQty", shopQty);
+    DS3B(@"walletBypassOn", walletBypassOn);
+    DS3L(@"walletGoldTarget", walletGoldTarget);
+    DS3L(@"walletGreenTarget", walletGreenTarget);
+    DS3L(@"walletPurpleTarget", walletPurpleTarget);
+    DS3B(@"dailyBypassOn", dailyBypassOn);
+    DS3L(@"dailyPointTarget", dailyPointTarget);
     DS3B(@"netRingOn", netRingOn);
     DS3B(@"logMoneyDelta", logMoneyDelta);
     DS3B(@"autoCopySvr", autoCopySvr);
@@ -206,6 +219,16 @@
     if (_raidLimit > 99999) _raidLimit = 99999;
     if (_shopQty < 2) _shopQty = 2;
     if (_shopQty > 99) _shopQty = 99;
+    if (_raidStepTarget < 0) _raidStepTarget = 0;
+    if (_raidStepTarget > 2000000000LL) _raidStepTarget = 2000000000LL;
+    if (_walletGoldTarget < 0) _walletGoldTarget = 0;
+    if (_walletGoldTarget > 2000000000LL) _walletGoldTarget = 2000000000LL;
+    if (_walletGreenTarget < 0) _walletGreenTarget = 0;
+    if (_walletGreenTarget > 2000000000LL) _walletGreenTarget = 2000000000LL;
+    if (_walletPurpleTarget < 0) _walletPurpleTarget = 0;
+    if (_walletPurpleTarget > 2000000000LL) _walletPurpleTarget = 2000000000LL;
+    if (_dailyPointTarget < 0) _dailyPointTarget = 0;
+    if (_dailyPointTarget > 2000000000LL) _dailyPointTarget = 2000000000LL;
 }
 
 - (NSDictionary *)dictionaryValue {
@@ -272,8 +295,16 @@
         @"teamFieldOn":     @(self.teamFieldOn),
         @"teamFieldA":      @(self.teamFieldA),
         @"teamFieldB":      @(self.teamFieldB),
+        @"raidStepOn":      @(self.raidStepOn),
+        @"raidStepTarget":  @(self.raidStepTarget),
         @"shopQtyOn":       @(self.shopQtyOn),
         @"shopQty":         @(self.shopQty),
+        @"walletBypassOn":  @(self.walletBypassOn),
+        @"walletGoldTarget": @(self.walletGoldTarget),
+        @"walletGreenTarget": @(self.walletGreenTarget),
+        @"walletPurpleTarget": @(self.walletPurpleTarget),
+        @"dailyBypassOn":   @(self.dailyBypassOn),
+        @"dailyPointTarget": @(self.dailyPointTarget),
         @"netRingOn":       @(self.netRingOn),
         @"logMoneyDelta":   @(self.logMoneyDelta),
         @"autoCopySvr":     @(self.autoCopySvr),

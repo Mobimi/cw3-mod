@@ -47,6 +47,27 @@ static constexpr size_t GS_OFF_ADV_BONUS_GOLD     = 0x1DF348;   // EncryptedInt 
 static constexpr size_t GS_OFF_ADV_EARNED_GOLD    = 0x1DF358;   // EncryptedInt (vtable+16 getPtr, +24 set): Adventure (Mode 3 & 24) in-battle earned gold [cmd 108]
 static constexpr size_t GS_OFF_GOLD_SALT          = 2380768;    // 0x2453E0: int64_t[10] random salt [217..343] for Mode 23/39/41 battle gold [sub_100029B98]
 
+// Wallet EncryptedInts (vtable+40 getPtr, +48 setter; verified in reports/currency.md).
+static constexpr size_t GS_OFF_WALLET_GOLD        = 0x150DA8;   // money
+static constexpr size_t GS_OFF_WALLET_GREEN       = 0x150DB8;   // crystal / crytal
+
+static constexpr size_t GS_OFF_WALLET_PURPLE      = 0x150DC8;   // redcry
+
+// Daily Challenge (Mode 106 -> cmd 236). p1 = difficulty (0..2), p2 = stage index (0..9).
+// These are server-authoritative reply fields; response rewrite + direct pins are client-visible only.
+static constexpr size_t GS_OFF_DAILY_EASY_MAX     = 0x246004;   // UI point target per difficulty
+static constexpr size_t GS_OFF_DAILY_NORMAL_MAX   = 0x246008;
+static constexpr size_t GS_OFF_DAILY_HARD_MAX     = 0x24600C;
+static constexpr size_t GS_OFF_DAILY_EASY_POINT   = 0x246010;   // epoint
+static constexpr size_t GS_OFF_DAILY_NORMAL_POINT = 0x246014;   // npoint
+static constexpr size_t GS_OFF_DAILY_HARD_POINT   = 0x246018;   // hpoint
+static constexpr size_t GS_OFF_DAILY_DIFFICULTY   = 0x246024;   // cmd 236 p1 (was mislabeled teamFieldA)
+static constexpr size_t GS_OFF_DAILY_COUNT        = 0x2460B0;   // count from daily summary reply
+static constexpr size_t GS_OFF_DAILY_POINTS_ARR   = 0x2460B4;   // daypoint[] (index = stage)
+static constexpr size_t GS_OFF_DAILY_STAGE        = 0x2460DC;   // cmd 236 p2 (was mislabeled teamFieldB)
+static constexpr size_t GS_OFF_QUEST_POINT        = 0x20A748;   // game.qstpoint
+static constexpr size_t GS_OFF_CHALLENGE_POINT    = 0x212AA8;   // hub reply "point"
+static constexpr size_t GS_OFF_RAID_STEP          = 0x245498;   // Mode 104 cmd 222 p2 curstep
 // Live Battle Entity Pool: 600 entities x 408 bytes (0x198)
 static constexpr size_t GS_OFF_ENTITY_POOL        = 4960;       // 0x1360: base of Entity[600]
 static constexpr size_t ENTITY_COUNT              = 600;

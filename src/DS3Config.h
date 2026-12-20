@@ -80,11 +80,23 @@
 @property (nonatomic, assign) NSInteger raidStage;
 @property (nonatomic, assign) NSInteger raidLevel;
 @property (nonatomic, assign) NSInteger raidLimit;
-@property (nonatomic, assign) BOOL teamFieldOn;          // mode 106 cmd 236 p1/p2
+// Legacy keys kept for config compatibility only. Mode 106 p1/p2 are daily difficulty/stage, not score;
+// DS3Exploits no longer applies these (use the daily bypass fields below instead).
+@property (nonatomic, assign) BOOL teamFieldOn;
 @property (nonatomic, assign) NSInteger teamFieldA;
 @property (nonatomic, assign) NSInteger teamFieldB;
+@property (nonatomic, assign) BOOL raidStepOn;           // mode 104 cmd 222 p2 -> GS+0x245498 curstep
+@property (nonatomic, assign) int64_t raidStepTarget;
 @property (nonatomic, assign) BOOL shopQtyOn;            // cmd 130 p1 quantity tamper
 @property (nonatomic, assign) NSInteger shopQty;
+
+// === Server-reply bypass (client-visible; rewrites NSJSONSerialization replies + pins GS fields) ===
+@property (nonatomic, assign) BOOL walletBypassOn;
+@property (nonatomic, assign) int64_t walletGoldTarget;      // money, default 99,999,999
+@property (nonatomic, assign) int64_t walletGreenTarget;     // crystal / crytal, default 99,999
+@property (nonatomic, assign) int64_t walletPurpleTarget;    // redcry, default 999,999
+@property (nonatomic, assign) BOOL dailyBypassOn;            // daily challenge + daily quest points
+@property (nonatomic, assign) int64_t dailyPointTarget;      // epoint/npoint/hpoint/qstpoint/point, default 999,999
 
 // === Diagnostics ===
 @property (nonatomic, assign) BOOL netRingOn;

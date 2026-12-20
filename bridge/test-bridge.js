@@ -129,6 +129,9 @@ async function main() {
     const state = mcp.text(await mcp.call('cw3_state'));
     check('cw3_state renders the snapshot', state.includes('gs=0x1a2b3c4d0') && state.includes('gold=8000'), state);
     check('cw3_state includes the wallet dump', state.includes('walletRaw(GS+0x150D80,128B)=ab'), state.slice(0, 200));
+    check('cw3_state renders decoded wallet and daily points',
+      state.includes('wallet gold=99999999 green=99999 purple=999999') &&
+      state.includes('daily easy=999999 normal=999999 hard=999999 quest=999999 point=999999'), state);
 
     const log1 = mcp.text(await mcp.call('cw3_log', {}));
     check('cw3_log returns seeded lines', log1.includes('CW3Client v3.0.0'), log1.slice(0, 200));

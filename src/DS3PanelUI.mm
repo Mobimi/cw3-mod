@@ -14,6 +14,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     DS3TabAuto = 0,
     DS3TabGold,
     DS3TabDrops,
+    DS3TabBypass,
     DS3TabNet,
     DS3TabDeep,
     DS3TabCount
@@ -173,7 +174,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
 }
 
 - (void)buildTabBar {
-    NSArray<NSString *> *names = @[@"AUTO", @"GOLD", @"CRYSTAL", @"LOG", @"DEEP"];
+    NSArray<NSString *> *names = @[@"AUTO", @"GOLD", @"CRYSTAL", @"BYPASS", @"LOG", @"DEEP"];
     CGFloat x = 0;
     for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -293,9 +294,9 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         if (_netView.text.length > 0) [_netView scrollRangeToVisible:NSMakeRange(_netView.text.length - 1, 1)];
     }
     if (_liveLabel) {
-        _liveLabel.text = [NSString stringWithFormat:@"mode %d | gold %lld | Δ %+lld | crystal %lld",
+        _liveLabel.text = [NSString stringWithFormat:@"mode %d | gold %lld | Δ %+lld | green %lld | purple %lld",
                            s.battleMode, (long long)s.battleGold,
-                           (long long)[ex lastMoneyDelta], (long long)[DS3Config shared].lastCrystal];
+                           (long long)[ex lastMoneyDelta], (long long)[ex lastGreen], (long long)[ex lastPurple]];
     }
 }
 
@@ -467,6 +468,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         case DS3TabAuto:  y = [self buildAutoTab:y]; break;
         case DS3TabGold:  y = [self buildGoldTab:y]; break;
         case DS3TabDrops: y = [self buildCrystalTab:y]; break;
+        case DS3TabBypass: y = [self buildBypassTab:y]; break;
         case DS3TabNet:   y = [self buildNetTab:y]; break;
         case DS3TabDeep:  y = [self buildDeepTab:y]; break;
         default: break;
@@ -715,7 +717,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     DS3Config *c = [DS3Config shared];
     __weak typeof(self) weakSelf = self;
     y = [self addSection:@"CRYSTAL XANH — Mode 23 (cmd 102)" y:y];
-    y = [self addNote:@"Chỉ Mode 23 gửi crystal lên server (Drops[1]). Crystal tím là server giữ, client không có field nào gửi lên." y:y];
+    y = [self addNote:@"Chỉ Mode 23 gửi crystal lên server (Drops[1]). Muốn đổi số ví hiển thị (vàng/tím/xanh) hãy dùng tab BYPASS; giao dịch thật vẫn do server quyết định." y:y];
     y = [self addButton:@"BẬT TEST MODE 23 (5 crystal/trận)" color:[UIColor colorWithRed:0.36 green:0.22 blue:0.62 alpha:1.0]
                  action:^{
         DS3Config *cc = [DS3Config shared];
@@ -748,6 +750,99 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     return y;
 }
 
+- (CGFloat)buildBypassTab:(CGFloat)y {
+    DS3Config *c = [DS3Config shared];
+    DS3Exploits *ex = [DS3Exploits shared];
+    __weak typeof(self) weakSelf = self;
+    UIColor *violet = [UIColor colorWithRed:0.40 green:0.22 blue:0.70 alpha:1.0];
+    UIColor *grey = [UIColor colorWithWhite:0.22 alpha:1.0];
+    UIColor *green = [UIColor colorWithRed:0.20 green:0.45 blue:0.32 alpha:1.0];
+    UIColor *amber = [UIColor colorWithRed:0.45 green:0.32 blue:0.12 alpha:1.0];
+
+    y = [self addSection:@"BYPASS — ALL IN ONE" y:y];
+    y = [self addButton:@"BẬT BYPASS: ví + daily + score" color:violet action:^{
+        [[DS3Exploits shared] enableBypassPreset];
+        [weakSelf rebuildTabContent];
+    } y:y];
+    y = [self addButton:@"TẮT BYPASS" color:grey action:^{
+        [[DS3Exploits shared] disableBypass];
+        [weakSelf rebuildTabContent];
+    } y:y];
+    y = [self addNote:@"Wallet/daily rewrite server replies in-client and pin GameState (client-visible only; remote balance is unchanged). Score/Raid edit the game's outgoing values; acceptance still depends on the server." y:y];
+
+    y = [self addSection:@"WALLET — GOLD / GREEN / PURPLE" y:y];
+    y = [self addToggle:@"Bật Wallet bypass" value:c.walletBypassOn setter:^(BOOL on) {
+        DS3Config *cc = [DS3Config shared];
+        cc.walletBypassOn = on;
+        if (on) { cc.autoCalOn = NO; cc.dropAutoOn = NO; }
+        [cc save];
+    } y:y];
+    y = [self addButtonRow:@[@"GOLD 99,999,999", @"GREEN 99,999", @"PURPLE 999,999"]
+                     colors:@[amber, green, violet]
+                    actions:@[^{
+                                  DS3Config *cc = [DS3Config shared];
+                                  cc.walletGoldTarget = 99999999LL;
+                                  [cc save];
+                                  [[DS3Exploits shared] applyWalletBypassNow];
+                                  [weakSelf rebuildTabContent];
+                              },
+                              ^{
+                                  DS3Config *cc = [DS3Config shared];
+                                  cc.walletGreenTarget = 99999LL;
+                                  [cc save];
+                                  [[DS3Exploits shared] applyWalletBypassNow];
+                                  [weakSelf rebuildTabContent];
+                              },
+                              ^{
+                                  DS3Config *cc = [DS3Config shared];
+                                  cc.walletPurpleTarget = 999999LL;
+                                  [cc save];
+                                  [[DS3Exploits shared] applyWalletBypassNow];
+                                  [weakSelf rebuildTabContent];
+                              }]
+                          y:y];
+    y = [self addNote:[NSString stringWithFormat:@"Targets: gold=%lld  green=%lld  purple=%lld. Rewrites money/crystal/crytal/redcry in server JSON replies and pins GS+0x150DA8/DB8/DC8.",
+                       (long long)c.walletGoldTarget, (long long)c.walletGreenTarget, (long long)c.walletPurpleTarget] y:y];
+    y = [self addTextBlock:[ex walletReport] height:34 y:y];
+
+    y = [self addSection:@"DAILY CHALLENGE / DAILY QUEST POINTS" y:y];
+    y = [self addToggle:@"Bật Daily/Quest point bypass" value:c.dailyBypassOn setter:^(BOOL on) {
+        DS3Config *cc = [DS3Config shared];
+        cc.dailyBypassOn = on;
+        [cc save];
+    } y:y];
+    y = [self addButton:@"ĐẶT 999,999 POINTS + APPLY" color:violet action:^{
+        DS3Config *cc = [DS3Config shared];
+        cc.dailyBypassOn = YES;
+        cc.dailyPointTarget = 999999LL;
+        [cc save];
+        [[DS3Exploits shared] applyDailyBypassNow];
+        [weakSelf rebuildTabContent];
+    } y:y];
+    y = [self addNote:[NSString stringWithFormat:@"Target=%lld. Mode 106 cmd 236 sends difficulty/stage, not points; this rewrites epoint/npoint/hpoint/qstpoint/point replies and pins GS+0x246010/14/18, +0x20A748, +0x212AA8. Client-visible only.", (long long)c.dailyPointTarget] y:y];
+    y = [self addTextBlock:[ex dailyReport] height:34 y:y];
+
+    y = [self addSection:@"SCORE — SIEGE / RAID / BATTLE" y:y];
+    y = [self addToggle:@"Bật Score boost (Modes 23/39/41...)" value:c.scoreOn setter:^(BOOL on) {
+        DS3Config *cc = [DS3Config shared];
+        cc.scoreOn = on;
+        [cc save];
+    } y:y];
+    y = [self addButtonRow:@[@"100M", @"1B", @"2B", @"9.99B"]
+                     colors:@[green, green, amber, violet]
+                    actions:@[^{ [DS3Config shared].scoreOn = YES; [DS3Config shared].scoreTarget = 100000000LL; [[DS3Config shared] save]; [weakSelf rebuildTabContent]; },
+                              ^{ [DS3Config shared].scoreOn = YES; [DS3Config shared].scoreTarget = 1000000000LL; [[DS3Config shared] save]; [weakSelf rebuildTabContent]; },
+                              ^{ [DS3Config shared].scoreOn = YES; [DS3Config shared].scoreTarget = 2000000000LL; [[DS3Config shared] save]; [weakSelf rebuildTabContent]; },
+                              ^{ [DS3Config shared].scoreOn = YES; [DS3Config shared].scoreTarget = 9990000000LL; [[DS3Config shared] save]; [weakSelf rebuildTabContent]; }]
+                          y:y];
+    y = [self addNote:[NSString stringWithFormat:@"Current target=%lld. Mode 23 accepts 64-bit; modes 39/41 clamp to 2B. Existing salted writer + HUD are used during battle.", (long long)c.scoreTarget] y:y];
+    y = [self addToggle:@"Bật Raid curstep boost (Mode 104)" value:c.raidStepOn setter:^(BOOL on) { c.raidStepOn = on; } y:y];
+    y = [self addSlider:@"Raid curstep target (cmd 222 p2)" min:1 max:200000 value:(double)c.raidStepTarget step:1
+                 setter:^(double v) { c.raidStepTarget = (int64_t)v; } y:y];
+    y = [self addNote:@"Mode 104 cmd 222 p2 = GS+0x245498 curstep. Server may cap/reject large values; use a throwaway account and check the reward log." y:y];
+    return y;
+}
+
 - (CGFloat)buildDeepTab:(CGFloat)y {
     DS3Config *c = [DS3Config shared];
 
@@ -767,15 +862,13 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     y = [self addToggle:@"Bật slot 8 (int + 1)" value:c.slot8On setter:^(BOOL on) { c.slot8On = on; } y:y];
     y = [self addSlider:@"slot8" min:0 max:100 value:(double)c.slot8Value step:1 setter:^(double v) { c.slot8Value = (NSInteger)v; } y:y];
 
-    y = [self addSection:@"RAID (104) / TEAM BATTLE (106)" y:y];
+    y = [self addSection:@"RAID (104) RECORD" y:y];
     y = [self addToggle:@"Raid 104 — sửa record" value:c.raidTamperOn setter:^(BOOL on) { c.raidTamperOn = on; } y:y];
     y = [self addSlider:@"raid stage" min:0 max:300 value:(double)c.raidStage step:1 setter:^(double v) { c.raidStage = (NSInteger)v; } y:y];
     y = [self addSlider:@"raid level" min:0 max:30 value:(double)c.raidLevel step:1 setter:^(double v) { c.raidLevel = (NSInteger)v; } y:y];
     y = [self addSlider:@"raid limit" min:0 max:3600 value:(double)c.raidLimit step:10 setter:^(double v) { c.raidLimit = (NSInteger)v; } y:y];
     y = [self addNote:@"Raid: ghi record + tính lại chksum sub_100036B14(stage+level+limit) trước khi gửi cmd 222." y:y];
-    y = [self addToggle:@"Team 106 — sửa 0x246024 / 0x2460DC" value:c.teamFieldOn setter:^(BOOL on) { c.teamFieldOn = on; } y:y];
-    y = [self addSlider:@"team field A (0x246024)" min:0 max:200 value:(double)c.teamFieldA step:1 setter:^(double v) { c.teamFieldA = (NSInteger)v; } y:y];
-    y = [self addSlider:@"team field B (0x2460DC)" min:0 max:200 value:(double)c.teamFieldB step:1 setter:^(double v) { c.teamFieldB = (NSInteger)v; } y:y];
+    y = [self addNote:@"Mode 106 là Daily Challenge: 0x246024 = độ khó, 0x2460DC = stage (không phải score). Dùng tab BYPASS cho daily points." y:y];
 
     y = [self addSection:@"SHOP QTY — cmd 130 p1" y:y];
     y = [self addToggle:@"Bật shop quantity" value:c.shopQtyOn setter:^(BOOL on) { c.shopQtyOn = on; } y:y];

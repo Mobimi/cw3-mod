@@ -575,6 +575,20 @@ static void *ds3BeaconThread(void *ctx) {
         if (ds3ReadMem(gs + 0x150D80, wallet, sizeof(wallet))) {
             d[@"walletRaw"] = ds3HexString(wallet, sizeof(wallet));
         }
+        int32_t wg = 0, wgr = 0, wp = 0;
+        if ([[CW3Hooks shared] ds3ReadWalletGold:&wg green:&wgr purple:&wp]) {
+            d[@"walletGold"] = @(wg);
+            d[@"walletGreen"] = @(wgr);
+            d[@"walletPurple"] = @(wp);
+        }
+        int32_t de = 0, dn = 0, dh = 0, dq = 0, dc = 0;
+        if ([[CW3Hooks shared] ds3ReadDailyPointsEasy:&de normal:&dn hard:&dh quest:&dq challenge:&dc]) {
+            d[@"dailyEasy"] = @(de);
+            d[@"dailyNormal"] = @(dn);
+            d[@"dailyHard"] = @(dh);
+            d[@"questPoint"] = @(dq);
+            d[@"challengePoint"] = @(dc);
+        }
     }
     return d;
 }
@@ -679,6 +693,16 @@ static void *ds3BeaconThread(void *ctx) {
         __block BOOL ok = NO;
         ds3OnMain(^{ ok = [ex applyScoreNow]; });
         result = ok ? @"score applied" : @"score rejected (mode/stage)";
+    } else if ([name isEqualToString:@"applyWalletBypassNow"]) {
+        ds3OnMain(^{ result = [ex applyWalletBypassNow] ?: @""; });
+    } else if ([name isEqualToString:@"applyDailyBypassNow"]) {
+        ds3OnMain(^{ result = [ex applyDailyBypassNow] ?: @""; });
+    } else if ([name isEqualToString:@"bypassAllNow"]) {
+        ds3OnMain(^{ [ex enableBypassPreset]; });
+        result = @"bypass preset applied";
+    } else if ([name isEqualToString:@"bypassOff"]) {
+        ds3OnMain(^{ [ex disableBypass]; });
+        result = @"bypass off";
     } else if ([name isEqualToString:@"replayPacket"]) {
         __block BOOL ok = NO;
         ds3OnMain(^{ ok = [ex replayCapturedPacket]; });
@@ -717,7 +741,8 @@ static void *ds3BeaconThread(void *ctx) {
     } else {
         return @{ @"ok": @NO, @"err": @"unknown action",
                   @"known": @[ @"instantWin", @"healAllies", @"pushEnemiesBack", @"pullEnemiesFront",
-                               @"injectDrops", @"injectGold", @"applyScore", @"replayPacket",
+                               @"injectDrops", @"injectGold", @"applyScore", @"applyWalletBypassNow",
+                               @"applyDailyBypassNow", @"bypassAllNow", @"bypassOff", @"replayPacket",
                                @"spamWin", @"applyOnce", @"setBattleGold", @"instantWinBattle",
                                @"macroLearn", @"macroStop", @"macroLoop", @"macroReplay",
                                @"macroClear", @"macroStatus" ] };
@@ -738,7 +763,8 @@ static void *ds3BeaconThread(void *ctx) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         allowedPrefixes = @[ @"auto", @"drop", @"gold", @"score", @"slot", @"gunner",
-                             @"tower", @"raid", @"net", @"log", @"playtime", @"burst" ];
+                             @"tower", @"raid", @"net", @"log", @"playtime", @"burst",
+                             @"wallet", @"daily", @"team", @"shop" ];
     });
     BOOL allowed = NO;
     for (NSString *prefix in allowedPrefixes) {

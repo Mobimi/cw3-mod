@@ -87,4 +87,18 @@ typedef struct {
 /// Local star grid: set every stage star to 3 (client-side unlock). Returns count changed.
 - (int)ds3UnlockAllStars;
 
+#pragma mark - Server-bypass pins (client-visible / request-side)
+
+/// Write wallet EncryptedInts (GS+0x150DA8/DB8/DC8). Returns fields changed, 0 when GS absent.
+- (int)ds3PinWalletGold:(int32_t)gold green:(int32_t)green purple:(int32_t)purple;
+/// Read wallet EncryptedInts through their native getters; NO when GS is absent.
+- (BOOL)ds3ReadWalletGold:(int32_t *)gold green:(int32_t *)green purple:(int32_t *)purple;
+/// Pin daily challenge points (epoint/npoint/hpoint + their point targets), qstpoint and hub point.
+- (int)ds3PinDailyPoints:(int32_t)points;
+/// Read daily/quest/challenge point fields; NO when GS is absent.
+- (BOOL)ds3ReadDailyPointsEasy:(int32_t *)easy normal:(int32_t *)normal hard:(int32_t *)hard
+                         quest:(int32_t *)quest challenge:(int32_t *)challenge;
+/// Mode 104 only: write GS+0x245498 (cmd 222 p2 curstep).
+- (BOOL)ds3SetRaidStep:(int32_t)step;
+
 @end
