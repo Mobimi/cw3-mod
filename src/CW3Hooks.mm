@@ -1,6 +1,7 @@
 #import "CW3Hooks.h"
 #import "CW3Offsets.h"
 #import "CW3Config.h"
+#import "DS3Config.h"
 #import "CW3Logger.h"
 #import <objc/runtime.h>
 #include <math.h>
@@ -592,6 +593,12 @@ static void *readStateManagerFromView(id gameMainView) {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs) return;
     CW3Config *cfg = [CW3Config shared];
+    DS3Config *d3 = [DS3Config shared];
+    int64_t preTickScore = (d3.scoreOn && d3.scoreTarget > 0)
+                         ? d3.scoreTarget : mode23ScoreTarget(cfg.scoreBoostMode);
+    if (preTickScore > 0) [self ds3SetScoreTarget:preTickScore];
+    if (d3.raidStepOn && d3.raidStepTarget > 0)
+        [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
     if (cfg.freeManaSpawn) {
         applyInstantFullMana(gs);
     }
@@ -667,6 +674,14 @@ static void *readStateManagerFromView(id gameMainView) {
     g_snap.battleMode = bMode;
 
     CW3Config *cfg = [CW3Config shared];
+    DS3Config *d3 = [DS3Config shared];
+    // Raid/Siege result packets read the salted score at submit time, which can happen after
+    // the HUD leaves "inBattle". Keep the configured score pinned on both win and lose.
+    int64_t configuredScore = (d3.scoreOn && d3.scoreTarget > 0)
+                            ? d3.scoreTarget : mode23ScoreTarget(cfg.scoreBoostMode);
+    if (configuredScore > 0) [self ds3SetScoreTarget:configuredScore];
+    if (d3.raidStepOn && d3.raidStepTarget > 0)
+        [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
 
     // Target FPS selector (global — works in menus and battle: Default/30, 60, or 120 FPS)
     int32_t curFps = 0;

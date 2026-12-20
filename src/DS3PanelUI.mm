@@ -835,7 +835,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                               ^{ [DS3Config shared].scoreOn = YES; [DS3Config shared].scoreTarget = 2000000000LL; [[DS3Config shared] save]; [weakSelf rebuildTabContent]; },
                               ^{ [DS3Config shared].scoreOn = YES; [DS3Config shared].scoreTarget = 9990000000LL; [[DS3Config shared] save]; [weakSelf rebuildTabContent]; }]
                           y:y];
-    y = [self addNote:[NSString stringWithFormat:@"Current target=%lld. Mode 23 accepts 64-bit; modes 39/41 clamp to 2B. Existing salted writer + HUD are used during battle.", (long long)c.scoreTarget] y:y];
+    y = [self addNote:[NSString stringWithFormat:@"Current target=%lld (minimum final score; a higher existing score is kept). Modes 23/39/41: pinned through the result screen and both win/lose submissions; modes 39/41 clamp to 2B.", (long long)c.scoreTarget] y:y];
     y = [self addToggle:@"Bật Raid curstep boost (Mode 104)" value:c.raidStepOn setter:^(BOOL on) { c.raidStepOn = on; } y:y];
     y = [self addSlider:@"Raid curstep target (cmd 222 p2)" min:1 max:200000 value:(double)c.raidStepTarget step:1
                  setter:^(double v) { c.raidStepTarget = (int64_t)v; } y:y];
