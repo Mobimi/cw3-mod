@@ -192,8 +192,6 @@ static NSString *ds3LANIP(void) {
 // DS3Link
 // ============================================================================
 
-typedef void (*DS3TouchDispatchFn)(void *, void *);
-
 static id ds3GameMainView(void) {
     Class cls = objc_getClass("bzGameMainView");
     if (!cls) return nil;
@@ -202,28 +200,27 @@ static id ds3GameMainView(void) {
     return ((id (*)(id, SEL))objc_msgSend)((id)cls, sel);
 }
 
-/// Drives the game's own touch path (sub_1001A98EC -> current state vtable+0x38).
+@interface DS3FakeTouch : NSObject
+@property (nonatomic, assign) CGPoint point;
+@end
+
+@implementation DS3FakeTouch
+- (CGPoint)locationInView:(UIView *)view { return self.point; }
+@end
+
+/// Calls the game's real -[bzGameMainView touches*:withEvent:] methods. A tiny
+/// stand-in touch answers -locationInView: with view-point coordinates.
 static BOOL ds3SendTouchPhase(float x, float y, int phase) {
     id view = ds3GameMainView();
     if (!view) return NO;
-    static ptrdiff_t off = -1;
-    if (off < 0) {
-        Ivar iv = class_getInstanceVariable(object_getClass(view), "stateManager");
-        off = iv ? ivar_getOffset(iv) : 0x1b0;
-    }
-    uintptr_t sm = 0;
-    if (!CW3Offsets::safeRead<uintptr_t>((uintptr_t)(__bridge void *)view + (uintptr_t)off, sm) || !sm)
-        return NO;
-    uintptr_t fn = CW3Offsets::resolveAddress(CW3Offsets::RVA_TOUCH_DISPATCH);
-    if (!fn) return NO;
-    struct {
-        int32_t reserved;
-        float x;
-        float y;
-        int32_t count;
-        int32_t phase;
-    } ev = { 0, x, y, 1, phase };
-    ((DS3TouchDispatchFn)fn)((void *)sm, &ev);
+    DS3FakeTouch *touch = [[DS3FakeTouch alloc] init];
+    touch.point = CGPointMake(x, y);
+    NSSet *touches = [NSSet setWithObject:touch];
+    SEL sel = phase == 0 ? sel_registerName("touchesBegan:withEvent:")
+            : phase == 1 ? sel_registerName("touchesMoved:withEvent:")
+            : sel_registerName("touchesEnded:withEvent:");
+    if (![view respondsToSelector:sel]) return NO;
+    ((void (*)(id, SEL, id, id))objc_msgSend)(view, sel, touches, nil);
     return YES;
 }
 
@@ -907,6 +904,10 @@ static void *ds3BeaconThread(void *ctx) {
     __block BOOL sent = NO;
     ds3OnMain(^{ sent = ds3SendTouchPhase((float)x, (float)y, 0); });
     if (!sent) return @{ @"ok": @NO, @"err": @"game main view/stateManager unavailable" };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(holdMs * 0.4 * NSEC_PER_MSEC)),
+                   dispatch_get_main_queue(), ^{
+        ds3SendTouchPhase((float)x, (float)y, 1);
+    });
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(holdMs * NSEC_PER_MSEC)),
                    dispatch_get_main_queue(), ^{
         ds3SendTouchPhase((float)x, (float)y, 2);
