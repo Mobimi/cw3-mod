@@ -1275,7 +1275,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                                   [cc save];
                                   NSString *r = [[DS3Exploits shared] applyWalletBypassNow];
                                   [weakSelf rebuildTabContent];
-                                  [weakSelf showFeedback:r error:[[r rangeOfString:@"unavailable"] location] != NSNotFound];
+                                  [weakSelf showFeedback:r error:[r rangeOfString:@"unavailable"].location != NSNotFound];
                               },
                               ^{
                                   DS3Config *cc = [DS3Config shared];
@@ -1283,7 +1283,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                                   [cc save];
                                   NSString *r = [[DS3Exploits shared] applyWalletBypassNow];
                                   [weakSelf rebuildTabContent];
-                                  [weakSelf showFeedback:r error:[[r rangeOfString:@"unavailable"] location] != NSNotFound];
+                                  [weakSelf showFeedback:r error:[r rangeOfString:@"unavailable"].location != NSNotFound];
                               },
                               ^{
                                   DS3Config *cc = [DS3Config shared];
@@ -1291,7 +1291,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                                   [cc save];
                                   NSString *r = [[DS3Exploits shared] applyWalletBypassNow];
                                   [weakSelf rebuildTabContent];
-                                  [weakSelf showFeedback:r error:[[r rangeOfString:@"unavailable"] location] != NSNotFound];
+                                  [weakSelf showFeedback:r error:[r rangeOfString:@"unavailable"].location != NSNotFound];
                               }]
                         y:y];
     y = [self addNote:[NSString stringWithFormat:@"Target ví: vàng %@ · xanh %@ · tím %@. Chỉ sửa phản hồi JSON và ghim GameState phía client — client-visible, server không đổi.",
@@ -1313,7 +1313,7 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
         [cc save];
         NSString *r = [[DS3Exploits shared] applyDailyBypassNow];
         [weakSelf rebuildTabContent];
-        [weakSelf showFeedback:r error:[[r rangeOfString:@"unavailable"] location] != NSNotFound];
+        [weakSelf showFeedback:r error:[r rangeOfString:@"unavailable"].location != NSNotFound];
     } y:y];
     y = [self addNote:[NSString stringWithFormat:@"Target daily = %@ điểm. Ghi đè epoint/npoint/hpoint/qstpoint/point trong phản hồi và ghim GameState phía client; client-visible, điểm thật trên server không đổi.",
                        [self formatValue:(double)c.dailyPointTarget step:1]] y:y];
