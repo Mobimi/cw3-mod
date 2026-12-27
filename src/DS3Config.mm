@@ -56,6 +56,7 @@
     _autoKillDelayTicks = 180;
     _autoWinMapDelayTicks = 40;
     _stageSpoofValue = 200;
+    _expectedStageValue = 1;
     _raidStage = 0;
     _raidLevel = 0;
     _raidLimit = 0;
@@ -156,6 +157,8 @@
     DS3I(@"autoWinMapDelayTicks", autoWinMapDelayTicks);
     DS3B(@"stageSpoofOn", stageSpoofOn);
     DS3I(@"stageSpoofValue", stageSpoofValue);
+    DS3B(@"expectedStageOn", expectedStageOn);
+    DS3I(@"expectedStageValue", expectedStageValue);
     DS3B(@"slot4On", slot4On);
     DS3I(@"slot4Value", slot4Value);
     DS3B(@"slot5On", slot5On);
@@ -279,6 +282,8 @@
     if (_towerFloor > 100000) _towerFloor = 100000;
     if (_stageSpoofValue < 1) _stageSpoofValue = 1;
     if (_stageSpoofValue > 300) _stageSpoofValue = 300;
+    if (_expectedStageValue < 1) _expectedStageValue = 1;
+    if (_expectedStageValue > 300) _expectedStageValue = 300;
     if (_slot4Value < 0) _slot4Value = 0;
     if (_slot4Value > 1) _slot4Value = 1;
     if (_slot5Value < 0) _slot5Value = 0;
@@ -375,6 +380,8 @@
         @"autoWinMapDelayTicks": @(self.autoWinMapDelayTicks),
         @"stageSpoofOn":    @(self.stageSpoofOn),
         @"stageSpoofValue": @(self.stageSpoofValue),
+        @"expectedStageOn": @(self.expectedStageOn),
+        @"expectedStageValue": @(self.expectedStageValue),
         @"slot4On":         @(self.slot4On),
         @"slot4Value":      @(self.slot4Value),
         @"slot5On":         @(self.slot5On),

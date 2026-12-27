@@ -1537,7 +1537,7 @@ static void *readStateManagerFromView(id gameMainView) {
 - (BOOL)ds3SetPlainWindowSlot:(NSInteger)idx value:(int32_t)value {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs) return NO;
-    if (g_snap.battleMode != 3 && g_snap.battleMode != 24) return NO;
+    if (g_snap.battleMode != 3) return NO;
     size_t off = 0;
     if (idx == 6) off = CW3Offsets::GS_OFF_CMD108_P4;
     else if (idx == 9) off = CW3Offsets::GS_OFF_CMD108_P9;
@@ -1577,16 +1577,28 @@ static void *readStateManagerFromView(id gameMainView) {
 - (BOOL)ds3SetAdventureStage:(int32_t)stage {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || stage < 0) return NO;
-    if (!isAdventureMapMode(g_snap.battleMode)) return NO;
+    if (g_snap.battleMode != 3) return NO;
     int32_t chap = stage / 10, num = stage % 10;
     BOOL okA = writeEncryptedIntSet24(gs + CW3Offsets::GS_OFF_ADV_STAGE_CHAP, chap);
     BOOL okB = writeEncryptedIntSet24(gs + CW3Offsets::GS_OFF_ADV_STAGE_NUM, num);
     return okA && okB;
 }
 
+- (BOOL)ds3SetAdventureExpectedStage:(int32_t)inputStage {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || inputStage < 1 || inputStage > 301 || g_snap.battleMode != 3) return NO;
+    int32_t expected = inputStage - 1;
+    BOOL ok = YES;
+    for (int i = 0; i < 3; i++) {
+        ok = writeEncryptedIntSet24(gs + CW3Offsets::GS_OFF_ADV_EXPECT_BASE
+                                    + (size_t)i * CW3Offsets::GS_OFF_ADV_EXPECT_STRIDE, expected) && ok;
+    }
+    return ok;
+}
+
 - (BOOL)ds3SetAdventureWindowSlot:(NSInteger)slot value:(int32_t)value {
     uintptr_t gs = g_snap.gameStatePtr;
-    if (!gs || !isAdventureMapMode(g_snap.battleMode)) return NO;
+    if (!gs || g_snap.battleMode != 3) return NO;
     switch (slot) {
         case 4: return CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_ADV_WIN_SLOT4, (uint8_t)(value & 1));
         case 5: return CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_ADV_WIN_SLOT5, (uint8_t)(value & 1));

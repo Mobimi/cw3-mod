@@ -1372,7 +1372,12 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     } y:y];
     y = [self addSlider:@"Stage gửi lên server" key:@"stageSpoofValue" min:1 max:300 step:1
                  setter:^(double v) { [DS3Config shared].stageSpoofValue = (NSInteger)v; } y:y];
-    y = [self addNote:@"Đánh màn thật nhưng packet win gửi stage = giá trị này (cmd 108 p3, Mode 3). Thử 200 khi đang ở màn thấp → xem server có cap/mở màn theo stage ảo." y:y];
+    y = [self addToggle:@"Ép expected-stage cho nhánh p6 (local)" key:@"expectedStageOn" setter:^(BOOL on) {
+        [DS3Config shared].expectedStageOn = on;
+    } y:y];
+    y = [self addSlider:@"Input stage cần khớp expected+1" key:@"expectedStageValue" min:1 max:300 step:1
+                 setter:^(double v) { [DS3Config shared].expectedStageValue = (NSInteger)v; } y:y];
+    y = [self addNote:@"Đánh màn thật nhưng packet win gửi stage = stage spoof (cmd 108 p3, Mode 3). Expected-stage ghi stage-1 vào cả 0x1FF4B0/C0/D0 để check local (expected+1 == input_stage) qua; chỉ là progress/UI consistency + có thể trigger cmd72, không tự forge reward." y:y];
 
     y = [self addSection:@"CMD 108 — SLOT 4 / 5 / 7 / 8" y:y];
     y = [self addToggle:@"Bật slot 4" key:@"slot4On" setter:^(BOOL on) {

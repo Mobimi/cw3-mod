@@ -78,6 +78,8 @@ typedef struct {
 
 /// Adventure cmd 108 p3: stage = 10*chap + num (two EncryptedInts).
 - (BOOL)ds3SetAdventureStage:(int32_t)stage;
+/// Adventure cmd 108 RX109 p6 branch: write expected = inputStage-1 to all three expected-stage EncryptedInts.
+- (BOOL)ds3SetAdventureExpectedStage:(int32_t)inputStage;
 /// Adventure cmd 108 extra window slot: 4=p4, 5=p5, 7=p7, 8=p8.
 - (BOOL)ds3SetAdventureWindowSlot:(NSInteger)slot value:(int32_t)value;
 /// Mode 104 (Raid): write record stage/level/limit and refresh rec+0xE4 chksum.

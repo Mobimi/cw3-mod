@@ -192,6 +192,8 @@ static constexpr size_t RAID_RECORD_OFF_STG_SEQ    = 0x00;       // int64 sent a
 // cmd 108 param[3] = 10*GS[0x1FF490] + GS[0x1FF4A0] (both EncryptedInt, get16/set24)
 static constexpr size_t GS_OFF_ADV_STAGE_CHAP      = 0x1FF490;
 static constexpr size_t GS_OFF_ADV_STAGE_NUM       = 0x1FF4A0;
+static constexpr size_t GS_OFF_ADV_EXPECT_BASE     = 0x1FF4B0; // EncryptedInt[3] stride 0x10: expected stage for p6 branch 0/1/2
+static constexpr size_t GS_OFF_ADV_EXPECT_STRIDE   = 0x10;
 // cmd 108 extra window slots (p4/p5 are bytes, p7/p8 int32)
 static constexpr size_t GS_OFF_ADV_WIN_SLOT4       = 0x228C8C;  // p4 = byte ^ 1
 static constexpr size_t GS_OFF_ADV_WIN_SLOT5       = 0x22F554;  // p5 = byte

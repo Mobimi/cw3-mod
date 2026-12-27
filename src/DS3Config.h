@@ -76,6 +76,8 @@
 // === Deep exploit wave (2026-12-17) ===
 @property (nonatomic, assign) BOOL stageSpoofOn;          // cmd 108 p3 stage spoof
 @property (nonatomic, assign) NSInteger stageSpoofValue;  // 1..300
+@property (nonatomic, assign) BOOL expectedStageOn;       // cmd 108 p6 expected-stage fields: write stage-1 to 0x1FF4B0/C0/D0
+@property (nonatomic, assign) NSInteger expectedStageValue; // 1..300 input stage the local progression check should accept
 @property (nonatomic, assign) BOOL slot4On; @property (nonatomic, assign) NSInteger slot4Value; // byte ^ 1
 @property (nonatomic, assign) BOOL slot5On; @property (nonatomic, assign) NSInteger slot5Value; // byte
 @property (nonatomic, assign) BOOL slot7On; @property (nonatomic, assign) NSInteger slot7Value; // int != 0
