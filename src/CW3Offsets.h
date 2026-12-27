@@ -88,6 +88,12 @@ static constexpr size_t GS_OFF_CMD306_B           = 0xB0;       // double gate 2
 // Mode 33 cmd 278 raw fields (outside checksum input p3 + drops).
 static constexpr size_t GS_OFF_GUNNER_RESULT_P0   = 0x1519DC;
 static constexpr size_t GS_OFF_GUNNER_RESULT_P2   = 0x24AE5C;
+
+// cmd 216 row table / RX217 reward handler metadata.
+static constexpr size_t GS_OFF_CMD216_ROW_BASE    = 0x1CC450;   // 184-byte row table; row+0 = id sent as cmd216 p0
+static constexpr size_t GS_OFF_CMD216_ROW_STRIDE  = 0xB8;
+static constexpr size_t GS_OFF_CMD216_FLAG_A      = 0x245104;   // RX217 sets to 1
+static constexpr size_t GS_OFF_CMD216_FLAG_B      = 0x245108;   // RX217 sets to 1
 // Live Battle Entity Pool: 600 entities x 408 bytes (0x198)
 static constexpr size_t GS_OFF_ENTITY_POOL        = 4960;       // 0x1360: base of Entity[600]
 static constexpr size_t ENTITY_COUNT              = 600;

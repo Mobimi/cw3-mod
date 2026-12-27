@@ -122,7 +122,7 @@ async function main() {
       tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
     const actTool = tools.find((t) => t.name === 'cw3_act');
     check('cw3_act advertises the extended action set',
-      ['applyGunnerKills', 'applyTowerFloor', 'applyRaidSeq', 'mailSpam', 'unlockAllStars', 'softenWinMap', 'claimLobby306']
+      ['applyGunnerKills', 'applyTowerFloor', 'applyRaidSeq', 'mailSpam', 'unlockAllStars', 'softenWinMap', 'claimLobby306', 'probe216']
         .every((name) => actTool && actTool.description.includes(name)),
       actTool && actTool.description);
 
@@ -154,6 +154,8 @@ async function main() {
     check('cw3_act forwards new exploit actions', towerAct.includes('applyTowerFloor -> applyTowerFloor fired'), towerAct);
     const claimAct = mcp.text(await mcp.call('cw3_act', { name: 'claimLobby306' }));
     check('cw3_act forwards the explicit lobby claim probe', claimAct.includes('claimLobby306 -> claimLobby306 fired'), claimAct);
+    const probe216 = mcp.text(await mcp.call('cw3_act', { name: 'probe216', arg: 123 }));
+    check('cw3_act forwards the explicit cmd216 probe with row id', probe216.includes('probe216 -> probe216 fired'), probe216);
     const tap = mcp.text(await mcp.call('cw3_tap', { x: 100, y: 200 }));
     check('cw3_tap sends a synthetic touch', tap.includes('tap (100, 200) -> sent (60ms)'), tap);
     const swipe = mcp.text(await mcp.call('cw3_swipe', { x1: 300, y1: 200, x2: 100, y2: 200, ms: 400 }));

@@ -800,6 +800,8 @@ static void *ds3BeaconThread(void *ctx) {
         ds3OnMain(^{ result = [ex applyDailyBypassNow] ?: @""; });
     } else if ([name isEqualToString:@"claimLobby306"]) {
         ds3OnMain(^{ result = [ex probeCmd306] ?: @""; });
+    } else if ([name isEqualToString:@"probe216"]) {
+        ds3OnMain(^{ result = [ex probeCmd216Row:arg] ?: @""; });
     } else if ([name isEqualToString:@"bypassAllNow"]) {
         ds3OnMain(^{ [ex enableBypassPreset]; });
         result = @"bypass preset applied";
@@ -846,7 +848,7 @@ static void *ds3BeaconThread(void *ctx) {
         return @{ @"ok": @NO, @"err": @"unknown action",
                   @"known": @[ @"instantWin", @"healAllies", @"pushEnemiesBack", @"pullEnemiesFront",
                                @"injectDrops", @"injectGold", @"applyScore", @"applyWalletBypassNow",
-                               @"applyDailyBypassNow", @"claimLobby306", @"bypassAllNow", @"bypassOff", @"replayPacket",
+                               @"applyDailyBypassNow", @"claimLobby306", @"probe216", @"bypassAllNow", @"bypassOff", @"replayPacket",
                                @"spamWin", @"applyOnce", @"setBattleGold", @"instantWinBattle",
                                @"applyGunnerKills", @"applyTowerFloor", @"applyRaidSeq", @"mailSpam",
                                @"unlockAllStars", @"softenWinMap",

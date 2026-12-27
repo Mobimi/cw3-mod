@@ -34,6 +34,11 @@ DeepSeek Harness ──MCP/stdio──> bridge/cw3-bridge.js ──HTTP──> g
 | `cw3_entities` | page the live 600-entity battle pool |
 | `cw3_watch` | poll a memory region and return only changed samples |
 
+`cw3_act` names `claimLobby306` and `probe216` call the game's own network
+commands with the live session state. They are deliberate server probes, not
+auto-loop features; `probe216` takes a row id in `arg` and may consume the
+corresponding card/unit if the server accepts it.
+
 ## Wiring into DSH
 
 Already done in `~/.dsh/profiles/desktop/cordis.patch.yml`: an insert entry

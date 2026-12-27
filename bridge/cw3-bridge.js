@@ -261,7 +261,7 @@ const TOOLS = [
   },
   {
     name: 'cw3_act',
-    description: 'Fire one tweak one-tap action on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, applyGunnerKills, applyTowerFloor, applyRaidSeq, mailSpam (arg = count), unlockAllStars, softenWinMap, applyWalletBypassNow, applyDailyBypassNow, claimLobby306 (explicit cmd306 claim probe), bypassAllNow, bypassOff, replayPacket (last real wire frame, fresh seq), spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle, macroLearn (arg = slot), macroStop, macroLoop (arg = 1/0), macroReplay (arg = slot), macroClear (arg = slot), macroStatus.',
+    description: 'Fire one tweak one-tap action on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, applyGunnerKills, applyTowerFloor, applyRaidSeq, mailSpam (arg = count), unlockAllStars, softenWinMap, applyWalletBypassNow, applyDailyBypassNow, claimLobby306 (explicit cmd306 claim probe), probe216 (arg = rowId; explicit cmd216 reward probe, may consume card/unit), bypassAllNow, bypassOff, replayPacket (last real wire frame, fresh seq), spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle, macroLearn (arg = slot), macroStop, macroLoop (arg = 1/0), macroReplay (arg = slot), macroClear (arg = slot), macroStatus.',
     inputSchema: {
       type: 'object',
       properties: {
