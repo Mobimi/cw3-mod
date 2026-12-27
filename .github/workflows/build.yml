@@ -5,6 +5,10 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+concurrency:
+  group: cw3-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     # macos-15-intel hung at the Theos install; macos-14 is not available on this
