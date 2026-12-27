@@ -606,7 +606,7 @@ static void *readStateManagerFromView(id gameMainView) {
     if (preTickScore > 0) [self ds3SetScoreTarget:preTickScore];
     if (d3.raidStepOn && d3.raidStepTarget > 0)
         [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
-    if (d3.towerFloorOn && (d3.towerFloor > 0) && (g_snap.battleMode == 131 || g_snap.battleMode == 132))
+    if (d3.towerFloorOn && (g_snap.battleMode == 131 || g_snap.battleMode == 132))
         [self ds3SetTowerFloor:(int32_t)d3.towerFloor];
     if (cfg.freeManaSpawn) {
         applyInstantFullMana(gs);
@@ -692,7 +692,7 @@ static void *readStateManagerFromView(id gameMainView) {
     if (d3.raidStepOn && d3.raidStepTarget > 0)
         [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
     // Both cmd 304 builders read GS+0x24F01C; the result-state builder can run after inBattle flips false.
-    if (d3.towerFloorOn && (d3.towerFloor > 0) && (bMode == 131 || bMode == 132))
+    if (d3.towerFloorOn && (bMode == 131 || bMode == 132))
         [self ds3SetTowerFloor:(int32_t)d3.towerFloor];
 
     // Target FPS selector (global — works in menus and battle: Default/30, 60, or 120 FPS)
@@ -1561,7 +1561,7 @@ static void *readStateManagerFromView(id gameMainView) {
 
 - (BOOL)ds3SetRaidStgSeq:(int64_t)seq {
     uintptr_t gs = g_snap.gameStatePtr;
-    if (!gs || seq < 0 || seq > INT32_MAX) return NO;
+    if (!gs || seq < 0 || seq > 2147483647LL) return NO;
     int32_t idx = -1;
     if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RAID_INDEX, idx)) return NO;
     if (idx < 0 || idx > 63) return NO;
