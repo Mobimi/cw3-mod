@@ -261,7 +261,7 @@ const TOOLS = [
   },
   {
     name: 'cw3_act',
-    description: 'Fire one tweak one-tap action on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, applyGunnerKills, applyTowerFloor, applyRaidSeq, mailSpam (arg = count), unlockAllStars, softenWinMap, applyWalletBypassNow, applyDailyBypassNow, bypassAllNow, bypassOff, replayPacket (last real wire frame, fresh seq), spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle, macroLearn (arg = slot), macroStop, macroLoop (arg = 1/0), macroReplay (arg = slot), macroClear (arg = slot), macroStatus.',
+    description: 'Fire one tweak one-tap action on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, applyGunnerKills, applyTowerFloor, applyRaidSeq, mailSpam (arg = count), unlockAllStars, softenWinMap, applyWalletBypassNow, applyDailyBypassNow, claimLobby306 (explicit cmd306 claim probe), bypassAllNow, bypassOff, replayPacket (last real wire frame, fresh seq), spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle, macroLearn (arg = slot), macroStop, macroLoop (arg = 1/0), macroReplay (arg = slot), macroClear (arg = slot), macroStatus.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -430,7 +430,8 @@ async function callTool(name, args) {
     const extra = st.walletRaw ? `\nwalletRaw(GS+0x150D80,128B)=${st.walletRaw}` : '';
     const caps = st.stageCaps ? `\nstageCaps=${JSON.stringify(st.stageCaps)}` : '';
     const wallet = (st.walletGold !== undefined)
-      ? `\nwallet gold=${st.walletGold} green=${st.walletGreen} purple=${st.walletPurple}` : '';
+      ? `\nwallet gold=${st.walletGold} green=${st.walletGreen} purple=${st.walletPurple}` +
+        (st.walletPaidGold !== undefined ? ` paidGold=${st.walletPaidGold} paidCrystal=${st.walletPaidCrystal}` : '') : '';
     const daily = (st.dailyEasy !== undefined)
       ? `\ndaily easy=${st.dailyEasy} normal=${st.dailyNormal} hard=${st.dailyHard} quest=${st.questPoint} point=${st.challengePoint}` : '';
     return ok(head + extra + caps + wallet + daily);

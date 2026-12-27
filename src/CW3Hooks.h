@@ -65,6 +65,9 @@ typedef struct {
 - (BOOL)ds3SetScoreTarget:(int64_t)value;
 /// Gunner Mode 33 kill counter sent in cmd 278 param[3] (GS+0x24E3CC).
 - (BOOL)ds3SetGunnerKills:(int32_t)kills;
+/// Mode 33 cmd 278 raw p0 / p2 (outside checksum): GS+0x1519DC / GS+0x24AE5C. Experimental.
+- (BOOL)ds3SetGunnerResultP0:(int32_t)value;
+- (BOOL)ds3SetGunnerResultP2:(int32_t)value;
 /// Infinite Tower Mode 132 floor sent in cmd 304 (GS+0x24F01C).
 - (BOOL)ds3SetTowerFloor:(int32_t)floor;
 /// Plain int32 params of cmd 108 window: idx 6 -> GS+0x233154, idx 9 -> GS+0x24479C (experimental).
@@ -95,6 +98,8 @@ typedef struct {
 - (int)ds3PinWalletGold:(int32_t)gold green:(int32_t)green purple:(int32_t)purple;
 /// Read wallet EncryptedInts through their native getters; NO when GS is absent.
 - (BOOL)ds3ReadWalletGold:(int32_t *)gold green:(int32_t *)green purple:(int32_t *)purple;
+/// Read paid-money / paid-crystal EncryptedInts (GS+0x150DD8 / GS+0x150DE8); NO when GS is absent.
+- (BOOL)ds3ReadPaidWalletMoney:(int32_t *)paidMoney crystal:(int32_t *)paidCrystal;
 /// Pin daily challenge points (epoint/npoint/hpoint + their point targets), qstpoint and hub point.
 - (int)ds3PinDailyPoints:(int32_t)points;
 /// Read daily/quest/challenge point fields; NO when GS is absent.

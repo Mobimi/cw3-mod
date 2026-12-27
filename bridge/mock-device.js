@@ -80,6 +80,7 @@ const server = http.createServer(async (req, res) => {
       adventureBonus: 1000, adventureEarned: 7000,
       walletRaw: 'ab'.repeat(128),
       walletGold: 99999999, walletGreen: 99999, walletPurple: 999999,
+      walletPaidGold: 123456, walletPaidCrystal: 7890,
       dailyEasy: 999999, dailyNormal: 999999, dailyHard: 999999,
       questPoint: 999999, challengePoint: 999999,
       stageCaps: { '200': 8000 },

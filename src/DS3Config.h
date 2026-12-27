@@ -51,6 +51,10 @@
 @property (nonatomic, assign) int64_t scoreTarget;       // Mode 23/39/41
 @property (nonatomic, assign) BOOL gunnerKillsOn;
 @property (nonatomic, assign) NSInteger gunnerKills;     // Mode 33
+@property (nonatomic, assign) BOOL gunnerP0On;           // Mode 33 cmd278 raw p0 <- GS+0x1519DC
+@property (nonatomic, assign) NSInteger gunnerP0Value;
+@property (nonatomic, assign) BOOL gunnerP2On;           // Mode 33 cmd278 raw p2 <- GS+0x24AE5C
+@property (nonatomic, assign) NSInteger gunnerP2Value;
 @property (nonatomic, assign) BOOL towerFloorOn;
 @property (nonatomic, assign) NSInteger towerFloor;      // Modes 131/132 -> cmd 304 p1
 @property (nonatomic, assign) BOOL slot6On;              // cmd 108 param 6 -> GS+0x233154

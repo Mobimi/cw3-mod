@@ -122,7 +122,7 @@ async function main() {
       tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
     const actTool = tools.find((t) => t.name === 'cw3_act');
     check('cw3_act advertises the extended action set',
-      ['applyGunnerKills', 'applyTowerFloor', 'applyRaidSeq', 'mailSpam', 'unlockAllStars', 'softenWinMap']
+      ['applyGunnerKills', 'applyTowerFloor', 'applyRaidSeq', 'mailSpam', 'unlockAllStars', 'softenWinMap', 'claimLobby306']
         .every((name) => actTool && actTool.description.includes(name)),
       actTool && actTool.description);
 
@@ -136,6 +136,7 @@ async function main() {
     check('cw3_state includes the wallet dump', state.includes('walletRaw(GS+0x150D80,128B)=ab'), state.slice(0, 200));
     check('cw3_state renders decoded wallet and daily points',
       state.includes('wallet gold=99999999 green=99999 purple=999999') &&
+      state.includes('paidGold=123456 paidCrystal=7890') &&
       state.includes('daily easy=999999 normal=999999 hard=999999 quest=999999 point=999999'), state);
 
     const log1 = mcp.text(await mcp.call('cw3_log', {}));
@@ -151,6 +152,8 @@ async function main() {
     check('cw3_act fires an action', act.includes('instantWin -> instantWin fired'), act);
     const towerAct = mcp.text(await mcp.call('cw3_act', { name: 'applyTowerFloor' }));
     check('cw3_act forwards new exploit actions', towerAct.includes('applyTowerFloor -> applyTowerFloor fired'), towerAct);
+    const claimAct = mcp.text(await mcp.call('cw3_act', { name: 'claimLobby306' }));
+    check('cw3_act forwards the explicit lobby claim probe', claimAct.includes('claimLobby306 -> claimLobby306 fired'), claimAct);
     const tap = mcp.text(await mcp.call('cw3_tap', { x: 100, y: 200 }));
     check('cw3_tap sends a synthetic touch', tap.includes('tap (100, 200) -> sent (60ms)'), tap);
     const swipe = mcp.text(await mcp.call('cw3_swipe', { x1: 300, y1: 200, x2: 100, y2: 200, ms: 400 }));

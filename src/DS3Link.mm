@@ -645,6 +645,11 @@ static void *ds3BeaconThread(void *ctx) {
             d[@"walletGreen"] = @(wgr);
             d[@"walletPurple"] = @(wp);
         }
+        int32_t wpm = 0, wpc = 0;
+        if ([[CW3Hooks shared] ds3ReadPaidWalletMoney:&wpm crystal:&wpc]) {
+            d[@"walletPaidGold"] = @(wpm);
+            d[@"walletPaidCrystal"] = @(wpc);
+        }
         int32_t de = 0, dn = 0, dh = 0, dq = 0, dc = 0;
         if ([[CW3Hooks shared] ds3ReadDailyPointsEasy:&de normal:&dn hard:&dh quest:&dq challenge:&dc]) {
             d[@"dailyEasy"] = @(de);
@@ -793,6 +798,8 @@ static void *ds3BeaconThread(void *ctx) {
         ds3OnMain(^{ result = [ex applyWalletBypassNow] ?: @""; });
     } else if ([name isEqualToString:@"applyDailyBypassNow"]) {
         ds3OnMain(^{ result = [ex applyDailyBypassNow] ?: @""; });
+    } else if ([name isEqualToString:@"claimLobby306"]) {
+        ds3OnMain(^{ result = [ex probeCmd306] ?: @""; });
     } else if ([name isEqualToString:@"bypassAllNow"]) {
         ds3OnMain(^{ [ex enableBypassPreset]; });
         result = @"bypass preset applied";
@@ -839,7 +846,7 @@ static void *ds3BeaconThread(void *ctx) {
         return @{ @"ok": @NO, @"err": @"unknown action",
                   @"known": @[ @"instantWin", @"healAllies", @"pushEnemiesBack", @"pullEnemiesFront",
                                @"injectDrops", @"injectGold", @"applyScore", @"applyWalletBypassNow",
-                               @"applyDailyBypassNow", @"bypassAllNow", @"bypassOff", @"replayPacket",
+                               @"applyDailyBypassNow", @"claimLobby306", @"bypassAllNow", @"bypassOff", @"replayPacket",
                                @"spamWin", @"applyOnce", @"setBattleGold", @"instantWinBattle",
                                @"applyGunnerKills", @"applyTowerFloor", @"applyRaidSeq", @"mailSpam",
                                @"unlockAllStars", @"softenWinMap",

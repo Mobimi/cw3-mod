@@ -1141,12 +1141,22 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     } y:y];
     y = [self addSlider:@"Số kill Gunner" key:@"gunnerKills" min:0 max:2000000000 step:1000
                  setter:^(double v) { [DS3Config shared].gunnerKills = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Gunner raw p0 (cmd278)" key:@"gunnerP0On" setter:^(BOOL on) {
+        [DS3Config shared].gunnerP0On = on;
+    } y:y];
+    y = [self addSlider:@"Gunner p0 value" key:@"gunnerP0Value" min:0 max:2000000000 step:1000
+                 setter:^(double v) { [DS3Config shared].gunnerP0Value = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Gunner raw p2 (cmd278)" key:@"gunnerP2On" setter:^(BOOL on) {
+        [DS3Config shared].gunnerP2On = on;
+    } y:y];
+    y = [self addSlider:@"Gunner p2 value" key:@"gunnerP2Value" min:0 max:2000000000 step:1000
+                 setter:^(double v) { [DS3Config shared].gunnerP2Value = (NSInteger)v; } y:y];
     y = [self addToggle:@"Tower floor (Mode 131/132)" key:@"towerFloorOn" setter:^(BOOL on) {
         [DS3Config shared].towerFloorOn = on;
     } y:y];
     y = [self addSlider:@"Tầng Tower" key:@"towerFloor" min:0 max:100000 step:10
                  setter:^(double v) { [DS3Config shared].towerFloor = (NSInteger)v; } y:y];
-    y = [self addNote:@"Gunner kills ghi cmd 278 khi Mode 33; Tower floor ghi cmd 304 p1 khi Mode 131/132. Server có thể từ chối." y:y];
+    y = [self addNote:@"Gunner kills ghi cmd278 p3; raw p0/p2 (GS+0x1519DC/0x24AE5C) nằm ngoài checksum, chỉ áp dụng Mode 33. Tower floor ghi cmd304 p1 Mode 131/132. Server có thể từ chối." y:y];
     return y;
 }
 
@@ -1506,6 +1516,15 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                               }]
                         y:y];
     y = [self addNote:@"Bấm claim 1 mail trước (để hook bắt cmd 86), xong bấm MAIL xN để gửi lại cùng số mail với seq mới." y:y];
+
+    y = [self addSection:@"LOBBY CLAIM — CMD 306 (PROBE)" y:y];
+    y = [self addButton:@"Gửi thử claim lobby 306" color:[UIColor colorWithRed:0.36 green:0.25 blue:0.12 alpha:1.0]
+                 action:^{
+        NSString *r = [[DS3Exploits shared] probeCmd306];
+        BOOL failed = [r rangeOfString:@"đã gửi"].location == NSNotFound;
+        [weakSelf showFeedback:r error:failed];
+    } y:y];
+    y = [self addNote:@"Action này gọi trực tiếp sendNetCmd(306), bỏ qua gate arm/done/khoảng thời gian phía client. Request chỉ mang token server-issued; server quyết định có cộng money/crystal/p_money/p_crystal hay không. Chỉ bấm thử có chủ đích." y:y];
 
     y = [self addSection:@"UNLOCK STARS — LOCAL" y:y];
     y = [self addButton:@"Mở tối đa sao (3 × mọi màn)" color:[UIColor colorWithRed:0.25 green:0.42 blue:0.30 alpha:1.0]

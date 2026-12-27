@@ -1523,6 +1523,30 @@ static void *readStateManagerFromView(id gameMainView) {
     return CW3Offsets::safeWrite<int32_t>(gs + 0x24E3CC, kills);
 }
 
+- (BOOL)ds3SetGunnerResultP0:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0 || g_snap.battleMode != 33) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_GUNNER_RESULT_P0;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(addr, cur)) return NO;
+    if (cur == value) return YES;
+    if (!CW3Offsets::safeWrite<int32_t>(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"gunner result p0 %d -> %d (mode33 cmd278)", cur, value);
+    return YES;
+}
+
+- (BOOL)ds3SetGunnerResultP2:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0 || g_snap.battleMode != 33) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_GUNNER_RESULT_P2;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(addr, cur)) return NO;
+    if (cur == value) return YES;
+    if (!CW3Offsets::safeWrite<int32_t>(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"gunner result p2 %d -> %d (mode33 cmd278)", cur, value);
+    return YES;
+}
+
 - (BOOL)ds3SetTowerFloor:(int32_t)floor {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || floor < 0 || floor > 100000) return NO;
@@ -1686,6 +1710,17 @@ static void *readStateManagerFromView(id gameMainView) {
     if (gold) *gold = g;
     if (green) *green = gr;
     if (purple) *purple = p;
+    return YES;
+}
+
+- (BOOL)ds3ReadPaidWalletMoney:(int32_t *)paidMoney crystal:(int32_t *)paidCrystal {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    int32_t pm = 0, pc = 0;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_PMONEY, 40, pm)) return NO;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_PCRYSTAL, 40, pc)) return NO;
+    if (paidMoney) *paidMoney = pm;
+    if (paidCrystal) *paidCrystal = pc;
     return YES;
 }
 

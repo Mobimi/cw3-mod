@@ -59,6 +59,8 @@ static constexpr size_t GS_OFF_WALLET_GOLD        = 0x150DA8;   // money
 static constexpr size_t GS_OFF_WALLET_GREEN       = 0x150DB8;   // crystal / crytal
 
 static constexpr size_t GS_OFF_WALLET_PURPLE      = 0x150DC8;   // redcry
+static constexpr size_t GS_OFF_WALLET_PMONEY      = 0x150DD8;   // p_money / buy_money / paid_money
+static constexpr size_t GS_OFF_WALLET_PCRYSTAL    = 0x150DE8;   // p_crystal / buy_crystal / paid_crystal
 
 // Daily Challenge (Mode 106 -> cmd 236). p1 = difficulty (0..2), p2 = stage index (0..9).
 // These are server-authoritative reply fields; response rewrite + direct pins are client-visible only.
@@ -75,6 +77,17 @@ static constexpr size_t GS_OFF_DAILY_STAGE        = 0x2460DC;   // cmd 236 p2 (w
 static constexpr size_t GS_OFF_QUEST_POINT        = 0x20A748;   // game.qstpoint
 static constexpr size_t GS_OFF_CHALLENGE_POINT    = 0x212AA8;   // hub reply "point"
 static constexpr size_t GS_OFF_RAID_STEP          = 0x245498;   // Mode 104 cmd 222 p2 curstep
+
+// cmd 306 lobby claim / RX 307 credits money, crystal, p_money, p_crystal.
+static constexpr size_t GS_OFF_CMD306_TOKEN       = 0x229734;   // server-issued int32 serialized as cmd306 p0
+static constexpr size_t GS_OFF_CMD306_ARM         = 0x24FA20;   // uint8 arm flag checked by builder
+static constexpr size_t GS_OFF_CMD306_DONE        = 0x24FA24;   // int32 one-shot flag; RX307 sets 1
+static constexpr size_t GS_OFF_CMD306_A           = 0xA8;       // double gate 108 < A < 152
+static constexpr size_t GS_OFF_CMD306_B           = 0xB0;       // double gate 23 < B < 44
+
+// Mode 33 cmd 278 raw fields (outside checksum input p3 + drops).
+static constexpr size_t GS_OFF_GUNNER_RESULT_P0   = 0x1519DC;
+static constexpr size_t GS_OFF_GUNNER_RESULT_P2   = 0x24AE5C;
 // Live Battle Entity Pool: 600 entities x 408 bytes (0x198)
 static constexpr size_t GS_OFF_ENTITY_POOL        = 4960;       // 0x1360: base of Entity[600]
 static constexpr size_t ENTITY_COUNT              = 600;

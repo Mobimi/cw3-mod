@@ -49,6 +49,8 @@
     _dropAmount4 = 1;
     _scoreTarget = 100000000LL;
     _gunnerKills = 9999;
+    _gunnerP0Value = 0;
+    _gunnerP2Value = 0;
     _towerFloor = 100000;
     _slot6Value = 0;
     _slot9Value = 0;
@@ -138,6 +140,10 @@
     DS3L(@"scoreTarget", scoreTarget);
     DS3B(@"gunnerKillsOn", gunnerKillsOn);
     DS3I(@"gunnerKills", gunnerKills);
+    DS3B(@"gunnerP0On", gunnerP0On);
+    DS3I(@"gunnerP0Value", gunnerP0Value);
+    DS3B(@"gunnerP2On", gunnerP2On);
+    DS3I(@"gunnerP2Value", gunnerP2Value);
     DS3B(@"towerFloorOn", towerFloorOn);
     DS3I(@"towerFloor", towerFloor);
     DS3B(@"slot6On", slot6On);
@@ -278,6 +284,10 @@
     if (_scoreTarget > 9990000000LL) _scoreTarget = 9990000000LL;
     if (_gunnerKills < 0) _gunnerKills = 0;
     if (_gunnerKills > 2000000000LL) _gunnerKills = 2000000000LL;
+    if (_gunnerP0Value < 0) _gunnerP0Value = 0;
+    if (_gunnerP0Value > 2000000000LL) _gunnerP0Value = 2000000000LL;
+    if (_gunnerP2Value < 0) _gunnerP2Value = 0;
+    if (_gunnerP2Value > 2000000000LL) _gunnerP2Value = 2000000000LL;
     if (_towerFloor < 0) _towerFloor = 0;
     if (_towerFloor > 100000) _towerFloor = 100000;
     if (_stageSpoofValue < 1) _stageSpoofValue = 1;
@@ -361,6 +371,10 @@
         @"scoreTarget":     @(self.scoreTarget),
         @"gunnerKillsOn":   @(self.gunnerKillsOn),
         @"gunnerKills":     @(self.gunnerKills),
+        @"gunnerP0On":      @(self.gunnerP0On),
+        @"gunnerP0Value":   @(self.gunnerP0Value),
+        @"gunnerP2On":      @(self.gunnerP2On),
+        @"gunnerP2Value":   @(self.gunnerP2Value),
         @"towerFloorOn":    @(self.towerFloorOn),
         @"towerFloor":      @(self.towerFloor),
         @"slot6On":         @(self.slot6On),
