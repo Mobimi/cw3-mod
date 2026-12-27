@@ -33,6 +33,7 @@
 
 // === Drop / crystal override (Mode 23 / 33) ===
 @property (nonatomic, assign) BOOL dropOverrideOn;
+@property (nonatomic, assign) BOOL dropExtraModesOn;      // experimental: also pin drop slots for cmd 122 modes 22/24/68
 @property (nonatomic, assign) NSInteger dropAmount;      // default for all slots (legacy)
 @property (nonatomic, assign) BOOL slotGoldBox;
 @property (nonatomic, assign) BOOL slotCrystal;
@@ -92,6 +93,20 @@
 @property (nonatomic, assign) int64_t raidStepTarget;
 @property (nonatomic, assign) BOOL shopQtyOn;            // cmd 130 p1 quantity tamper
 @property (nonatomic, assign) NSInteger shopQty;
+
+// === Mode 23/39/41 raw request probes (IDA-verified fields, server acceptance unknown) ===
+@property (nonatomic, assign) BOOL mode23WaveOn;          // cmd 102 p5 <- GS+0x21D0F8
+@property (nonatomic, assign) NSInteger mode23WaveValue;
+@property (nonatomic, assign) BOOL token160On;            // cmd 122 p5 source EncryptedInt GS+0x21D160 (modes 22/23/24/68)
+@property (nonatomic, assign) NSInteger token160Value;
+@property (nonatomic, assign) BOOL token170On;            // shared EncryptedInt GS+0x21D170: cmd122 p6 + mode23 cmd102 p9
+@property (nonatomic, assign) NSInteger token170Value;
+@property (nonatomic, assign) BOOL mode39FieldOn;         // cmd 274 p2 <- GS+0x24D6D0
+@property (nonatomic, assign) NSInteger mode39FieldValue;
+@property (nonatomic, assign) BOOL mode41FieldAOn;        // cmd 274 p0 <- GS+0x24D6D4
+@property (nonatomic, assign) NSInteger mode41FieldAValue;
+@property (nonatomic, assign) BOOL mode41FieldBOn;        // cmd 274 p2 <- GS+0x24D6E0
+@property (nonatomic, assign) NSInteger mode41FieldBValue;
 
 // === Server-reply bypass (client-visible; rewrites NSJSONSerialization replies + pins GS fields) ===
 @property (nonatomic, assign) BOOL walletBypassOn;

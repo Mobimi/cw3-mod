@@ -41,6 +41,11 @@ static constexpr size_t GS_OFF_BATTLE_DROPS_BASE  = 0x21D090;   // EncryptedInt[
 static constexpr size_t BATTLE_DROP_SLOTS         = 5;
 static constexpr size_t BATTLE_DROP_STRIDE        = 16;
 static constexpr size_t GS_OFF_MODE23_WAVE        = 0x21D0F8;   // int32_t Mode 23 wave/kill counter sent in cmd 102 param[5]
+static constexpr size_t GS_OFF_CMD122_TOKEN160    = 0x21D160;   // EncryptedInt (get16/set24): cmd122 p5 = 0x643E + 2*source
+static constexpr size_t GS_OFF_CMD122_TOKEN170    = 0x21D170;   // EncryptedInt (get16/set24): cmd122 p6 = 0x590 + 2*source; mode23 cmd102 p9 = 2*source + 42
+static constexpr size_t GS_OFF_MODE39_FIELD       = 0x24D6D0;   // int32_t Mode 39 cmd 274 param[2] source
+static constexpr size_t GS_OFF_MODE41_FIELD_A     = 0x24D6D4;   // int32_t Mode 41 cmd 274 param[0] source
+static constexpr size_t GS_OFF_MODE41_FIELD_B     = 0x24D6E0;   // int32_t Mode 41 cmd 274 param[2] source
 static constexpr size_t GS_OFF_TOWER_FLOOR        = 0x24F01C;   // int32_t Tower outbound p1 (Modes 131 & 132 -> cmd 304), also read in result countdown
 static constexpr size_t GS_OFF_RESULT_STATE       = 0x157414;   // int32_t result/state machine (cmd 222 p1, cmd 108 p0; 2 = earned-only gold)
 static constexpr size_t GS_OFF_MODE39_SCORE_DISP  = 0x24D6D8;   // int32_t Mode 39/41 (Raid/Siege cmd 274) HUD & Victory screen score counter

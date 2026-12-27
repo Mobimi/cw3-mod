@@ -91,8 +91,10 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     UILabel *_macroLabel;
     UITextView *_netView;
     UITextView *_packetView;
+    UILabel *_cmd122Label;
     NSString *_netText;
     NSString *_packetText;
+    NSString *_cmd122Text;
     NSTimer *_uiTimer;
     NSInteger _tab;
     BOOL _isOpen;
@@ -502,6 +504,13 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
             _packetView.text = newPacket;
         }
     }
+    if (_cmd122Label) {
+        NSString *new122 = [ex cmd122Line] ?: @"";
+        if (!_cmd122Text || ![_cmd122Text isEqualToString:new122]) {
+            _cmd122Text = [new122 copy];
+            _cmd122Label.text = new122;
+        }
+    }
 }
 
 - (void)clearLogView {
@@ -792,8 +801,10 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     _macroLabel = nil;
     _netView = nil;
     _packetView = nil;
+    _cmd122Label = nil;
     _netText = nil;
     _packetText = nil;
+    _cmd122Text = nil;
     [self highlightTabs];
 
     CGFloat y = 4;
@@ -1165,6 +1176,10 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     y = [self addToggle:@"Tự dò ngưỡng (ăn ×2 / bị chặn ÷2)" key:@"dropAutoOn" setter:^(BOOL on) {
         [DS3Config shared].dropAutoOn = on;
     } y:y];
+    y = [self addToggle:@"Thêm Mode 22/24/68 (drop qua cmd122)" key:@"dropExtraModesOn" setter:^(BOOL on) {
+        [DS3Config shared].dropExtraModesOn = on;
+    } y:y];
+    y = [self addNote:@"Drop extra chỉ ghi slot 0..3; cmd 122 tự gửi sau reply Adventure theo IDA, server có thể dùng hoặc bỏ qua." y:y];
     y = [self addNote:@"Mode 23 nhận slot 0..3; Mode 33 nhận slot 0, 2, 3, 4 (slot 1 bị bỏ qua ở Mode 33, slot 4 ở Mode 23)." y:y];
 
     y = [self addSection:@"SLOT 1 — CRYSTAL" y:y];
@@ -1398,6 +1413,39 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
     } y:y];
     y = [self addNote:@"Slot 6 chỉ nhận 0..2 (nhánh p6); slot 9 là int32. Chỉ áp dụng Mode 3 / cmd 108; server có thể bỏ qua." y:y];
 
+    y = [self addSection:@"SCORE RAW FIELDS — MODE 23/39/41" y:y];
+    y = [self addToggle:@"Mode 23 — wave/kill (cmd102 p5)" key:@"mode23WaveOn" setter:^(BOOL on) {
+        [DS3Config shared].mode23WaveOn = on;
+    } y:y];
+    y = [self addSlider:@"Wave/kill value" key:@"mode23WaveValue" min:0 max:100000 step:1
+                 setter:^(double v) { [DS3Config shared].mode23WaveValue = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Token 0x21D160 (cmd122 p5)" key:@"token160On" setter:^(BOOL on) {
+        [DS3Config shared].token160On = on;
+    } y:y];
+    y = [self addSlider:@"token160 source" key:@"token160Value" min:0 max:1000000 step:1
+                 setter:^(double v) { [DS3Config shared].token160Value = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Token 0x21D170 (cmd122 p6 / p9)" key:@"token170On" setter:^(BOOL on) {
+        [DS3Config shared].token170On = on;
+    } y:y];
+    y = [self addSlider:@"token170 source" key:@"token170Value" min:0 max:1000000 step:1
+                 setter:^(double v) { [DS3Config shared].token170Value = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Mode 39 — field p2" key:@"mode39FieldOn" setter:^(BOOL on) {
+        [DS3Config shared].mode39FieldOn = on;
+    } y:y];
+    y = [self addSlider:@"Mode 39 p2 value" key:@"mode39FieldValue" min:0 max:2000000000 step:1000
+                 setter:^(double v) { [DS3Config shared].mode39FieldValue = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Mode 41 — field p0" key:@"mode41FieldAOn" setter:^(BOOL on) {
+        [DS3Config shared].mode41FieldAOn = on;
+    } y:y];
+    y = [self addSlider:@"Mode 41 p0 value" key:@"mode41FieldAValue" min:0 max:2000000000 step:1000
+                 setter:^(double v) { [DS3Config shared].mode41FieldAValue = (NSInteger)v; } y:y];
+    y = [self addToggle:@"Mode 41 — field p2" key:@"mode41FieldBOn" setter:^(BOOL on) {
+        [DS3Config shared].mode41FieldBOn = on;
+    } y:y];
+    y = [self addSlider:@"Mode 41 p2 value" key:@"mode41FieldBValue" min:0 max:2000000000 step:1000
+                 setter:^(double v) { [DS3Config shared].mode41FieldBValue = (NSInteger)v; } y:y];
+    y = [self addNote:@"Các field raw không nằm trong checksum (p1/p8 mode23, p1/p3 mode41). Token 160/170 chỉ ghi ở mode 22/23/24/68; token170 cũng đổi mode23 cmd102 p9. Server có thể bỏ qua hoặc từ chối — chưa live-proven, thử acc phụ. Slider thô; dùng /cfg nếu cần giá trị chính xác." y:y];
+
     y = [self addSection:@"RAID 104 — RECORD TAMPER" y:y];
     y = [self addToggle:@"Bật sửa record Raid 104" key:@"raidTamperOn" setter:^(BOOL on) {
         [DS3Config shared].raidTamperOn = on;
@@ -1547,6 +1595,20 @@ typedef NS_ENUM(NSInteger, DS3Tab) {
                                   [weakSelf showFeedback:msg error:!ok];
                               }]
                         y:y];
+
+    y = [self addSection:@"CMD 122 — AUTO REPORT" y:y];
+    UILabel *c122 = [[UILabel alloc] initWithFrame:CGRectMake(2, y, _content.bounds.size.width - 4, 46)];
+    c122.numberOfLines = 0;
+    c122.font = mono ?: [UIFont systemFontOfSize:10.0];
+    c122.textColor = [UIColor colorWithRed:0.70 green:0.88 blue:0.75 alpha:1.0];
+    c122.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.40];
+    c122.layer.cornerRadius = 7;
+    c122.text = [[DS3Exploits shared] cmd122Line];
+    _cmd122Label = c122;
+    _cmd122Text = c122.text;
+    [_content addSubview:c122];
+    y += 54.0;
+    y = [self addNote:@"Packet tự động p0..p6: score reply, 4 drop slot, token160/token170. Ghi log để A/B xem server phản ứng thế nào; chưa rõ nghĩa phía server." y:y];
 
     y = [self addSection:@"BURST — GỬI LẠI SAU CLEAR" y:y];
     y = [self addToggle:@"Bật burst khi clear" key:@"burstOn" setter:^(BOOL on) {

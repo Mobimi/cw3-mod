@@ -36,6 +36,7 @@
     _burstCount = 2;
     _burstIntervalMs = 1500;
     _dropAmount = 1;
+    _dropExtraModesOn = NO;
     _slotGoldBox = YES;
     _slotCrystal = YES;
     _slotDrop3 = NO;
@@ -62,6 +63,12 @@
     _teamFieldA = 0;
     _teamFieldB = 0;
     _shopQty = 5;
+    _mode23WaveValue = 0;
+    _token160Value = 0;
+    _token170Value = 0;
+    _mode39FieldValue = 0;
+    _mode41FieldAValue = 0;
+    _mode41FieldBValue = 0;
     _walletGoldTarget = 99999999LL;
     _walletGreenTarget = 99999LL;
     _walletPurpleTarget = 999999LL;
@@ -114,6 +121,7 @@
     DS3I(@"autoCalStep", autoCalStep);
     DS3L(@"autoCalMax", autoCalMax);
     DS3B(@"dropOverrideOn", dropOverrideOn);
+    DS3B(@"dropExtraModesOn", dropExtraModesOn);
     DS3I(@"dropAmount", dropAmount);
     DS3B(@"slotGoldBox", slotGoldBox);
     DS3B(@"slotCrystal", slotCrystal);
@@ -167,6 +175,18 @@
     DS3L(@"raidStepTarget", raidStepTarget);
     DS3B(@"shopQtyOn", shopQtyOn);
     DS3I(@"shopQty", shopQty);
+    DS3B(@"mode23WaveOn", mode23WaveOn);
+    DS3I(@"mode23WaveValue", mode23WaveValue);
+    DS3B(@"token160On", token160On);
+    DS3I(@"token160Value", token160Value);
+    DS3B(@"token170On", token170On);
+    DS3I(@"token170Value", token170Value);
+    DS3B(@"mode39FieldOn", mode39FieldOn);
+    DS3I(@"mode39FieldValue", mode39FieldValue);
+    DS3B(@"mode41FieldAOn", mode41FieldAOn);
+    DS3I(@"mode41FieldAValue", mode41FieldAValue);
+    DS3B(@"mode41FieldBOn", mode41FieldBOn);
+    DS3I(@"mode41FieldBValue", mode41FieldBValue);
     DS3B(@"walletBypassOn", walletBypassOn);
     DS3L(@"walletGoldTarget", walletGoldTarget);
     DS3L(@"walletGreenTarget", walletGreenTarget);
@@ -283,6 +303,18 @@
     if (_shopQty > 99) _shopQty = 99;
     if (_raidStepTarget < 0) _raidStepTarget = 0;
     if (_raidStepTarget > 2000000000LL) _raidStepTarget = 2000000000LL;
+    if (_mode23WaveValue < 0) _mode23WaveValue = 0;
+    if (_mode23WaveValue > 2000000000LL) _mode23WaveValue = 2000000000LL;
+    if (_token160Value < 0) _token160Value = 0;
+    if (_token160Value > 1000000000LL) _token160Value = 1000000000LL;
+    if (_token170Value < 0) _token170Value = 0;
+    if (_token170Value > 1000000000LL) _token170Value = 1000000000LL;
+    if (_mode39FieldValue < 0) _mode39FieldValue = 0;
+    if (_mode39FieldValue > 2000000000LL) _mode39FieldValue = 2000000000LL;
+    if (_mode41FieldAValue < 0) _mode41FieldAValue = 0;
+    if (_mode41FieldAValue > 2000000000LL) _mode41FieldAValue = 2000000000LL;
+    if (_mode41FieldBValue < 0) _mode41FieldBValue = 0;
+    if (_mode41FieldBValue > 2000000000LL) _mode41FieldBValue = 2000000000LL;
     if (_walletGoldTarget < 0) _walletGoldTarget = 0;
     if (_walletGoldTarget > 2000000000LL) _walletGoldTarget = 2000000000LL;
     if (_walletGreenTarget < 0) _walletGreenTarget = 0;
@@ -308,6 +340,7 @@
         @"autoCalStep":     @(self.autoCalStep),
         @"autoCalMax":      @(self.autoCalMax),
         @"dropOverrideOn":  @(self.dropOverrideOn),
+        @"dropExtraModesOn": @(self.dropExtraModesOn),
         @"dropAmount":      @(self.dropAmount),
         @"slotGoldBox":     @(self.slotGoldBox),
         @"slotCrystal":     @(self.slotCrystal),
@@ -361,6 +394,18 @@
         @"raidStepTarget":  @(self.raidStepTarget),
         @"shopQtyOn":       @(self.shopQtyOn),
         @"shopQty":         @(self.shopQty),
+        @"mode23WaveOn":    @(self.mode23WaveOn),
+        @"mode23WaveValue": @(self.mode23WaveValue),
+        @"token160On":      @(self.token160On),
+        @"token160Value":   @(self.token160Value),
+        @"token170On":      @(self.token170On),
+        @"token170Value":   @(self.token170Value),
+        @"mode39FieldOn":   @(self.mode39FieldOn),
+        @"mode39FieldValue": @(self.mode39FieldValue),
+        @"mode41FieldAOn":  @(self.mode41FieldAOn),
+        @"mode41FieldAValue": @(self.mode41FieldAValue),
+        @"mode41FieldBOn":  @(self.mode41FieldBOn),
+        @"mode41FieldBValue": @(self.mode41FieldBValue),
         @"walletBypassOn":  @(self.walletBypassOn),
         @"walletGoldTarget": @(self.walletGoldTarget),
         @"walletGreenTarget": @(self.walletGreenTarget),

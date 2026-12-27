@@ -1742,4 +1742,79 @@ static void *readStateManagerFromView(id gameMainView) {
     return YES;
 }
 
+- (BOOL)ds3SetMode23Wave:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0 || g_snap.battleMode != 23) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_MODE23_WAVE;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(addr, cur)) return NO;
+    if (cur == value) return YES;
+    if (!CW3Offsets::safeWrite<int32_t>(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"mode23 wave %d -> %d (cmd102 p5)", cur, value);
+    return YES;
+}
+
+- (BOOL)ds3SetToken160Source:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    int32_t m = g_snap.battleMode;
+    if (!gs || value < 0 || value > 1000000000 || !(m == 22 || m == 23 || m == 24 || m == 68)) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_CMD122_TOKEN160;
+    int32_t cur = 0;
+    if (!readEncryptedIntAt(addr, 16, cur)) return NO;
+    if (cur == value) return YES;
+    if (!writeEncryptedIntSet24(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"token160 %d -> %d (cmd122 p5=%d, mode=%d)", cur, value, 2 * value + 0x643E, m);
+    return YES;
+}
+
+- (BOOL)ds3SetToken170Source:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    int32_t m = g_snap.battleMode;
+    if (!gs || value < 0 || value > 1000000000 || !(m == 22 || m == 23 || m == 24 || m == 68)) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_CMD122_TOKEN170;
+    int32_t cur = 0;
+    if (!readEncryptedIntAt(addr, 16, cur)) return NO;
+    if (cur == value) return YES;
+    if (!writeEncryptedIntSet24(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"token170 %d -> %d (cmd122 p6=%d, mode23 p9=%d, mode=%d)",
+               cur, value, 2 * value + 0x590, 2 * value + 42, m);
+    return YES;
+}
+
+- (BOOL)ds3SetMode39Field:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0 || g_snap.battleMode != 39) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_MODE39_FIELD;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(addr, cur)) return NO;
+    if (cur == value) return YES;
+    if (!CW3Offsets::safeWrite<int32_t>(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"mode39 field %d -> %d (cmd274 p2)", cur, value);
+    return YES;
+}
+
+- (BOOL)ds3SetMode41FieldA:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0 || g_snap.battleMode != 41) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_MODE41_FIELD_A;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(addr, cur)) return NO;
+    if (cur == value) return YES;
+    if (!CW3Offsets::safeWrite<int32_t>(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"mode41 fieldA %d -> %d (cmd274 p0)", cur, value);
+    return YES;
+}
+
+- (BOOL)ds3SetMode41FieldB:(int32_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0 || g_snap.battleMode != 41) return NO;
+    uintptr_t addr = gs + CW3Offsets::GS_OFF_MODE41_FIELD_B;
+    int32_t cur = 0;
+    if (!CW3Offsets::safeRead<int32_t>(addr, cur)) return NO;
+    if (cur == value) return YES;
+    if (!CW3Offsets::safeWrite<int32_t>(addr, value)) return NO;
+    CW3LogInfo(@"DS3", @"mode41 fieldB %d -> %d (cmd274 p2)", cur, value);
+    return YES;
+}
+
 @end

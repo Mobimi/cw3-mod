@@ -100,5 +100,16 @@ typedef struct {
                          quest:(int32_t *)quest challenge:(int32_t *)challenge;
 /// Mode 104 only: write GS+0x245498 (cmd 222 p2 curstep).
 - (BOOL)ds3SetRaidStep:(int32_t)step;
+/// Mode 23 cmd 102 p5 raw wave/kill counter (GS+0x21D0F8). Experimental.
+- (BOOL)ds3SetMode23Wave:(int32_t)value;
+/// cmd 122 p5 source EncryptedInt (GS+0x21D160, modes 22/23/24/68). Experimental.
+- (BOOL)ds3SetToken160Source:(int32_t)value;
+/// Shared cmd 122 p6 / Mode 23 cmd 102 p9 source EncryptedInt (GS+0x21D170). Experimental.
+- (BOOL)ds3SetToken170Source:(int32_t)value;
+/// Mode 39 cmd 274 p2 source (GS+0x24D6D0). Experimental.
+- (BOOL)ds3SetMode39Field:(int32_t)value;
+/// Mode 41 cmd 274 p0/p2 sources (GS+0x24D6D4 / GS+0x24D6E0). Experimental.
+- (BOOL)ds3SetMode41FieldA:(int32_t)value;
+- (BOOL)ds3SetMode41FieldB:(int32_t)value;
 
 @end
