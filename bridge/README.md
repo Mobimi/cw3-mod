@@ -24,11 +24,15 @@ DeepSeek Harness ──MCP/stdio──> bridge/cw3-bridge.js ──HTTP──> g
 | `cw3_state` | GameState*, scene, mode, inBattle, allies/enemies, battle gold/score, drop slots, adventure bonus/earned, wallet raw dump |
 | `cw3_log` | new `CW3Client` log lines since the last call |
 | `cw3_hooks` | hook table (OK/FAIL + address) |
-| `cw3_act` | `instantWin`, `healAllies`, `pushEnemiesBack`, `pullEnemiesFront`, `injectDrops`, `injectGold`, `applyScore`, `replayPacket`, `spamWin`, `applyOnce`, `setBattleGold`, `instantWinBattle` |
+| `cw3_act` | combat/reward actions, packet replay, bypass presets, and macro control; call with `name` and optional `arg` |
 | `cw3_mem_read` / `cw3_mem_write` | absolute address or module RVA, hex or int |
 | `cw3_enc` | decode an `EncryptedInt`/`EncryptedInt64` through its own vtable getter |
-| `cw3_cfg` | set a `DS3Config` field and save it |
+| `cw3_cfg` | validated single-field write to a writable numeric `DS3Config` property, then save; returns the clamped value |
 | `cw3_shot` | window screenshot to PNG on the laptop (GL surfaces may be black) |
+| `cw3_tap` / `cw3_swipe` | synthetic touch through `bzGameMainView`'s own touch methods |
+| `cw3_macro` | learn, replay, loop, clear or query the in-process macro recorder |
+| `cw3_entities` | page the live 600-entity battle pool |
+| `cw3_watch` | poll a memory region and return only changed samples |
 
 ## Wiring into DSH
 
@@ -62,7 +66,8 @@ node bridge\test-bridge.js
 ```
 
 Starts `bridge/mock-device.js` (same routes + beacon), drives the real MCP
-handshake, and asserts every tool. 27 checks, exit code 0 on success.
+handshake, and asserts every tool. Exit code 0 means the bridge contract passes;
+it does not prove the native iOS side or server acceptance.
 
 ## Security
 

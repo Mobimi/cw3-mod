@@ -155,9 +155,11 @@ static id hook_jsonObject(id self, SEL _cmd, NSData *data, NSJSONReadingOptions 
     if (t_inJsonHook || ![obj isKindOfClass:[NSDictionary class]]) return obj;
     t_inJsonHook = YES;
     @try {
-        obj = [[DS3Exploits shared] rewriteServerDict:(NSDictionary *)obj];
+        NSDictionary *raw = (NSDictionary *)obj;
+        // Track real balances before the display-only wallet/daily rewrite poisons diagnostics.
+        [[DS3Exploits shared] noteServerDict:raw];
+        obj = [[DS3Exploits shared] rewriteServerDict:raw];
         NSDictionary *d = (NSDictionary *)obj;
-        [[DS3Exploits shared] noteServerDict:d];
         if (d[@"result"] || d[@"money"] || d[@"gold"] || d[@"crystal"] || d[@"crytal"] || d[@"redcry"] ||
             d[@"piece"] || d[@"rwdtype"] || d[@"game"] || d[@"floor"] || d[@"getmoney"] ||
             d[@"p_crystal"] || d[@"score"] || d[@"score1"] || d[@"input_gold"] ||

@@ -41,7 +41,8 @@ static constexpr size_t GS_OFF_BATTLE_DROPS_BASE  = 0x21D090;   // EncryptedInt[
 static constexpr size_t BATTLE_DROP_SLOTS         = 5;
 static constexpr size_t BATTLE_DROP_STRIDE        = 16;
 static constexpr size_t GS_OFF_MODE23_WAVE        = 0x21D0F8;   // int32_t Mode 23 wave/kill counter sent in cmd 102 param[5]
-static constexpr size_t GS_OFF_TOWER_FLOOR        = 0x24F01C;   // int32_t Infinite Tower (Mode 132 -> cmd 304) current floor
+static constexpr size_t GS_OFF_TOWER_FLOOR        = 0x24F01C;   // int32_t Tower outbound p1 (Modes 131 & 132 -> cmd 304), also read in result countdown
+static constexpr size_t GS_OFF_RESULT_STATE       = 0x157414;   // int32_t result/state machine (cmd 222 p1, cmd 108 p0; 2 = earned-only gold)
 static constexpr size_t GS_OFF_MODE39_SCORE_DISP  = 0x24D6D8;   // int32_t Mode 39/41 (Raid/Siege cmd 274) HUD & Victory screen score counter
 static constexpr size_t GS_OFF_PLAYTIME_FRAMES    = 0x1DCC98;   // int32_t battle duration counter sent in cmd 108 param[2] (input_playtime) & cmd 304
 static constexpr size_t GS_OFF_ADV_BONUS_GOLD     = 0x1DF348;   // EncryptedInt (vtable+16 getPtr, +24 set): Adventure (Mode 3) stage clear bonus gold [cmd 108]

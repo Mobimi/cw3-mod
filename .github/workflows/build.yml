@@ -16,6 +16,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Run bridge integration tests
+        run: |
+          set -euo pipefail
+          node --check bridge/cw3-bridge.js
+          node --check bridge/mock-device.js
+          node --check bridge/test-bridge.js
+          node bridge/test-bridge.js
+
       - name: Install Theos & tools
         timeout-minutes: 12
         env:

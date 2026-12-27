@@ -261,7 +261,7 @@ const TOOLS = [
   },
   {
     name: 'cw3_act',
-    description: 'Fire one of the tweak one-tap actions on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, applyWalletBypassNow, applyDailyBypassNow, bypassAllNow, bypassOff, replayPacket, spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle.',
+    description: 'Fire one tweak one-tap action on the live game. Names: instantWin, healAllies, pushEnemiesBack, pullEnemiesFront, injectDrops, injectGold (arg = amount), applyScore, applyGunnerKills, applyTowerFloor, applyRaidSeq, mailSpam (arg = count), unlockAllStars, softenWinMap, applyWalletBypassNow, applyDailyBypassNow, bypassAllNow, bypassOff, replayPacket (last real wire frame, fresh seq), spamWin (arg = count), applyOnce, setBattleGold (arg = total), instantWinBattle, macroLearn (arg = slot), macroStop, macroLoop (arg = 1/0), macroReplay (arg = slot), macroClear (arg = slot), macroStatus.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -274,7 +274,7 @@ const TOOLS = [
   },
   {
     name: 'cw3_tap',
-    description: 'Tap the live game view at (x,y) in view points (the 812x375 landscape view). Injects through the game state manager touch handler; optional holdMs 20..2000.',
+    description: 'Tap the live game view at (x,y) in view points (the 812x375 landscape view). Drives bzGameMainView touchesBegan/Moved/Ended with a synthetic touch; optional holdMs 20..2000.',
     inputSchema: {
       type: 'object',
       properties: {

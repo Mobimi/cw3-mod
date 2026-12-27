@@ -1,5 +1,8 @@
 #import "DS3Config.h"
 #import "CW3Logger.h"
+#import <objc/runtime.h>
+#import <math.h>
+#import <string.h>
 
 @interface DS3Config ()
 - (void)applyDictionary:(NSDictionary *)d;
@@ -93,10 +96,11 @@
 }
 
 - (void)applyDictionary:(NSDictionary *)d {
-    #define DS3B(key, prop) if (d[@(#key)]) self.prop = [d[@(#key)] boolValue]
-    #define DS3I(key, prop) if (d[@(#key)]) self.prop = [d[@(#key)] integerValue]
-    #define DS3D(key, prop) if (d[@(#key)]) self.prop = [d[@(#key)] doubleValue]
-    #define DS3L(key, prop) if (d[@(#key)]) self.prop = [d[@(#key)] longLongValue]
+    // JSON null/arrays/dictionaries must never reach KVC numeric selectors.
+    #define DS3B(key, prop) if ([d[@(#key)] isKindOfClass:[NSNumber class]]) self.prop = [d[@(#key)] boolValue]
+    #define DS3I(key, prop) if ([d[@(#key)] isKindOfClass:[NSNumber class]]) self.prop = [d[@(#key)] integerValue]
+    #define DS3D(key, prop) if ([d[@(#key)] isKindOfClass:[NSNumber class]]) self.prop = [d[@(#key)] doubleValue]
+    #define DS3L(key, prop) if ([d[@(#key)] isKindOfClass:[NSNumber class]]) self.prop = [d[@(#key)] longLongValue]
     DS3B(@"autoMode", autoMode);
     DS3B(@"autoLogOn", autoLogOn);
     DS3B(@"dropAutoOn", dropAutoOn);
@@ -179,6 +183,49 @@
     [self clamp];
 }
 
+- (BOOL)setFieldValue:(id)value forKey:(NSString *)key error:(NSString **)error {
+    if (![key isKindOfClass:[NSString class]] || key.length == 0) {
+        if (error) *error = @"need key";
+        return NO;
+    }
+    if (![value isKindOfClass:[NSNumber class]]) {
+        if (error) *error = @"value must be a JSON number or boolean";
+        return NO;
+    }
+    objc_property_t prop = class_getProperty([DS3Config class], key.UTF8String);
+    const char *attrs = prop ? property_getAttributes(prop) : NULL;
+    if (!prop || !attrs || attrs[0] != 'T' || attrs[1] == '@' || strstr(attrs, ",R")) {
+        if (error) *error = @"unknown or read-only DS3Config property";
+        return NO;
+    }
+    char type = attrs[1];
+    NSNumber *normalized = nil;
+    if (type == 'c' || type == 'B') {
+        normalized = @([value boolValue]);
+    } else if (strchr("iIsSlLqQ", type)) {
+        normalized = @([value longLongValue]);
+    } else if (type == 'f' || type == 'd') {
+        double dv = [value doubleValue];
+        if (!isfinite(dv)) {
+            if (error) *error = @"non-finite number";
+            return NO;
+        }
+        normalized = @(dv);
+    } else {
+        if (error) *error = @"unsupported DS3Config property type";
+        return NO;
+    }
+    @try {
+        [self setValue:normalized forKey:key];
+    } @catch (NSException *ex) {
+        if (error) *error = ex.reason ?: @"set failed";
+        return NO;
+    }
+    [self clamp];
+    if (error) *error = nil;
+    return YES;
+}
+
 - (void)clamp {
     if (_goldTarget < 0) _goldTarget = 0;
     if (_goldTarget > 2000000) _goldTarget = 2000000;
@@ -207,10 +254,25 @@
     if (_scoreTarget < 0) _scoreTarget = 0;
     if (_scoreTarget > 9990000000LL) _scoreTarget = 9990000000LL;
     if (_gunnerKills < 0) _gunnerKills = 0;
+    if (_gunnerKills > 2000000000LL) _gunnerKills = 2000000000LL;
     if (_towerFloor < 0) _towerFloor = 0;
     if (_towerFloor > 100000) _towerFloor = 100000;
     if (_stageSpoofValue < 1) _stageSpoofValue = 1;
     if (_stageSpoofValue > 300) _stageSpoofValue = 300;
+    if (_slot4Value < 0) _slot4Value = 0;
+    if (_slot4Value > 1) _slot4Value = 1;
+    if (_slot5Value < 0) _slot5Value = 0;
+    if (_slot5Value > 1) _slot5Value = 1;
+    if (_slot6Value < -2147483648LL) _slot6Value = -2147483648LL;
+    if (_slot6Value > 2147483647LL) _slot6Value = 2147483647LL;
+    if (_slot7Value < 0) _slot7Value = 0;
+    if (_slot7Value > 2000000000LL) _slot7Value = 2000000000LL;
+    if (_slot8Value < 0) _slot8Value = 0;
+    if (_slot8Value > 2000000000LL) _slot8Value = 2000000000LL;
+    if (_slot9Value < -2147483648LL) _slot9Value = -2147483648LL;
+    if (_slot9Value > 2147483647LL) _slot9Value = 2147483647LL;
+    if (_raidSeqValue < 0) _raidSeqValue = 0;
+    if (_raidSeqValue > 2147483647LL) _raidSeqValue = 2147483647LL;
     if (_raidStage < 0) _raidStage = 0;
     if (_raidLevel < 0) _raidLevel = 0;
     if (_raidLimit < 0) _raidLimit = 0;

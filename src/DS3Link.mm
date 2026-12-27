@@ -757,6 +757,38 @@ static void *ds3BeaconThread(void *ctx) {
         __block BOOL ok = NO;
         ds3OnMain(^{ ok = [ex applyScoreNow]; });
         result = ok ? @"score applied" : @"score rejected (mode/stage)";
+    } else if ([name isEqualToString:@"applyGunnerKills"]) {
+        __block BOOL ok = NO;
+        ds3OnMain(^{ ok = [ex applyGunnerKillsNow]; });
+        result = ok ? @"gunner kills applied" : @"gunner kills rejected (needs Mode 33)";
+    } else if ([name isEqualToString:@"applyTowerFloor"]) {
+        __block BOOL ok = NO;
+        ds3OnMain(^{ ok = [ex applyTowerFloorNow]; });
+        result = ok ? @"tower floor applied" : @"tower floor rejected (needs Mode 131/132)";
+    } else if ([name isEqualToString:@"applyRaidSeq"]) {
+        __block BOOL ok = NO;
+        ds3OnMain(^{ ok = [ex applyRaidSeqNow]; });
+        result = ok ? @"raid stg_seq applied" : @"raid stg_seq rejected (needs Mode 104 / int32)";
+    } else if ([name isEqualToString:@"mailSpam"]) {
+        NSInteger n = (NSInteger)(arg > 0 ? arg : 3);
+        __block NSString *r = @"";
+        ds3OnMain(^{
+            if ([ex hasMailPayload]) {
+                [ex mailSpam:n];
+                r = [NSString stringWithFormat:@"mailSpam x%ld", (long)n];
+            } else {
+                r = @"mailSpam: chưa bắt được cmd 86 — claim 1 mail trước";
+            }
+        });
+        result = r;
+    } else if ([name isEqualToString:@"unlockAllStars"]) {
+        __block int n = 0;
+        ds3OnMain(^{ n = [ex unlockAllStars]; });
+        result = [NSString stringWithFormat:@"stars unlocked: %d", n];
+    } else if ([name isEqualToString:@"softenWinMap"]) {
+        __block int n = 0;
+        ds3OnMain(^{ n = [ex softenWinMap]; });
+        result = [NSString stringWithFormat:@"castle softened: %d", n];
     } else if ([name isEqualToString:@"applyWalletBypassNow"]) {
         ds3OnMain(^{ result = [ex applyWalletBypassNow] ?: @""; });
     } else if ([name isEqualToString:@"applyDailyBypassNow"]) {
@@ -776,7 +808,7 @@ static void *ds3BeaconThread(void *ctx) {
         ds3OnMain(^{ [ex spamWin:n]; });
         result = [NSString stringWithFormat:@"spamWin x%ld", (long)n];
     } else if ([name isEqualToString:@"applyOnce"]) {
-        [ex applyOnce];
+        ds3OnMain(^{ [ex applyOnce]; });
         result = @"applyOnce";
     } else if ([name isEqualToString:@"setBattleGold"]) {
         __block NSString *r = @"";
@@ -786,19 +818,20 @@ static void *ds3BeaconThread(void *ctx) {
         ds3OnMain(^{ [hk instantWinBattle]; });
         result = @"instantWinBattle";
     } else if ([name isEqualToString:@"macroLearn"]) {
-        [[DS3Macro shared] startLearning:(NSInteger)arg];
+        ds3OnMain(^{ [[DS3Macro shared] startLearning:(NSInteger)arg]; });
         result = [NSString stringWithFormat:@"learning slot %lld", (long long)arg];
     } else if ([name isEqualToString:@"macroStop"]) {
-        [[DS3Macro shared] stopLearning];
+        ds3OnMain(^{ [[DS3Macro shared] stopLearning]; });
         result = [[DS3Macro shared] statusLine];
     } else if ([name isEqualToString:@"macroLoop"]) {
-        [[DS3Macro shared] setLoopOn:(arg != 0)];
+        ds3OnMain(^{ [[DS3Macro shared] setLoopOn:(arg != 0)]; });
         result = [[DS3Macro shared] statusLine];
     } else if ([name isEqualToString:@"macroReplay"]) {
-        NSInteger sent = [[DS3Macro shared] replaySlot:(NSInteger)arg];
+        __block NSInteger sent = 0;
+        ds3OnMain(^{ sent = [[DS3Macro shared] replaySlot:(NSInteger)arg]; });
         result = [NSString stringWithFormat:@"replayed %ld frame(s)", (long)sent];
     } else if ([name isEqualToString:@"macroClear"]) {
-        [[DS3Macro shared] clearSlot:(NSInteger)arg];
+        ds3OnMain(^{ [[DS3Macro shared] clearSlot:(NSInteger)arg]; });
         result = [NSString stringWithFormat:@"cleared slot %lld", (long long)arg];
     } else if ([name isEqualToString:@"macroStatus"]) {
         result = [[[DS3Macro shared] summary] componentsJoinedByString:@" | "];
@@ -808,6 +841,8 @@ static void *ds3BeaconThread(void *ctx) {
                                @"injectDrops", @"injectGold", @"applyScore", @"applyWalletBypassNow",
                                @"applyDailyBypassNow", @"bypassAllNow", @"bypassOff", @"replayPacket",
                                @"spamWin", @"applyOnce", @"setBattleGold", @"instantWinBattle",
+                               @"applyGunnerKills", @"applyTowerFloor", @"applyRaidSeq", @"mailSpam",
+                               @"unlockAllStars", @"softenWinMap",
                                @"macroLearn", @"macroStop", @"macroLoop", @"macroReplay",
                                @"macroClear", @"macroStatus" ] };
     }
@@ -823,31 +858,19 @@ static void *ds3BeaconThread(void *ctx) {
     NSString *key = [req[@"key"] isKindOfClass:[NSString class]] ? req[@"key"] : @"";
     if (key.length == 0) return @{ @"ok": @NO, @"err": @"need key" };
 
-    static NSArray<NSString *> *allowedPrefixes = nil;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        allowedPrefixes = @[ @"auto", @"drop", @"gold", @"score", @"slot", @"gunner",
-                             @"tower", @"raid", @"net", @"log", @"playtime", @"burst",
-                             @"wallet", @"daily", @"team", @"shop" ];
-    });
-    BOOL allowed = NO;
-    for (NSString *prefix in allowedPrefixes) {
-        if ([key hasPrefix:prefix]) { allowed = YES; break; }
-    }
-    if (!allowed) return @{ @"ok": @NO, @"err": @"key not on the DS3 allowlist" };
-
     DS3Config *cfg = [DS3Config shared];
-    BOOL known = NO;
-    @try { [cfg valueForKey:key]; known = YES; } @catch (NSException *ignored) { known = NO; }
-    if (!known) return @{ @"ok": @NO, @"err": @"unknown key on DS3Config" };
-
-    @try {
-        [cfg setValue:req[@"value"] forKey:key];
-        [cfg save];
-    } @catch (NSException *ex) {
-        return @{ @"ok": @NO, @"err": [NSString stringWithFormat:@"set failed: %@", ex.reason ?: @"?"] };
-    }
-    return @{ @"ok": @YES, @"key": key, @"value": req[@"value"] ?: [NSNull null] };
+    __block NSDictionary *out = nil;
+    ds3OnMain(^{
+        NSString *err = nil;
+        if ([cfg setFieldValue:req[@"value"] forKey:key error:&err]) {
+            [cfg save];
+            id actual = [cfg valueForKey:key];
+            out = @{ @"ok": @YES, @"key": key, @"value": actual ?: [NSNull null] };
+        } else {
+            out = @{ @"ok": @NO, @"err": err ?: @"set failed" };
+        }
+    });
+    return out ?: @{ @"ok": @NO, @"err": @"config write failed" };
 }
 
 // ---- route: encrypted value probe -----------------------------------------

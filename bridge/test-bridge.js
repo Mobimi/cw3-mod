@@ -120,6 +120,11 @@ async function main() {
     }
     check('every tool has an object inputSchema',
       tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
+    const actTool = tools.find((t) => t.name === 'cw3_act');
+    check('cw3_act advertises the extended action set',
+      ['applyGunnerKills', 'applyTowerFloor', 'applyRaidSeq', 'mailSpam', 'unlockAllStars', 'softenWinMap']
+        .every((name) => actTool && actTool.description.includes(name)),
+      actTool && actTool.description);
 
     const status = mcp.text(await mcp.call('cw3_status'));
     check('cw3_status finds the device through the UDP beacon',
@@ -144,6 +149,8 @@ async function main() {
 
     const act = mcp.text(await mcp.call('cw3_act', { name: 'instantWin' }));
     check('cw3_act fires an action', act.includes('instantWin -> instantWin fired'), act);
+    const towerAct = mcp.text(await mcp.call('cw3_act', { name: 'applyTowerFloor' }));
+    check('cw3_act forwards new exploit actions', towerAct.includes('applyTowerFloor -> applyTowerFloor fired'), towerAct);
     const tap = mcp.text(await mcp.call('cw3_tap', { x: 100, y: 200 }));
     check('cw3_tap sends a synthetic touch', tap.includes('tap (100, 200) -> sent (60ms)'), tap);
     const swipe = mcp.text(await mcp.call('cw3_swipe', { x1: 300, y1: 200, x2: 100, y2: 200, ms: 400 }));

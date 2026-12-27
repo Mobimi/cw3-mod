@@ -11,8 +11,11 @@
 
 - (NSString *)exportJSON;
 - (BOOL)importJSON:(NSString *)json;
+/// Runtime-validated single-field write used by the LAN /cfg route.
+/// Accepts only writable numeric DS3Config properties, rejects NSNull/containers, then clamps.
+- (BOOL)setFieldValue:(id)value forKey:(NSString *)key error:(NSString **)error;
 
-// === AUTO master mode (one switch, safe stack on) ===
+// === AUTO reward mode: Adventure gold override + auto-heal when enabled ===
 @property (nonatomic, assign) BOOL autoMode;
 @property (nonatomic, assign) BOOL autoLogOn;            // append every clear to Documents/ds3_auto.log
 @property (nonatomic, assign) BOOL dropAutoOn;           // escalate crystal drop amount in Mode 23
@@ -48,13 +51,13 @@
 @property (nonatomic, assign) BOOL gunnerKillsOn;
 @property (nonatomic, assign) NSInteger gunnerKills;     // Mode 33
 @property (nonatomic, assign) BOOL towerFloorOn;
-@property (nonatomic, assign) NSInteger towerFloor;      // Mode 132
+@property (nonatomic, assign) NSInteger towerFloor;      // Modes 131/132 -> cmd 304 p1
 @property (nonatomic, assign) BOOL slot6On;              // cmd 108 param 6 -> GS+0x233154
 @property (nonatomic, assign) NSInteger slot6Value;
 @property (nonatomic, assign) BOOL slot9On;              // cmd 108 param 9 -> GS+0x24479C
 @property (nonatomic, assign) NSInteger slot9Value;
 @property (nonatomic, assign) BOOL raidSeqOn;            // cmd 222 record+0 stg_seq (experimental)
-@property (nonatomic, assign) int64_t raidSeqValue;
+@property (nonatomic, assign) int64_t raidSeqValue;       // cmd 222 p0 is only the low signed int32 of stg_seq
 
 // === Burst / replay (experimental) ===
 @property (nonatomic, assign) BOOL burstOn;

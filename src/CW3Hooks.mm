@@ -259,9 +259,9 @@ static int64_t battleGoldTargetCap(NSInteger mode) {
 }
 
 static bool isScoreCandidateMode(int32_t bMode) {
-    // Allow Mode 23, 39, 41 (verified) + any other mode that initializes the 8-slot salt (e.g. 22/131),
-    // while strictly excluding Adventure Map (3/24), Gunner (33), Tower (132), and Lobby (0/2).
-    return (bMode > 2 && bMode != 3 && bMode != 24 && bMode != 33 && bMode != 132);
+    // Only modes with verified cmd 102/274 score builders. Lobby (21), Adventure, Daily and Tower
+    // must never receive salt/score writes just because their result state shares the same counter.
+    return (bMode == 23 || bMode == 39 || bMode == 41);
 }
 
 static bool isAdventureMapMode(int32_t bMode) {
@@ -286,7 +286,11 @@ static bool readBattleGoldSafe(uintptr_t gs, int32_t bMode, int64_t &outGold) {
         int32_t earned = 0, bonus = 0;
         if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_EARNED_GOLD, 16, earned)) return false;
         if (bMode == 3) {
-            readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_BONUS_GOLD, 16, bonus);
+            int32_t resultState = 0;
+            // cmd 108 p1 omits the bonus when state == 2; expose the exact value sent.
+            bool earnedOnly = CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RESULT_STATE, resultState)
+                              && resultState == 2;
+            if (!earnedOnly) readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_BONUS_GOLD, 16, bonus);
         }
         if (earned < 0) earned = 0;
         if (bonus < 0) bonus = 0;
@@ -308,7 +312,10 @@ static bool writeBattleGoldSafe(uintptr_t gs, int32_t bMode, int64_t newGold) {
     if (isAdventureMapMode(bMode)) {
         int32_t bonus = 0;
         if (bMode == 3) {
-            readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_BONUS_GOLD, 16, bonus);
+            int32_t resultState = 0;
+            bool earnedOnly = CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RESULT_STATE, resultState)
+                              && resultState == 2;
+            if (!earnedOnly) readEncryptedIntAt(gs + CW3Offsets::GS_OFF_ADV_BONUS_GOLD, 16, bonus);
             if (bonus < 0) bonus = 0;
         }
         int64_t earnedTarget = newGold - (int64_t)bonus;
@@ -599,6 +606,8 @@ static void *readStateManagerFromView(id gameMainView) {
     if (preTickScore > 0) [self ds3SetScoreTarget:preTickScore];
     if (d3.raidStepOn && d3.raidStepTarget > 0)
         [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
+    if (d3.towerFloorOn && (d3.towerFloor > 0) && (g_snap.battleMode == 131 || g_snap.battleMode == 132))
+        [self ds3SetTowerFloor:(int32_t)d3.towerFloor];
     if (cfg.freeManaSpawn) {
         applyInstantFullMana(gs);
     }
@@ -682,6 +691,9 @@ static void *readStateManagerFromView(id gameMainView) {
     if (configuredScore > 0) [self ds3SetScoreTarget:configuredScore];
     if (d3.raidStepOn && d3.raidStepTarget > 0)
         [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
+    // Both cmd 304 builders read GS+0x24F01C; the result-state builder can run after inBattle flips false.
+    if (d3.towerFloorOn && (d3.towerFloor > 0) && (bMode == 131 || bMode == 132))
+        [self ds3SetTowerFloor:(int32_t)d3.towerFloor];
 
     // Target FPS selector (global — works in menus and battle: Default/30, 60, or 120 FPS)
     int32_t curFps = 0;
@@ -1470,8 +1482,6 @@ static void *readStateManagerFromView(id gameMainView) {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || value < 0) return NO;
     int32_t bMode = g_snap.battleMode;
-    // Mode 104 is Raid (record/curstep) and Mode 106 is Daily Challenge; neither sends salted score.
-    if (bMode == 3 || bMode == 24 || bMode == 33 || bMode == 132 || bMode == 104 || bMode == 106) return NO;
     if (!isScoreCandidateMode(bMode)) return NO;
 
     int64_t safeInt32 = (value > 2000000000LL) ? 2000000000LL : value;
@@ -1516,9 +1526,11 @@ static void *readStateManagerFromView(id gameMainView) {
 - (BOOL)ds3SetTowerFloor:(int32_t)floor {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || floor < 0 || floor > 100000) return NO;
-    if (g_snap.battleMode != 132) return NO;
+    if (g_snap.battleMode != 132 && g_snap.battleMode != 131) return NO;
+    int32_t cur = -1;
+    if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_TOWER_FLOOR, cur) && cur == floor) return YES;
     BOOL ok = CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_TOWER_FLOOR, floor);
-    if (ok) CW3LogInfo(@"DS3", @"tower floor -> %d", floor);
+    if (ok) CW3LogInfo(@"DS3", @"tower floor -> %d (mode=%d)", floor, g_snap.battleMode);
     return ok;
 }
 
@@ -1549,13 +1561,14 @@ static void *readStateManagerFromView(id gameMainView) {
 
 - (BOOL)ds3SetRaidStgSeq:(int64_t)seq {
     uintptr_t gs = g_snap.gameStatePtr;
-    if (!gs) return NO;
+    if (!gs || seq < 0 || seq > INT32_MAX) return NO;
     int32_t idx = -1;
     if (!CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_RAID_INDEX, idx)) return NO;
     if (idx < 0 || idx > 63) return NO;
     uintptr_t rec = gs + CW3Offsets::GS_OFF_RAID_RECORD + (size_t)idx * CW3Offsets::RAID_RECORD_STRIDE;
-    BOOL ok = CW3Offsets::safeWrite<int64_t>(rec + CW3Offsets::RAID_RECORD_OFF_STG_SEQ, seq);
-    if (ok) CW3LogInfo(@"DS3", @"raid[%d].stg_seq -> %lld", idx, (long long)seq);
+    // cmd 222 builders load only the low 32 bits and sign-extend; write exactly that field.
+    BOOL ok = CW3Offsets::safeWrite<int32_t>(rec + CW3Offsets::RAID_RECORD_OFF_STG_SEQ, (int32_t)seq);
+    if (ok) CW3LogInfo(@"DS3", @"raid[%d].stg_seq -> %d", idx, (int32_t)seq);
     return ok;
 }
 
