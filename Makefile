@@ -11,6 +11,7 @@ CW3Client_FILES = \
 	src/CW3Logger.mm \
 	src/CW3Config.mm \
 	src/CW3Hooks.mm \
+	src/CW3FluentUI.mm \
 	src/CW3MenuUI.mm \
 	src/DS3Config.mm \
 	src/DS3Exploits.mm \

@@ -762,6 +762,18 @@ static void *ds3BeaconThread(void *ctx) {
         __block BOOL ok = NO;
         ds3OnMain(^{ ok = [ex applyScoreNow]; });
         result = ok ? @"score applied" : @"score rejected (mode/stage)";
+    } else if ([name isEqualToString:@"applyRaidScore"]) {
+        __block BOOL ok = NO;
+        ds3OnMain(^{ ok = [ex applyRaidScoreNow]; });
+        result = ok ? @"raid score applied" : @"raid score rejected (GS unavailable)";
+    } else if ([name isEqualToString:@"applyTeamBattleScore"]) {
+        __block BOOL ok = NO;
+        ds3OnMain(^{ ok = [ex applyTeamBattleScoreNow]; });
+        result = ok ? @"team battle score applied" : @"team battle score rejected (GS unavailable)";
+    } else if ([name isEqualToString:@"applyGunnerScore"]) {
+        __block BOOL ok = NO;
+        ds3OnMain(^{ ok = [ex applyGunnerScoreNow]; });
+        result = ok ? @"gunner score applied" : @"gunner score rejected (needs Gunner mode)";
     } else if ([name isEqualToString:@"applyGunnerKills"]) {
         __block BOOL ok = NO;
         ds3OnMain(^{ ok = [ex applyGunnerKillsNow]; });

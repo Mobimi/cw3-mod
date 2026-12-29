@@ -30,8 +30,12 @@
     _towerGodMode       = NO;
     _enemyZeroAtk       = NO;
     _enemyFreeze        = NO;
+    _nativeTeamFreeze   = NO;
     _deleteEnemyProj    = NO;
     _antiFreeze         = NO;
+    _alwaysElementAdvantage = NO;
+    _stripEnemySpecSkills   = NO;
+    _globalBattleAdvantage  = NO;
     _alwaysUnitUlt      = NO;
     _megaKnockback      = NO;
     _superArmor         = NO;
@@ -84,6 +88,9 @@
     _dropSlot2Item3     = NO;
     _dropSlot3Item4     = NO;
     _dropSlot4Piece     = NO;
+
+    _fluentThemeIndex   = 0;
+    _acrylicEnabled     = YES;
 }
 
 - (void)resetAll {
@@ -117,8 +124,12 @@
     if (d[@"towerGodMode"])       self.towerGodMode       = [d[@"towerGodMode"] boolValue];
     if (d[@"enemyZeroAtk"])       self.enemyZeroAtk       = [d[@"enemyZeroAtk"] boolValue];
     if (d[@"enemyFreeze"])        self.enemyFreeze        = [d[@"enemyFreeze"] boolValue];
+    if (d[@"nativeTeamFreeze"])   self.nativeTeamFreeze   = [d[@"nativeTeamFreeze"] boolValue];
     if (d[@"deleteEnemyProj"])    self.deleteEnemyProj    = [d[@"deleteEnemyProj"] boolValue];
     if (d[@"antiFreeze"])         self.antiFreeze         = [d[@"antiFreeze"] boolValue];
+    if (d[@"alwaysElementAdvantage"]) self.alwaysElementAdvantage = [d[@"alwaysElementAdvantage"] boolValue];
+    if (d[@"stripEnemySpecSkills"])   self.stripEnemySpecSkills   = [d[@"stripEnemySpecSkills"] boolValue];
+    if (d[@"globalBattleAdvantage"])  self.globalBattleAdvantage  = [d[@"globalBattleAdvantage"] boolValue];
     if (d[@"alwaysUnitUlt"])      self.alwaysUnitUlt      = [d[@"alwaysUnitUlt"] boolValue];
     if (d[@"megaKnockback"])      self.megaKnockback      = [d[@"megaKnockback"] boolValue];
     if (d[@"superArmor"])         self.superArmor         = [d[@"superArmor"] boolValue];
@@ -186,6 +197,12 @@
     if (d[@"dropSlot3Item4"])     self.dropSlot3Item4     = [d[@"dropSlot3Item4"] boolValue];
     if (d[@"dropSlot4Piece"])     self.dropSlot4Piece     = [d[@"dropSlot4Piece"] boolValue];
 
+    if (d[@"fluentThemeIndex"]) {
+        NSInteger ti = [d[@"fluentThemeIndex"] integerValue];
+        self.fluentThemeIndex = (ti >= 0 && ti <= 5) ? ti : 0;
+    }
+    if (d[@"acrylicEnabled"])     self.acrylicEnabled     = [d[@"acrylicEnabled"] boolValue];
+
     CW3LogInfo(@"CFG", @"Loaded CW3Client v3.0 config");
 }
 
@@ -200,8 +217,12 @@
         @"towerGodMode":       @(self.towerGodMode),
         @"enemyZeroAtk":       @(self.enemyZeroAtk),
         @"enemyFreeze":        @(self.enemyFreeze),
+        @"nativeTeamFreeze":   @(self.nativeTeamFreeze),
         @"deleteEnemyProj":    @(self.deleteEnemyProj),
         @"antiFreeze":         @(self.antiFreeze),
+        @"alwaysElementAdvantage": @(self.alwaysElementAdvantage),
+        @"stripEnemySpecSkills":   @(self.stripEnemySpecSkills),
+        @"globalBattleAdvantage":  @(self.globalBattleAdvantage),
         @"alwaysUnitUlt":      @(self.alwaysUnitUlt),
         @"megaKnockback":      @(self.megaKnockback),
         @"superArmor":         @(self.superArmor),
@@ -253,7 +274,10 @@
         @"dropSlot1Crystal":   @(self.dropSlot1Crystal),
         @"dropSlot2Item3":     @(self.dropSlot2Item3),
         @"dropSlot3Item4":     @(self.dropSlot3Item4),
-        @"dropSlot4Piece":     @(self.dropSlot4Piece)
+        @"dropSlot4Piece":     @(self.dropSlot4Piece),
+
+        @"fluentThemeIndex":   @(self.fluentThemeIndex),
+        @"acrylicEnabled":     @(self.acrylicEnabled)
     };
     NSError *err = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:d options:NSJSONWritingPrettyPrinted error:&err];

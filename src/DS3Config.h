@@ -48,7 +48,17 @@
 
 // === Other reward modes ===
 @property (nonatomic, assign) BOOL scoreOn;
-@property (nonatomic, assign) int64_t scoreTarget;       // Mode 23/39/41
+@property (nonatomic, assign) int64_t scoreTarget;       // Siege (Mode 23) custom score
+@property (nonatomic, assign) BOOL raidScoreOn;          // Raid (Mode 22) 3-field score buff
+@property (nonatomic, assign) int64_t raidExistingScore;
+@property (nonatomic, assign) int64_t raidAcquiredScore;
+@property (nonatomic, assign) int64_t raidCurrentScore;
+@property (nonatomic, assign) BOOL teamScoreOn;          // Team Battle (Mode 24) 3-field score buff
+@property (nonatomic, assign) int64_t teamExistingScore;
+@property (nonatomic, assign) int64_t teamAcquiredScore;
+@property (nonatomic, assign) int64_t teamCurrentScore;
+@property (nonatomic, assign) BOOL gunnerScoreOn;        // Gunner Mode (33/39/41) score buff
+@property (nonatomic, assign) int64_t gunnerScoreTarget;
 @property (nonatomic, assign) BOOL gunnerKillsOn;
 @property (nonatomic, assign) NSInteger gunnerKills;     // Mode 33
 @property (nonatomic, assign) BOOL gunnerP0On;           // Mode 33 cmd278 raw p0 <- GS+0x1519DC
@@ -121,6 +131,8 @@
 @property (nonatomic, assign) int64_t walletPurpleTarget;    // redcry, default 999,999
 @property (nonatomic, assign) BOOL dailyBypassOn;            // daily challenge + daily quest points
 @property (nonatomic, assign) int64_t dailyPointTarget;      // epoint/npoint/hpoint/qstpoint/point, default 999,999
+@property (nonatomic, assign) BOOL heartBypassOn;            // heartcnt client-visible bypass
+@property (nonatomic, assign) int64_t heartTarget;           // default 999, clamped 0..999999
 
 // === Diagnostics ===
 @property (nonatomic, assign) BOOL netRingOn;

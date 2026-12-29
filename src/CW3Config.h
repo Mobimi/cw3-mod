@@ -18,8 +18,12 @@
 @property (nonatomic, assign) BOOL towerGodMode;
 @property (nonatomic, assign) BOOL enemyZeroAtk;
 @property (nonatomic, assign) BOOL enemyFreeze;       // Native Freeze status (6) + posX lock
+@property (nonatomic, assign) BOOL nativeTeamFreeze;  // GS+2384892 native enemy team freeze timer
 @property (nonatomic, assign) BOOL deleteEnemyProj;
 @property (nonatomic, assign) BOOL antiFreeze;        // Full CC Immunity (Stun/Freeze/Burn/Poison/Slow)
+@property (nonatomic, assign) BOOL alwaysElementAdvantage; // ENT_OFF_ELEMENT low 2 digits = 7 (all-counter)
+@property (nonatomic, assign) BOOL stripEnemySpecSkills;   // Zero enemy active special skills/auras (GS+1972380)
+@property (nonatomic, assign) BOOL globalBattleAdvantage;  // GS+2216224 = 6 (+20% ally DMG / -20% DMG taken)
 @property (nonatomic, assign) BOOL alwaysUnitUlt;     // Zero unit skill CD + passive CD
 @property (nonatomic, assign) BOOL megaKnockback;     // Ally knockback power = 999999
 @property (nonatomic, assign) BOOL superArmor;        // Ally knockback resist = 9999999
@@ -76,5 +80,9 @@
 @property (nonatomic, assign) BOOL dropSlot2Item3;      // GS+0x21D0B0 (In-battle drop #3 — Modes 23 & 33)
 @property (nonatomic, assign) BOOL dropSlot3Item4;      // GS+0x21D0C0 (In-battle drop #4 — Modes 23 & 33)
 @property (nonatomic, assign) BOOL dropSlot4Piece;      // GS+0x21D0D0 (Gunner Piece — Mode 33 ONLY, auto-filtered in Mode 23!)
+
+// === Fluent UI Appearance ===
+@property (nonatomic, assign) NSInteger fluentThemeIndex; // 0=Dark, 1=Darker, 2=Amethyst, 3=Aqua, 4=Rose, 5=Light
+@property (nonatomic, assign) BOOL acrylicEnabled;        // Blurred glass backdrop
 
 @end

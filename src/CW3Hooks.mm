@@ -1,5 +1,6 @@
 #import "CW3Hooks.h"
 #import "CW3Offsets.h"
+#import "CW3ModeNames.h"
 #import "CW3Config.h"
 #import "DS3Config.h"
 #import "CW3Logger.h"
@@ -377,14 +378,26 @@ static void applyNoUnitCooldown(uintptr_t gs) {
     }
 }
 
-static void applyHeroSkillBuffs(uintptr_t gs) {
+static void applyHeroSkillBuffs(uintptr_t gs, int32_t heroIdx) {
     static const int kBuffIds[] = {2, 3, 4, 5, 6, 8, 9, 12, 16};
+    size_t idx = (heroIdx >= 0 && heroIdx < (int32_t)CW3Offsets::ENTITY_COUNT) ? (size_t)heroIdx : 0;
     for (size_t i = 0; i < sizeof(kBuffIds) / sizeof(kBuffIds[0]); i++) {
         int id = kBuffIds[i];
         uint8_t on = 1;
         int32_t tmr = 300;
-        CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_SKILL_BUFF_FLAGS + (size_t)id, on);
-        CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_SKILL_BUFF_TIMERS + (size_t)id * 4, tmr);
+        CW3Offsets::safeWrite<uint8_t>(gs + CW3Offsets::GS_OFF_SKILL_BUFF_FLAGS + idx * CW3Offsets::HERO_BUFF_FLAG_STRIDE + (size_t)id, on);
+        CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_SKILL_BUFF_TIMERS + idx * CW3Offsets::HERO_BUFF_TIMER_STRIDE + (size_t)id * 4, tmr);
+    }
+}
+
+static void stripEnemyActiveSpecSkills(uintptr_t gs) {
+    for (size_t idx = 0; idx < CW3Offsets::SPEC_SKILL_SLOTS; idx++) {
+        uintptr_t base = gs + CW3Offsets::GS_OFF_ENEMY_SPEC_BASE + idx * 8;
+        int32_t active = 0;
+        if (CW3Offsets::safeRead<int32_t>(base, active) && active != 0) {
+            CW3Offsets::safeWrite<int32_t>(base, 0);
+            CW3Offsets::safeWrite<int32_t>(base + 4, 0);
+        }
     }
 }
 
@@ -601,9 +614,27 @@ static void *readStateManagerFromView(id gameMainView) {
     if (!gs) return;
     CW3Config *cfg = [CW3Config shared];
     DS3Config *d3 = [DS3Config shared];
-    int64_t preTickScore = (d3.scoreOn && d3.scoreTarget > 0)
-                         ? d3.scoreTarget : mode23ScoreTarget(cfg.scoreBoostMode);
-    if (preTickScore > 0) [self ds3SetScoreTarget:preTickScore];
+    int32_t bMode = g_snap.battleMode;
+    if (bMode == 23) {
+        if (d3.scoreOn) [self ds3SetScoreTarget:d3.scoreTarget];
+        else if (cfg.scoreBoostMode > 0) [self ds3SetScoreTarget:mode23ScoreTarget(cfg.scoreBoostMode)];
+    } else if (bMode == 39 || bMode == 41) {
+        if (d3.gunnerScoreOn) [self ds3SetGunnerScore:d3.gunnerScoreTarget];
+        else if (d3.scoreOn) [self ds3SetGunnerScore:d3.scoreTarget];
+        else if (cfg.scoreBoostMode > 0) [self ds3SetGunnerScore:mode23ScoreTarget(cfg.scoreBoostMode)];
+    } else if (bMode == 33 && d3.gunnerScoreOn && !d3.gunnerKillsOn) {
+        [self ds3SetGunnerScore:d3.gunnerScoreTarget];
+    }
+    if (d3.raidScoreOn) {
+        [self ds3SetRaidScoreExisting:(int32_t)d3.raidExistingScore
+                             acquired:(int32_t)d3.raidAcquiredScore
+                              current:(int32_t)d3.raidCurrentScore];
+    }
+    if (d3.teamScoreOn) {
+        [self ds3SetTeamBattleScoreExisting:(int32_t)d3.teamExistingScore
+                                   acquired:(int32_t)d3.teamAcquiredScore
+                                    current:(int32_t)d3.teamCurrentScore];
+    }
     if (d3.raidStepOn && d3.raidStepTarget > 0)
         [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
     if (d3.towerFloorOn && (g_snap.battleMode == 131 || g_snap.battleMode == 132))
@@ -686,9 +717,26 @@ static void *readStateManagerFromView(id gameMainView) {
     DS3Config *d3 = [DS3Config shared];
     // Raid/Siege result packets read the salted score at submit time, which can happen after
     // the HUD leaves "inBattle". Keep the configured score pinned on both win and lose.
-    int64_t configuredScore = (d3.scoreOn && d3.scoreTarget > 0)
-                            ? d3.scoreTarget : mode23ScoreTarget(cfg.scoreBoostMode);
-    if (configuredScore > 0) [self ds3SetScoreTarget:configuredScore];
+    if (bMode == 23) {
+        if (d3.scoreOn) [self ds3SetScoreTarget:d3.scoreTarget];
+        else if (cfg.scoreBoostMode > 0) [self ds3SetScoreTarget:mode23ScoreTarget(cfg.scoreBoostMode)];
+    } else if (bMode == 39 || bMode == 41) {
+        if (d3.gunnerScoreOn) [self ds3SetGunnerScore:d3.gunnerScoreTarget];
+        else if (d3.scoreOn) [self ds3SetGunnerScore:d3.scoreTarget];
+        else if (cfg.scoreBoostMode > 0) [self ds3SetGunnerScore:mode23ScoreTarget(cfg.scoreBoostMode)];
+    } else if (bMode == 33 && d3.gunnerScoreOn && !d3.gunnerKillsOn) {
+        [self ds3SetGunnerScore:d3.gunnerScoreTarget];
+    }
+    if (d3.raidScoreOn) {
+        [self ds3SetRaidScoreExisting:(int32_t)d3.raidExistingScore
+                             acquired:(int32_t)d3.raidAcquiredScore
+                              current:(int32_t)d3.raidCurrentScore];
+    }
+    if (d3.teamScoreOn) {
+        [self ds3SetTeamBattleScoreExisting:(int32_t)d3.teamExistingScore
+                                   acquired:(int32_t)d3.teamAcquiredScore
+                                    current:(int32_t)d3.teamCurrentScore];
+    }
     if (d3.raidStepOn && d3.raidStepTarget > 0)
         [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
     // Both cmd 304 builders read GS+0x24F01C; the result-state builder can run after inBattle flips false.
@@ -754,9 +802,9 @@ static void *readStateManagerFromView(id gameMainView) {
     }
 
     // Battle Gold Modifier (Adventure Map Modes 3 & 24 -> cmd 108):
-    // Mode 23 uses sub_10003C488/sub_1001663D8 as 64-bit SCORE (handled below, up to 9.99B!)
-    // Modes 33/39/41/131 (Gunner/Raid): SKIPPED so we never poison cmd 274 kill count!
-    int64_t activeGoldCap = isBattleGoldSupportedMode(bMode) ? battleGoldTargetCap(cfg.battleGoldMode) : 0LL;
+    // Yield cleanly to DS3Config when custom gold override / autoMode is active so they never fight.
+    BOOL ds3OwnsGold = (d3.goldOverrideOn || d3.autoMode);
+    int64_t activeGoldCap = (!ds3OwnsGold && isBattleGoldSupportedMode(bMode)) ? battleGoldTargetCap(cfg.battleGoldMode) : 0LL;
     if (inBattle && !g_inSpeedLoop && g_battleTicks >= 15) {
         if (isBattleGoldSupportedMode(bMode)) {
             int64_t curGold = 0;
@@ -786,11 +834,22 @@ static void *readStateManagerFromView(id gameMainView) {
             if (saltOk) g_snap.battleScore = curSaltScore;
             else if (encOk) g_snap.battleScore = curEncScore;
 
-            int64_t targetScore = mode23ScoreTarget(cfg.scoreBoostMode);
-            if (targetScore > 0) {
+            bool hasTarget = false;
+            int64_t targetScore = 0;
+            if ((bMode == 39 || bMode == 41) && d3.gunnerScoreOn) {
+                hasTarget = true;
+                targetScore = d3.gunnerScoreTarget;
+            } else if (d3.scoreOn) {
+                hasTarget = true;
+                targetScore = d3.scoreTarget;
+            } else if (cfg.scoreBoostMode > 0) {
+                hasTarget = true;
+                targetScore = mode23ScoreTarget(cfg.scoreBoostMode);
+            }
+            if (hasTarget) {
                 int64_t safeInt32Target = (targetScore > 2000000000LL) ? 2000000000LL : targetScore;
                 int64_t saltTarget = (bMode == 23) ? targetScore : safeInt32Target;
-                if (saltOk && curSaltScore < saltTarget) {
+                if (saltOk && curSaltScore != saltTarget) {
                     if (writeBattleGoldSafe(gs, bMode, saltTarget)) {
                         g_snap.battleScore = saltTarget;
                         if (!g_scoreLogged) {
@@ -799,12 +858,18 @@ static void *readStateManagerFromView(id gameMainView) {
                         }
                     }
                 }
-                if (encOk && curEncScore < safeInt32Target) {
+                if (encOk && curEncScore != safeInt32Target) {
                     writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, safeInt32Target);
+                }
+                if (bMode == 23) {
+                    int64_t curAttk = 0;
+                    if (CW3Offsets::safeRead<int64_t>(gs + CW3Offsets::GS_OFF_SIEGE_ATTKSCORE, curAttk) && curAttk != targetScore) {
+                        CW3Offsets::safeWrite<int64_t>(gs + CW3Offsets::GS_OFF_SIEGE_ATTKSCORE, targetScore);
+                    }
                 }
                 if (bMode == 39 || bMode == 41) {
                     int32_t disp = 0;
-                    if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, disp) && disp < (int32_t)safeInt32Target) {
+                    if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, disp) && disp != (int32_t)safeInt32Target) {
                         CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, (int32_t)safeInt32Target);
                     }
                 }
@@ -812,7 +877,8 @@ static void *readStateManagerFromView(id gameMainView) {
         }
 
         // 5 In-Battle Drop Slots (GS+0x21D090..0x21D0D0, mode-filtered for Mode 23 & Mode 33)
-        if (g_snap.tickCount % 15 == 0) {
+        // Yield cleanly to DS3Config when per-slot dropOverrideOn is active so they never fight.
+        if (!d3.dropOverrideOn && (g_snap.tickCount % 15 == 0)) {
             applyBattleDropBoosts(gs, cfg, bMode, false);
         }
     }
@@ -845,6 +911,12 @@ static void *readStateManagerFromView(id gameMainView) {
         int32_t pf = 0;
         if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_PLAYER_FREEZE_TMR, pf) && pf > 0) {
             CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_PLAYER_FREEZE_TMR, 0);
+        }
+    }
+    if (inBattle && cfg.nativeTeamFreeze) {
+        int32_t ef = 0;
+        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_ENEMY_FREEZE_TMR, ef) && ef < 60) {
+            CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_ENEMY_FREEZE_TMR, 120);
         }
     }
     if (inBattle && cfg.alwaysUnitUlt) {
@@ -882,7 +954,16 @@ static void *readStateManagerFromView(id gameMainView) {
             setSpecSkillActive(gs, 86, 1, 300);
         }
         if (cfg.permSkillBuffs && isHeroGunnerMode(bMode)) {
-            applyHeroSkillBuffs(gs);
+            applyHeroSkillBuffs(gs, heroIdx);
+        }
+        if (cfg.stripEnemySpecSkills) {
+            stripEnemyActiveSpecSkills(gs);
+        }
+        if (cfg.globalBattleAdvantage) {
+            int32_t adv = 0;
+            if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_GLOBAL_ADVANTAGE, adv) && adv != 6) {
+                CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_GLOBAL_ADVANTAGE, 6);
+            }
         }
         if (cfg.permSpecStorm) {
             applyPermanentSpecStorm(gs);
@@ -950,6 +1031,7 @@ static void *readStateManagerFromView(id gameMainView) {
                           cfg.deleteEnemyProj ||
                           cfg.towerGodMode ||
                           cfg.antiFreeze ||
+                          cfg.alwaysElementAdvantage ||
                           cfg.alwaysUnitUlt ||
                           cfg.megaKnockback ||
                           cfg.superArmor ||
@@ -1022,6 +1104,15 @@ static void *readStateManagerFromView(id gameMainView) {
                 }
                 if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, slowDeb) && slowDeb == 2) {
                     CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, 0);
+                }
+            }
+
+            // Universal Attribute Counter (ENT_OFF_ELEMENT low 2 digits = 7 beats all attributes)
+            if (cfg.alwaysElementAdvantage && (etype == 1 || etype == 18)) {
+                int32_t elem = 0;
+                if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ELEMENT, elem) && elem >= 0 && (elem % 100) != 7) {
+                    int32_t nextElem = (elem / 100) * 100 + 7;
+                    CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_ELEMENT, nextElem);
                 }
             }
 
@@ -1396,18 +1487,18 @@ static void *readStateManagerFromView(id gameMainView) {
     if (!gs || amount < 0) return @"Chưa vào trận (GameState=null)";
     int32_t bMode = g_snap.battleMode;
     if (!isBattleGoldSupportedMode(bMode)) {
-        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in mode=%d (only Adventure Modes 3/24 use BattleGold)", bMode);
-        return [NSString stringWithFormat:@"Mode %d ko dùng BattleGold (chỉ Adventure Mode 3/24)!", bMode];
+        CW3LogWarn(@"GOLD", @"Blocked battleGold inject in mode=%d (only Adventure/Defense)", bMode);
+        return [NSString stringWithFormat:@"%@ không dùng vàng trận (chỉ Thám Hiểm / Phòng Thủ Căn Cứ)!", CW3ModeDisplayName(bMode)];
     }
     int64_t curGold = 0;
     if (!readBattleGoldSafe(gs, bMode, curGold)) {
         CW3LogWarn(@"GOLD", @"Cannot inject battle gold in mode=%d (not in battle / salt uninitialized)", bMode);
-        return [NSString stringWithFormat:@"Mode %d chưa sẵn sàng vàng trận (Battle=%@)", bMode, g_snap.inBattle ? @"YES" : @"NO"];
+        return [NSString stringWithFormat:@"%@ chưa sẵn sàng vàng trận (Trong trận=%@)", CW3ModeDisplayName(bMode), g_snap.inBattle ? @"CÓ" : @"KHÔNG"];
     }
     if (writeBattleGoldSafe(gs, bMode, amount)) {
         g_lastBattleGold = g_snap.battleGold;
         CW3LogInfo(@"GOLD", @"Injected battle gold (mode=%d): %lld -> %lld", bMode, (long long)curGold, (long long)g_snap.battleGold);
-        return [NSString stringWithFormat:@"Đã bơm vàng (Mode %d): %lld -> %lld", bMode, (long long)curGold, (long long)g_snap.battleGold];
+        return [NSString stringWithFormat:@"Đã bơm vàng (%@): %lld → %lld", CW3ModeShortName(bMode), (long long)curGold, (long long)g_snap.battleGold];
     }
     return @"Lỗi ghi vàng trận";
 }
@@ -1421,8 +1512,8 @@ static void *readStateManagerFromView(id gameMainView) {
                g_snap.battleMode,
                g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
                g_snap.battleDrops[3], g_snap.battleDrops[4]);
-    return [NSString stringWithFormat:@"Đã bơm Loot (Mode %d): [%d, %d, %d, %d, %d]",
-            g_snap.battleMode,
+    return [NSString stringWithFormat:@"Đã bơm vật phẩm (%@): [%d, %d, %d, %d, %d]",
+            CW3ModeShortName(g_snap.battleMode),
             g_snap.battleDrops[0], g_snap.battleDrops[1], g_snap.battleDrops[2],
             g_snap.battleDrops[3], g_snap.battleDrops[4]];
 }
@@ -1491,27 +1582,124 @@ static void *readStateManagerFromView(id gameMainView) {
     int64_t curSalt = 0;
     if (readBattleGoldSafe(gs, bMode, curSalt)) {
         ok = YES;
-        if (curSalt < saltTarget && writeBattleGoldSafe(gs, bMode, saltTarget)) changed = YES;
+        if (curSalt != saltTarget && writeBattleGoldSafe(gs, bMode, saltTarget)) changed = YES;
     }
     if (bMode == 23) {
         int64_t curEnc = 0;
         if (readEncryptedInt64At(gs + CW3Offsets::GS_OFF_MODE23_SCORE, 16, curEnc)) {
             ok = YES;
-            if (curEnc < safeInt32 &&
+            if (curEnc != safeInt32 &&
                 writeEncryptedInt64Set24(gs + CW3Offsets::GS_OFF_MODE23_SCORE, safeInt32)) changed = YES;
+        }
+        int64_t curAttk = 0;
+        if (CW3Offsets::safeRead<int64_t>(gs + CW3Offsets::GS_OFF_SIEGE_ATTKSCORE, curAttk)) {
+            ok = YES;
+            if (curAttk != value &&
+                CW3Offsets::safeWrite<int64_t>(gs + CW3Offsets::GS_OFF_SIEGE_ATTKSCORE, value)) changed = YES;
         }
     }
     if (bMode == 39 || bMode == 41) {
         int32_t disp = 0;
         if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, disp) &&
-            disp < (int32_t)safeInt32 &&
+            disp != (int32_t)safeInt32 &&
             CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, (int32_t)safeInt32)) {
             changed = YES;
         }
     }
     if (ok) {
-        g_snap.battleScore = value;
+        g_snap.battleScore = saltTarget;
         if (changed) CW3LogInfo(@"DS3", @"score target %lld applied (mode=%d)", (long long)value, bMode);
+    }
+    return ok;
+}
+
+- (BOOL)ds3SetRaidScoreExisting:(int32_t)existing acquired:(int32_t)acquired current:(int32_t)current {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    if (existing < 0) existing = 0;
+    if (acquired < 0) acquired = 0;
+    if (current < 0) current = 0;
+    const size_t offs[3] = {
+        CW3Offsets::GS_OFF_RAID_SCORE_EXIST,
+        CW3Offsets::GS_OFF_RAID_SCORE_ACQ,
+        CW3Offsets::GS_OFF_RAID_SCORE_CUR
+    };
+    const int32_t vals[3] = { existing, acquired, current };
+    int wrote = 0;
+    BOOL changed = NO;
+    for (int i = 0; i < 3; i++) {
+        int32_t cur = 0;
+        if (!CW3Offsets::safeRead<int32_t>(gs + offs[i], cur)) continue;
+        if (cur == vals[i]) { wrote++; continue; }
+        if (CW3Offsets::safeWrite<int32_t>(gs + offs[i], vals[i])) {
+            wrote++;
+            changed = YES;
+        }
+    }
+    if (wrote > 0 && g_snap.battleMode == 22) g_snap.battleScore = current;
+    if (changed) CW3LogInfo(@"DS3", @"raid score exist=%d acq=%d cur=%d", existing, acquired, current);
+    return (wrote > 0);
+}
+
+- (BOOL)ds3SetTeamBattleScoreExisting:(int32_t)existing acquired:(int32_t)acquired current:(int32_t)current {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    if (existing < 0) existing = 0;
+    if (acquired < 0) acquired = 0;
+    if (current < 0) current = 0;
+    const size_t offs[3] = {
+        CW3Offsets::GS_OFF_TEAM_SCORE_EXIST,
+        CW3Offsets::GS_OFF_TEAM_SCORE_ACQ,
+        CW3Offsets::GS_OFF_TEAM_SCORE_CUR
+    };
+    const int32_t vals[3] = { existing, acquired, current };
+    int wrote = 0;
+    BOOL changed = NO;
+    for (int i = 0; i < 3; i++) {
+        int32_t cur = 0;
+        if (!CW3Offsets::safeRead<int32_t>(gs + offs[i], cur)) continue;
+        if (cur == vals[i]) { wrote++; continue; }
+        if (CW3Offsets::safeWrite<int32_t>(gs + offs[i], vals[i])) {
+            wrote++;
+            changed = YES;
+        }
+    }
+    if (wrote > 0 && g_snap.battleMode == 24) g_snap.battleScore = current;
+    if (changed) CW3LogInfo(@"DS3", @"team battle score exist=%d acq=%d cur=%d", existing, acquired, current);
+    return (wrote > 0);
+}
+
+- (BOOL)ds3SetGunnerScore:(int64_t)value {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || value < 0) return NO;
+    int64_t safeInt32 = (value > 2000000000LL) ? 2000000000LL : value;
+    int32_t bMode = g_snap.battleMode;
+    BOOL ok = NO, changed = NO;
+    if (bMode == 39 || bMode == 41) {
+        int64_t curSalt = 0;
+        if (readBattleGoldSafe(gs, bMode, curSalt)) {
+            ok = YES;
+            if (curSalt != safeInt32 && writeBattleGoldSafe(gs, bMode, safeInt32)) changed = YES;
+        }
+        int32_t disp = 0;
+        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, disp)) {
+            ok = YES;
+            if (disp != (int32_t)safeInt32 &&
+                CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_MODE39_SCORE_DISP, (int32_t)safeInt32)) changed = YES;
+        }
+    } else if (bMode == 33) {
+        int32_t cur = 0;
+        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_GUNNER_KILLS, cur)) {
+            ok = YES;
+            if (cur != (int32_t)safeInt32 &&
+                CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_GUNNER_KILLS, (int32_t)safeInt32)) changed = YES;
+        }
+    } else {
+        return NO;
+    }
+    if (ok) {
+        g_snap.battleScore = safeInt32;
+        if (changed) CW3LogInfo(@"DS3", @"gunner score %lld applied (mode=%d)", (long long)safeInt32, bMode);
     }
     return ok;
 }
@@ -1520,7 +1708,7 @@ static void *readStateManagerFromView(id gameMainView) {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || kills < 0) return NO;
     if (g_snap.battleMode != 33) return NO;
-    return CW3Offsets::safeWrite<int32_t>(gs + 0x24E3CC, kills);
+    return CW3Offsets::safeWrite<int32_t>(gs + CW3Offsets::GS_OFF_GUNNER_KILLS, kills);
 }
 
 - (BOOL)ds3SetGunnerResultP0:(int32_t)value {
@@ -1721,6 +1909,24 @@ static void *readStateManagerFromView(id gameMainView) {
     if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_PCRYSTAL, 40, pc)) return NO;
     if (paidMoney) *paidMoney = pm;
     if (paidCrystal) *paidCrystal = pc;
+    return YES;
+}
+
+- (BOOL)ds3PinHeartCount:(int32_t)hearts {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs || hearts < 0) return NO;
+    int32_t cur = 0;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_HEART, 40, cur)) return NO;
+    if (cur == hearts) return YES;
+    return writeEncryptedIntSet48(gs + CW3Offsets::GS_OFF_WALLET_HEART, hearts);
+}
+
+- (BOOL)ds3ReadHeartCount:(int32_t *)hearts {
+    uintptr_t gs = g_snap.gameStatePtr;
+    if (!gs) return NO;
+    int32_t h = 0;
+    if (!readEncryptedIntAt(gs + CW3Offsets::GS_OFF_WALLET_HEART, 40, h)) return NO;
+    if (hearts) *hearts = h;
     return YES;
 }
 

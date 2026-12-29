@@ -48,6 +48,13 @@
     _dropAmount3 = 1;
     _dropAmount4 = 1;
     _scoreTarget = 100000000LL;
+    _raidExistingScore = 1000LL;
+    _raidAcquiredScore = 999999LL;
+    _raidCurrentScore = 1000999LL;
+    _teamExistingScore = 1000LL;
+    _teamAcquiredScore = 999999LL;
+    _teamCurrentScore = 1000999LL;
+    _gunnerScoreTarget = 100000000LL;
     _gunnerKills = 9999;
     _gunnerP0Value = 0;
     _gunnerP2Value = 0;
@@ -76,6 +83,7 @@
     _walletGreenTarget = 99999LL;
     _walletPurpleTarget = 999999LL;
     _dailyPointTarget = 999999LL;
+    _heartTarget = 999LL;
     _netRingOn = YES;
     _logMoneyDelta = YES;
     return self;
@@ -138,6 +146,16 @@
     DS3I(@"dropAmount4", dropAmount4);
     DS3B(@"scoreOn", scoreOn);
     DS3L(@"scoreTarget", scoreTarget);
+    DS3B(@"raidScoreOn", raidScoreOn);
+    DS3L(@"raidExistingScore", raidExistingScore);
+    DS3L(@"raidAcquiredScore", raidAcquiredScore);
+    DS3L(@"raidCurrentScore", raidCurrentScore);
+    DS3B(@"teamScoreOn", teamScoreOn);
+    DS3L(@"teamExistingScore", teamExistingScore);
+    DS3L(@"teamAcquiredScore", teamAcquiredScore);
+    DS3L(@"teamCurrentScore", teamCurrentScore);
+    DS3B(@"gunnerScoreOn", gunnerScoreOn);
+    DS3L(@"gunnerScoreTarget", gunnerScoreTarget);
     DS3B(@"gunnerKillsOn", gunnerKillsOn);
     DS3I(@"gunnerKills", gunnerKills);
     DS3B(@"gunnerP0On", gunnerP0On);
@@ -202,6 +220,8 @@
     DS3L(@"walletPurpleTarget", walletPurpleTarget);
     DS3B(@"dailyBypassOn", dailyBypassOn);
     DS3L(@"dailyPointTarget", dailyPointTarget);
+    DS3B(@"heartBypassOn", heartBypassOn);
+    DS3L(@"heartTarget", heartTarget);
     DS3B(@"netRingOn", netRingOn);
     DS3B(@"logMoneyDelta", logMoneyDelta);
     DS3B(@"autoCopySvr", autoCopySvr);
@@ -282,6 +302,20 @@
     if (_playtimeMult > 10.0) _playtimeMult = 10.0;
     if (_scoreTarget < 0) _scoreTarget = 0;
     if (_scoreTarget > 9990000000LL) _scoreTarget = 9990000000LL;
+    if (_raidExistingScore < 0) _raidExistingScore = 0;
+    if (_raidExistingScore > 2000000000LL) _raidExistingScore = 2000000000LL;
+    if (_raidAcquiredScore < 0) _raidAcquiredScore = 0;
+    if (_raidAcquiredScore > 2000000000LL) _raidAcquiredScore = 2000000000LL;
+    if (_raidCurrentScore < 0) _raidCurrentScore = 0;
+    if (_raidCurrentScore > 2000000000LL) _raidCurrentScore = 2000000000LL;
+    if (_teamExistingScore < 0) _teamExistingScore = 0;
+    if (_teamExistingScore > 2000000000LL) _teamExistingScore = 2000000000LL;
+    if (_teamAcquiredScore < 0) _teamAcquiredScore = 0;
+    if (_teamAcquiredScore > 2000000000LL) _teamAcquiredScore = 2000000000LL;
+    if (_teamCurrentScore < 0) _teamCurrentScore = 0;
+    if (_teamCurrentScore > 2000000000LL) _teamCurrentScore = 2000000000LL;
+    if (_gunnerScoreTarget < 0) _gunnerScoreTarget = 0;
+    if (_gunnerScoreTarget > 2000000000LL) _gunnerScoreTarget = 2000000000LL;
     if (_gunnerKills < 0) _gunnerKills = 0;
     if (_gunnerKills > 2000000000LL) _gunnerKills = 2000000000LL;
     if (_gunnerP0Value < 0) _gunnerP0Value = 0;
@@ -338,6 +372,8 @@
     if (_walletPurpleTarget > 2000000000LL) _walletPurpleTarget = 2000000000LL;
     if (_dailyPointTarget < 0) _dailyPointTarget = 0;
     if (_dailyPointTarget > 2000000000LL) _dailyPointTarget = 2000000000LL;
+    if (_heartTarget < 0) _heartTarget = 0;
+    if (_heartTarget > 999999LL) _heartTarget = 999999LL;
 }
 
 - (NSDictionary *)dictionaryValue {
@@ -369,6 +405,16 @@
         @"dropAmount4":     @(self.dropAmount4),
         @"scoreOn":         @(self.scoreOn),
         @"scoreTarget":     @(self.scoreTarget),
+        @"raidScoreOn":     @(self.raidScoreOn),
+        @"raidExistingScore": @(self.raidExistingScore),
+        @"raidAcquiredScore": @(self.raidAcquiredScore),
+        @"raidCurrentScore":  @(self.raidCurrentScore),
+        @"teamScoreOn":     @(self.teamScoreOn),
+        @"teamExistingScore": @(self.teamExistingScore),
+        @"teamAcquiredScore": @(self.teamAcquiredScore),
+        @"teamCurrentScore":  @(self.teamCurrentScore),
+        @"gunnerScoreOn":   @(self.gunnerScoreOn),
+        @"gunnerScoreTarget": @(self.gunnerScoreTarget),
         @"gunnerKillsOn":   @(self.gunnerKillsOn),
         @"gunnerKills":     @(self.gunnerKills),
         @"gunnerP0On":      @(self.gunnerP0On),
@@ -433,6 +479,8 @@
         @"walletPurpleTarget": @(self.walletPurpleTarget),
         @"dailyBypassOn":   @(self.dailyBypassOn),
         @"dailyPointTarget": @(self.dailyPointTarget),
+        @"heartBypassOn":   @(self.heartBypassOn),
+        @"heartTarget":     @(self.heartTarget),
         @"netRingOn":       @(self.netRingOn),
         @"logMoneyDelta":   @(self.logMoneyDelta),
         @"autoCopySvr":     @(self.autoCopySvr),

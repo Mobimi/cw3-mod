@@ -63,6 +63,12 @@ typedef struct {
 - (int64_t)ds3ReadAdventureEarned;
 /// Mode 23/39/41 score target (salted int64 + EncInt64 + HUD), returns NO when mode unsupported.
 - (BOOL)ds3SetScoreTarget:(int64_t)value;
+/// Mode 22 (Raid) 3-field score buff: existing/acquired/current (works in lobby, battle & result).
+- (BOOL)ds3SetRaidScoreExisting:(int32_t)existing acquired:(int32_t)acquired current:(int32_t)current;
+/// Mode 24 (Team Battle) 3-field score buff: existing/acquired/current (works in lobby, battle & result).
+- (BOOL)ds3SetTeamBattleScoreExisting:(int32_t)existing acquired:(int32_t)acquired current:(int32_t)current;
+/// Gunner Mode score buff (39/41 cmd 274 salted+HUD, 33 cmd 278 p3 GS+0x24E3CC).
+- (BOOL)ds3SetGunnerScore:(int64_t)value;
 /// Gunner Mode 33 kill counter sent in cmd 278 param[3] (GS+0x24E3CC).
 - (BOOL)ds3SetGunnerKills:(int32_t)kills;
 /// Mode 33 cmd 278 raw p0 / p2 (outside checksum): GS+0x1519DC / GS+0x24AE5C. Experimental.
@@ -100,6 +106,10 @@ typedef struct {
 - (BOOL)ds3ReadWalletGold:(int32_t *)gold green:(int32_t *)green purple:(int32_t *)purple;
 /// Read paid-money / paid-crystal EncryptedInts (GS+0x150DD8 / GS+0x150DE8); NO when GS is absent.
 - (BOOL)ds3ReadPaidWalletMoney:(int32_t *)paidMoney crystal:(int32_t *)paidCrystal;
+/// Write heart/energy EncryptedInt (GS+0x1573E0). Returns NO when GS is absent.
+- (BOOL)ds3PinHeartCount:(int32_t)hearts;
+/// Read heart/energy EncryptedInt (GS+0x1573E0). Returns NO when GS is absent.
+- (BOOL)ds3ReadHeartCount:(int32_t *)hearts;
 /// Pin daily challenge points (epoint/npoint/hpoint + their point targets), qstpoint and hub point.
 - (int)ds3PinDailyPoints:(int32_t)points;
 /// Read daily/quest/challenge point fields; NO when GS is absent.

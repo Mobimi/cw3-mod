@@ -37,6 +37,13 @@ static constexpr size_t GS_OFF_WORLD_SCALE        = 80;         // float world s
 static constexpr size_t GS_OFF_CUR_FPS            = 148;        // int32_t current FPS
 static constexpr size_t GS_OFF_REQ_FPS            = 152;        // int32_t requested FPS (read by GameState::getFps)
 static constexpr size_t GS_OFF_MODE23_SCORE       = 0x21D068;   // EncryptedInt64 (vtable+16 getPtr, +24 set): Mode 23 (cmd 102 -> Case 103) battle score
+static constexpr size_t GS_OFF_SIEGE_ATTKSCORE    = 0x21D118;   // int64_t Siege attkscore (RX 103 @ 0x10017ED80, login @ 0x100196F2C L86)
+static constexpr size_t GS_OFF_RAID_SCORE_EXIST   = 0x21D030;   // int32_t Mode 22 Raid Existing Score (UI @ 0x10011BF24, copy @ 0x10001E00C)
+static constexpr size_t GS_OFF_RAID_SCORE_ACQ     = 0x21D034;   // int32_t Mode 22 Raid Acquired Score / getscore (RX 103 @ 0x10018F048)
+static constexpr size_t GS_OFF_RAID_SCORE_CUR     = 0x21D038;   // int32_t Mode 22 Raid Current Score / mini1score (RX 103 @ 0x10018F070)
+static constexpr size_t GS_OFF_TEAM_SCORE_EXIST   = 0x21D19C;   // int32_t Mode 24 Team Battle Existing Score (UI @ 0x10011C194, copy @ 0x1000379E8)
+static constexpr size_t GS_OFF_TEAM_SCORE_ACQ     = 0x21D1A0;   // int32_t Mode 24 Team Battle Acquired Score / getscore (RX 103 @ 0x10018F104)
+static constexpr size_t GS_OFF_TEAM_SCORE_CUR     = 0x21D1A4;   // int32_t Mode 24 Team Battle Current Score / mini3score (RX 103 @ 0x10018F12C)
 static constexpr size_t GS_OFF_BATTLE_DROPS_BASE  = 0x21D090;   // EncryptedInt[5] stride 16 (vtable+40 get, +48 set): 0=GoldBox, 1=Crystal, 2=Drop3, 3=Drop4, 4=GunnerPiece (Modes 23 & 33)
 static constexpr size_t BATTLE_DROP_SLOTS         = 5;
 static constexpr size_t BATTLE_DROP_STRIDE        = 16;
@@ -61,6 +68,7 @@ static constexpr size_t GS_OFF_WALLET_GREEN       = 0x150DB8;   // crystal / cry
 static constexpr size_t GS_OFF_WALLET_PURPLE      = 0x150DC8;   // redcry
 static constexpr size_t GS_OFF_WALLET_PMONEY      = 0x150DD8;   // p_money / buy_money / paid_money
 static constexpr size_t GS_OFF_WALLET_PCRYSTAL    = 0x150DE8;   // p_crystal / buy_crystal / paid_crystal
+static constexpr size_t GS_OFF_WALLET_HEART       = 0x1573E0;   // heartcnt (EncryptedInt, vtable+40 get, +48 set)
 
 // Daily Challenge (Mode 106 -> cmd 236). p1 = difficulty (0..2), p2 = stage index (0..9).
 // These are server-authoritative reply fields; response rewrite + direct pins are client-visible only.
@@ -88,6 +96,7 @@ static constexpr size_t GS_OFF_CMD306_B           = 0xB0;       // double gate 2
 // Mode 33 cmd 278 raw fields (outside checksum input p3 + drops).
 static constexpr size_t GS_OFF_GUNNER_RESULT_P0   = 0x1519DC;
 static constexpr size_t GS_OFF_GUNNER_RESULT_P2   = 0x24AE5C;
+static constexpr size_t GS_OFF_GUNNER_KILLS       = 0x24E3CC;   // int32_t Mode 33 Gunner Campaign score/kill counter (cmd 278 p3)
 
 // cmd 216 row table / RX217 reward handler metadata.
 static constexpr size_t GS_OFF_CMD216_ROW_BASE    = 0x1CC450;   // 184-byte row table; row+0 = id sent as cmd216 p0
@@ -129,6 +138,7 @@ static constexpr size_t ENT_OFF_STATUS_TIMER      = 264;        // int32_t statu
 static constexpr size_t ENT_OFF_PASSIVE_CD        = 272;        // int32_t unit special/passive attack cooldown (<=59 allows ult trigger in sub_10002A634)
 static constexpr size_t ENT_OFF_KB_POWER          = 284;        // int32_t knockback power [sub_1000592E0 @ 0x10005C290]
 static constexpr size_t ENT_OFF_KB_RESIST         = 288;        // int32_t knockback resistance / poise [sub_1000592E0 @ 0x10005C2DC]
+static constexpr size_t ENT_OFF_ELEMENT           = 292;        // int32_t attribute (%100: 1=Scissors,2=Rock,3=Paper,7=All-Counter) [sub_1000592E0]
 
 // Animation table & UnitDef table (live RAM tables in GameState)
 static constexpr size_t GS_OFF_FRAME_HIT_BASE     = 309816;     // 0x4BA38: int32_t hitTrigger at GS + 309816 + 4*(15*curFrame + animStart) [sub_100161974]
@@ -167,13 +177,18 @@ static constexpr size_t GS_OFF_PLAYER_FREEZE_TMR  = 2384896;    // int32_t nativ
 static constexpr size_t GS_OFF_HERO_ENT_IDX       = 0x0024D4D0; // int32_t player Hero/Gunner entity index in modes 33/39/41/131
 static constexpr size_t GS_OFF_SKILL_COOLDOWNS    = 2413792;    // int32_t[32] hero/gunner skill cooldowns
 static constexpr size_t SKILL_COOLDOWN_INTS       = 32;
-static constexpr size_t GS_OFF_SKILL_BUFF_FLAGS   = 2413840;    // uint8_t active player hero/gunner buff flags[buffId]
-static constexpr size_t GS_OFF_SKILL_BUFF_TIMERS  = 2413900;    // int32_t active player hero/gunner buff timers[buffId]
+static constexpr size_t GS_OFF_SKILL_BUFF_FLAGS   = 2413840;    // uint8_t active player hero/gunner buff flags[heroIdx*20 + buffId]
+static constexpr size_t GS_OFF_SKILL_BUFF_TIMERS  = 2413900;    // int32_t active player hero/gunner buff timers[heroIdx*80 + buffId*4]
+static constexpr size_t HERO_BUFF_FLAG_STRIDE     = 20;         // verified sub_100049DBC L257
+static constexpr size_t HERO_BUFF_TIMER_STRIDE    = 80;         // verified sub_100049DBC L258
 
-// Special Skills: Active Table (GS + 0x1E129C + idx*8, 400 slots = 0xC80 bytes) & Star-Cap Definitions (GS + 1937960 + idx*96)
+// Special Skills: Active Table (GS + 0x1E129C + idx*8, 200 player + 200 enemy slots) & Star-Cap Definitions (GS + 1937960 + idx*96)
 static constexpr size_t GS_OFF_SPEC_DEF_BASE      = 1937960;    // 0x1D9228: stride 96; EncryptedInt star cap at +0 (vtable + 40 get, + 48 set)
 static constexpr size_t SPEC_DEF_STRIDE           = 96;
 static constexpr size_t GS_OFF_SPEC_SKILL_BASE    = 1970780;    // 0x1E129C: struct { int32_t active; int32_t timer; } stride 8 [sub_10005FED8 / sub_100036F2C]
+static constexpr size_t GS_OFF_ENEMY_SPEC_BASE    = 1972380;    // 1970780 + 200*8: enemy special skills/auras [sub_10005FED8 / sub_1000592E0]
+static constexpr size_t SPEC_SKILL_SLOTS          = 200;
+static constexpr size_t GS_OFF_GLOBAL_ADVANTAGE   = 2216224;    // int32_t: value 6 grants Ally +20% DMG / -20% DMG taken [sub_1000592E0]
 // Verified Player Special Skill Indices (triplets T1/T2/T3 + Secret Ultra 93,94,99,100,101):
 //   3/4/5 + 99   = Ally ATK +30% Aura         6/7/8 + 100   = Ally Move Speed +50% Aura
 //   9/10/11      = Ally DEF Aura              12/13/14      = Enemy Curse (-20% ATK, +20% DMG Taken)
