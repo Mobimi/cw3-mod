@@ -297,7 +297,9 @@ static const char *kFluentPickerBtnsKey = "cw3.fluent.pickerBtns";
 static const char *kFluentPickerThemeKey = "cw3.fluent.pickerTheme";
 
 static NSString *FLUFormatEditableNumber(double value, double minVal, double maxVal, BOOL allowDecimal) {
-    double v = MIN(MAX(value, minVal), maxVal);
+    double v = isfinite(value) ? value : (isfinite(minVal) ? minVal : 0.0);
+    if (isfinite(minVal) && v < minVal) v = minVal;
+    if (isfinite(maxVal) && v > maxVal) v = maxVal;
     if (!allowDecimal) {
         return [NSString stringWithFormat:@"%lld", (long long)llround(v)];
     }
@@ -343,7 +345,9 @@ static double FLUParseNumber(NSString *raw, double minVal, double maxVal, BOOL a
         parsed = (double)iv;
     }
     if (validOut) *validOut = YES;
-    return MIN(MAX(parsed, minVal), maxVal);
+    if (isfinite(minVal) && parsed < minVal) parsed = minVal;
+    if (isfinite(maxVal) && parsed > maxVal) parsed = maxVal;
+    return parsed;
 }
 
 static UIView *FLUFindFirstResponder(UIView *root) {
@@ -615,9 +619,12 @@ static UIView *FLUFindFirstResponder(UIView *root) {
     UIFont *tFont = [UIFont systemFontOfSize:11.6 weight:UIFontWeightMedium];
     UIFont *dFont = [UIFont systemFontOfSize:9.8];
 
-    NSString *rangeText = [NSString stringWithFormat:@"%@ .. %@",
-                           [CW3FluentPage formatValue:minVal step:(allowDecimal ? 0.1 : 1.0) unit:nil],
-                           [CW3FluentPage formatValue:maxVal step:(allowDecimal ? 0.1 : 1.0) unit:nil]];
+    NSString *rangeText = isfinite(maxVal)
+        ? [NSString stringWithFormat:@"%@ .. %@",
+           [CW3FluentPage formatValue:minVal step:(allowDecimal ? 0.1 : 1.0) unit:nil],
+           [CW3FluentPage formatValue:maxVal step:(allowDecimal ? 0.1 : 1.0) unit:nil]]
+        : [NSString stringWithFormat:@"≥ %@ (tùy ý)",
+           [CW3FluentPage formatValue:minVal step:(allowDecimal ? 0.1 : 1.0) unit:nil]];
     CGFloat th = MAX(15.0, FLUTextHeight(title, tFont, innerW));
     CGFloat dh = desc.length ? FLUTextHeight(desc, dFont, innerW) : 0.0;
     CGFloat h = 7.0 + th + (dh > 0 ? (2.0 + dh) : 0.0) + 5.0 + 30.0 + 7.0;

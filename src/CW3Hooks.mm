@@ -321,7 +321,7 @@ static bool writeBattleGoldSafe(uintptr_t gs, int32_t bMode, int64_t newGold) {
         }
         int64_t earnedTarget = newGold - (int64_t)bonus;
         if (earnedTarget < 0) earnedTarget = 0;
-        if (earnedTarget > 2000000000LL) earnedTarget = 2000000000LL;
+        if (earnedTarget > 2147483647LL) earnedTarget = 2147483647LL;
         if (!writeEncryptedIntSet24(gs + CW3Offsets::GS_OFF_ADV_EARNED_GOLD, (int32_t)earnedTarget)) return false;
         g_snap.battleGold = earnedTarget + (int64_t)bonus;
         return true;
@@ -636,7 +636,7 @@ static void *readStateManagerFromView(id gameMainView) {
                                     current:(int32_t)d3.teamCurrentScore];
     }
     if (d3.raidStepOn && d3.raidStepTarget > 0)
-        [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
+        [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2147483647LL)];
     if (d3.towerFloorOn && (g_snap.battleMode == 131 || g_snap.battleMode == 132))
         [self ds3SetTowerFloor:(int32_t)d3.towerFloor];
     if (cfg.freeManaSpawn) {
@@ -671,9 +671,9 @@ static void *readStateManagerFromView(id gameMainView) {
         [self onBattleTick:g_snap.gameStatePtr];
     }
 
-    // Extra ticks for Game Speed (2x..20x) without touching __TEXT / MSHookFunction
+    // Extra ticks for Game Speed (uncapped, min 1x) without touching __TEXT / MSHookFunction
     CW3Config *cfg = [CW3Config shared];
-    int steps = (int)lroundf(fmaxf(1.0f, fminf(cfg.gameSpeed, 20.0f)));
+    int steps = (int)lroundf(fmaxf(1.0f, isfinite(cfg.gameSpeed) ? cfg.gameSpeed : 1.0f));
     if (steps > 1) {
         uintptr_t addrUpdate = CW3Offsets::resolveAddress(CW3Offsets::RVA_STATE_MGR_UPDATE);
         uintptr_t probe = 0;
@@ -738,7 +738,7 @@ static void *readStateManagerFromView(id gameMainView) {
                                     current:(int32_t)d3.teamCurrentScore];
     }
     if (d3.raidStepOn && d3.raidStepTarget > 0)
-        [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2000000000LL)];
+        [self ds3SetRaidStep:(int32_t)MIN(d3.raidStepTarget, 2147483647LL)];
     // Both cmd 304 builders read GS+0x24F01C; the result-state builder can run after inBattle flips false.
     if (d3.towerFloorOn && (bMode == 131 || bMode == 132))
         [self ds3SetTowerFloor:(int32_t)d3.towerFloor];
@@ -786,7 +786,7 @@ static void *readStateManagerFromView(id gameMainView) {
     }
     if (bMode == 132) {
         int32_t fl = 0;
-        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_TOWER_FLOOR, fl) && fl >= 0 && fl < 100000) {
+        if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_TOWER_FLOOR, fl) && fl >= 0) {
             g_snap.towerFloor = fl;
         }
     }
@@ -847,7 +847,7 @@ static void *readStateManagerFromView(id gameMainView) {
                 targetScore = mode23ScoreTarget(cfg.scoreBoostMode);
             }
             if (hasTarget) {
-                int64_t safeInt32Target = (targetScore > 2000000000LL) ? 2000000000LL : targetScore;
+                int64_t safeInt32Target = (targetScore > 2147483647LL) ? 2147483647LL : targetScore;
                 int64_t saltTarget = (bMode == 23) ? targetScore : safeInt32Target;
                 if (saltOk && curSaltScore != saltTarget) {
                     if (writeBattleGoldSafe(gs, bMode, saltTarget)) {
@@ -1083,7 +1083,8 @@ static void *readStateManagerFromView(id gameMainView) {
                 float desiredMult = fmaxf(1.0f, cfg.hpMultiplier);
                 if (fabsf(g_allyAppliedHpMult[i] - desiredMult) > 0.05f) {
                     int64_t targetMax = (int64_t)((double)g_allyBaseMaxHp[i] * (double)desiredMult);
-                    if (targetMax > 0 && targetMax < 100000000000LL) {
+                    if (targetMax > 0 && isfinite((double)g_allyBaseMaxHp[i] * (double)desiredMult) &&
+                        ((double)g_allyBaseMaxHp[i] * (double)desiredMult) < (double)(INT64_MAX / 2)) {
                         double ratio = (maxHp > 0) ? ((double)curHp / (double)maxHp) : 1.0;
                         int64_t targetCur = (int64_t)(ratio * (double)targetMax);
                         if (curHp > 0 && targetCur < 1) targetCur = 1;
@@ -1146,10 +1147,12 @@ static void *readStateManagerFromView(id gameMainView) {
                 if (CW3Offsets::safeRead<float>(ent + CW3Offsets::ENT_OFF_POS_X, px)) {
                     if (g_prevAllyPosX[i] != 0.0f) {
                         float dx = px - g_prevAllyPosX[i];
-                        if (fabsf(dx) > 0.01f && fabsf(dx) < 50.0f) {
+                        if (fabsf(dx) > 0.01f && fabsf(dx) < 5000.0f) {
                             float boostedX = px + dx * (cfg.moveSpeedMult - 1.0f);
-                            CW3Offsets::safeWrite<float>(ent + CW3Offsets::ENT_OFF_POS_X, boostedX);
-                            px = boostedX;
+                            if (isfinite(boostedX)) {
+                                CW3Offsets::safeWrite<float>(ent + CW3Offsets::ENT_OFF_POS_X, boostedX);
+                                px = boostedX;
+                            }
                         }
                     }
                     g_prevAllyPosX[i] = px;
@@ -1546,7 +1549,7 @@ static void *readStateManagerFromView(id gameMainView) {
     if (!gs || slot < 0 || slot >= (NSInteger)CW3Offsets::BATTLE_DROP_SLOTS) return NO;
     int64_t v = (slot == 0) ? (int64_t)amt * 100LL : (int64_t)amt;
     if (v < 0) v = 0;
-    if (v > 2000000000LL) v = 2000000000LL;
+    if (v > 2147483647LL) v = 2147483647LL;
     uintptr_t addr = gs + CW3Offsets::GS_OFF_BATTLE_DROPS_BASE + (size_t)slot * CW3Offsets::BATTLE_DROP_STRIDE;
     BOOL ok = writeEncryptedIntSet48(addr, (int32_t)v);
     if (ok) g_snap.battleDrops[slot] = (int32_t)v;
@@ -1575,7 +1578,7 @@ static void *readStateManagerFromView(id gameMainView) {
     int32_t bMode = g_snap.battleMode;
     if (!isScoreCandidateMode(bMode)) return NO;
 
-    int64_t safeInt32 = (value > 2000000000LL) ? 2000000000LL : value;
+    int64_t safeInt32 = (value > 2147483647LL) ? 2147483647LL : value;
     int64_t saltTarget = (bMode == 23) ? value : safeInt32;
     BOOL ok = NO, changed = NO;
 
@@ -1672,7 +1675,7 @@ static void *readStateManagerFromView(id gameMainView) {
 - (BOOL)ds3SetGunnerScore:(int64_t)value {
     uintptr_t gs = g_snap.gameStatePtr;
     if (!gs || value < 0) return NO;
-    int64_t safeInt32 = (value > 2000000000LL) ? 2000000000LL : value;
+    int64_t safeInt32 = (value > 2147483647LL) ? 2147483647LL : value;
     int32_t bMode = g_snap.battleMode;
     BOOL ok = NO, changed = NO;
     if (bMode == 39 || bMode == 41) {
@@ -1737,7 +1740,7 @@ static void *readStateManagerFromView(id gameMainView) {
 
 - (BOOL)ds3SetTowerFloor:(int32_t)floor {
     uintptr_t gs = g_snap.gameStatePtr;
-    if (!gs || floor < 0 || floor > 100000) return NO;
+    if (!gs || floor < 0) return NO;
     if (g_snap.battleMode != 132 && g_snap.battleMode != 131) return NO;
     int32_t cur = -1;
     if (CW3Offsets::safeRead<int32_t>(gs + CW3Offsets::GS_OFF_TOWER_FLOOR, cur) && cur == floor) return YES;
@@ -1798,7 +1801,7 @@ static void *readStateManagerFromView(id gameMainView) {
 
 - (BOOL)ds3SetAdventureExpectedStage:(int32_t)inputStage {
     uintptr_t gs = g_snap.gameStatePtr;
-    if (!gs || inputStage < 1 || inputStage > 301 || g_snap.battleMode != 3) return NO;
+    if (!gs || inputStage < 1 || g_snap.battleMode != 3) return NO;
     int32_t expected = inputStage - 1;
     BOOL ok = YES;
     for (int i = 0; i < 3; i++) {
@@ -2010,7 +2013,7 @@ static void *readStateManagerFromView(id gameMainView) {
 - (BOOL)ds3SetToken160Source:(int32_t)value {
     uintptr_t gs = g_snap.gameStatePtr;
     int32_t m = g_snap.battleMode;
-    if (!gs || value < 0 || value > 1000000000 || !(m == 22 || m == 23 || m == 24 || m == 68)) return NO;
+    if (!gs || value < 0 || !(m == 22 || m == 23 || m == 24 || m == 68)) return NO;
     uintptr_t addr = gs + CW3Offsets::GS_OFF_CMD122_TOKEN160;
     int32_t cur = 0;
     if (!readEncryptedIntAt(addr, 16, cur)) return NO;
@@ -2023,7 +2026,7 @@ static void *readStateManagerFromView(id gameMainView) {
 - (BOOL)ds3SetToken170Source:(int32_t)value {
     uintptr_t gs = g_snap.gameStatePtr;
     int32_t m = g_snap.battleMode;
-    if (!gs || value < 0 || value > 1000000000 || !(m == 22 || m == 23 || m == 24 || m == 68)) return NO;
+    if (!gs || value < 0 || !(m == 22 || m == 23 || m == 24 || m == 68)) return NO;
     uintptr_t addr = gs + CW3Offsets::GS_OFF_CMD122_TOKEN170;
     int32_t cur = 0;
     if (!readEncryptedIntAt(addr, 16, cur)) return NO;

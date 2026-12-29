@@ -8,6 +8,7 @@
 #import "DS3Exploits.h"
 #import "DS3Link.h"
 #import "DS3Macro.h"
+#include <math.h>
 
 static NSString *const kPillPosXKey = @"cw3fluent_pill_x";
 static NSString *const kPillPosYKey = @"cw3fluent_pill_y";
@@ -446,13 +447,13 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
                       ^{ [[CW3Hooks shared] pullEnemiesFront]; [weakSelf toast:@"Kéo quái" detail:@"Đã kéo quái về trước trụ ta" error:NO]; }]];
 
     [p addSection:@"Chỉ Số Sức Mạnh" subtitle:nil];
-    [p addNumberInput:@"Hệ Số Sát Thương" desc:@"Nhân sát thương gây ra lên quái địch." min:1 max:100 allowDecimal:YES value:c.damageMultiplier unit:@"×"
+    [p addNumberInput:@"Hệ Số Sát Thương" desc:@"Nhân sát thương gây ra lên quái địch." min:1 max:INFINITY allowDecimal:YES value:c.damageMultiplier unit:@"×"
              onChange:^(double v) { [CW3Config shared].damageMultiplier = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Hệ Số Máu Đồng Minh" desc:@"Tăng máu tối đa tính từ máu gốc, không bị tràn số." min:1 max:500 allowDecimal:NO value:c.hpMultiplier unit:@"×"
+    [p addNumberInput:@"Hệ Số Máu Đồng Minh" desc:@"Tăng máu tối đa tính từ máu gốc, không bị tràn số." min:1 max:INFINITY allowDecimal:NO value:c.hpMultiplier unit:@"×"
              onChange:^(double v) { [CW3Config shared].hpMultiplier = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Tốc Độ Đánh (Lính & Xạ Thủ)" desc:@"Bỏ qua khung hình chờ giữa các đòn đánh mà vẫn giữ nguyên khung gây sát thương." min:1 max:50 allowDecimal:NO value:c.attackSpeedMult unit:@"×"
+    [p addNumberInput:@"Tốc Độ Đánh (Lính & Xạ Thủ)" desc:@"Bỏ qua khung hình chờ giữa các đòn đánh mà vẫn giữ nguyên khung gây sát thương." min:1 max:INFINITY allowDecimal:NO value:c.attackSpeedMult unit:@"×"
              onChange:^(double v) { [CW3Config shared].attackSpeedMult = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Tốc Độ Di Chuyển" desc:@"Tăng tốc chạy quân đồng minh." min:1 max:5 allowDecimal:YES value:c.moveSpeedMult unit:@"×"
+    [p addNumberInput:@"Tốc Độ Di Chuyển" desc:@"Tăng tốc chạy quân đồng minh (không giới hạn)." min:1 max:INFINITY allowDecimal:YES value:c.moveSpeedMult unit:@"×"
              onChange:^(double v) { [CW3Config shared].moveSpeedMult = (float)v; [weakSelf scheduleSave]; }];
 
     [p addSection:@"Bất Tử & Khống Chế Địch" subtitle:nil];
@@ -499,7 +500,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     __weak typeof(self) weakSelf = self;
 
     [p addSection:@"Tháp Pháo & Cung Thủ (Tower Gunner)" subtitle:nil];
-    [p addNumberInput:@"Hệ Số Sát Thương Tên Pháo" desc:@"Nhân sát thương mũi tên bắn từ tháp nhà." min:1 max:50 allowDecimal:YES value:c.turretDmgMult unit:@"×"
+    [p addNumberInput:@"Hệ Số Sát Thương Tên Pháo" desc:@"Nhân sát thương mũi tên bắn từ tháp nhà." min:1 max:INFINITY allowDecimal:YES value:c.turretDmgMult unit:@"×"
              onChange:^(double v) { [CW3Config shared].turretDmgMult = (float)v; [weakSelf scheduleSave]; }];
     [p addToggle:@"Tự Ngắm Địch (Auto-Aim)" desc:@"Bật chế độ tự nhắm và tự đánh bản gốc." value:c.turretAutoAim
         onChange:^(BOOL on) { [CW3Config shared].turretAutoAim = on; [weakSelf scheduleSave]; }];
@@ -688,7 +689,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
             desc:@"Hạ thành địch còn 1 máu để lính tự dứt điểm, giữ nguyên bảng thưởng."
            value:d.autoWinMap
         onChange:^(BOOL on) { [DS3Config shared].autoWinMap = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Độ Trễ Hạ Thành Địch" desc:nil min:0.5 max:15.0 allowDecimal:YES value:(d.autoWinMapDelayTicks / 10.0) unit:@" giây"
+    [p addNumberInput:@"Độ Trễ Hạ Thành Địch" desc:nil min:0 max:INFINITY allowDecimal:YES value:(d.autoWinMapDelayTicks / 10.0) unit:@" giây"
              onChange:^(double v) { [DS3Config shared].autoWinMapDelayTicks = (NSInteger)llround(v * 10.0); [weakSelf scheduleSave]; }];
     [p addButton:@"Hạ Thành Địch Còn 1 HP Ngay" desc:nil style:CW3FluentButtonStylePrimary onTap:^{
         int n = [[DS3Exploits shared] softenWinMap];
@@ -700,7 +701,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
         onChange:^(BOOL on) { [DS3Config shared].autoKillTower = on; [weakSelf scheduleSave]; }];
     [p addToggle:@"Chỉ Tự Phá Trụ Ngoài Thám Hiểm & Team Battle" desc:@"Dùng để thử nghiệm an toàn ở các chế độ phụ." value:d.autoKillNonMap
         onChange:^(BOOL on) { [DS3Config shared].autoKillNonMap = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Độ Trễ Tự Phá Trụ" desc:nil min:1 max:60 allowDecimal:NO value:MAX(1, d.autoKillDelayTicks / 10) unit:@" giây"
+    [p addNumberInput:@"Độ Trễ Tự Phá Trụ" desc:nil min:0 max:INFINITY allowDecimal:NO value:MAX(0, d.autoKillDelayTicks / 10) unit:@" giây"
              onChange:^(double v) { [DS3Config shared].autoKillDelayTicks = (NSInteger)llround(v * 10.0); [weakSelf scheduleSave]; }];
     [p addToggle:@"Tự Hồi Máu Đồng Minh Mỗi Giây" desc:@"Hồi máu toàn đội định kỳ 1 lần/giây trong trận." value:d.autoHealAllies
         onChange:^(BOOL on) { [DS3Config shared].autoHealAllies = on; [weakSelf scheduleSave]; }];
@@ -745,7 +746,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
         onChange:^(NSInteger idx) { [CW3Config shared].battleGoldMode = idx; [weakSelf scheduleSave]; }];
     [p addToggle:@"Ghi Đè Vàng Tùy Chỉnh (Ưu Tiên Cao)" desc:@"Dùng ô nhập số bên dưới thay cho mức trần nhanh." value:d.goldOverrideOn
         onChange:^(BOOL on) { [DS3Config shared].goldOverrideOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Mục Tiêu Vàng Mỗi Trận" desc:nil min:0 max:2000000 allowDecimal:NO value:d.goldTarget unit:@" vàng"
+    [p addNumberInput:@"Mục Tiêu Vàng Mỗi Trận" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.goldTarget unit:@" vàng"
           actionTitle:@"Bơm" actionStyle:CW3FluentButtonStylePrimary
              onChange:^(double v) { [DS3Config shared].goldTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -783,9 +784,9 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
             if (on) dd.goldOverrideOn = YES;
             [weakSelf scheduleSave];
         }];
-    [p addNumberInput:@"Bước Tăng Khi Dò Trần" desc:nil min:50 max:5000 allowDecimal:NO value:d.autoCalStep unit:@""
+    [p addNumberInput:@"Bước Tăng Khi Dò Trần" desc:nil min:1 max:2147483647 allowDecimal:NO value:d.autoCalStep unit:@""
              onChange:^(double v) { [DS3Config shared].autoCalStep = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Trần Tối Đa Khi Dò" desc:nil min:50 max:2000000 allowDecimal:NO value:d.autoCalMax unit:@""
+    [p addNumberInput:@"Trần Tối Đa Khi Dò" desc:nil min:1 max:2147483647 allowDecimal:NO value:d.autoCalMax unit:@""
              onChange:^(double v) { [DS3Config shared].autoCalMax = (int64_t)llround(v); [weakSelf scheduleSave]; }];
     self.capsStatusView = [p addTextConsole:[[DS3Exploits shared] stageCapsText] height:68.0];
     [p addButtonRow:@[@"Xóa Trần", @"Copy Lịch Sử Thưởng"]
@@ -800,7 +801,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addSection:@"Thời Gian Trận & Gửi Lại Gói Thắng (Thám Hiểm)" subtitle:nil];
     [p addToggle:@"Tăng Thời Gian Trận (Playtime Boost)" desc:@"Chỉ nâng bộ đếm thời gian đi lên, tránh bị server đánh rớt vì thắng quá nhanh." value:d.playtimeBoostOn
         onChange:^(BOOL on) { [DS3Config shared].playtimeBoostOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Hệ Số Thời Gian Trận" desc:nil min:1 max:10 allowDecimal:YES value:d.playtimeMult unit:@"×"
+    [p addNumberInput:@"Hệ Số Thời Gian Trận" desc:nil min:1 max:INFINITY allowDecimal:YES value:d.playtimeMult unit:@"×"
              onChange:^(double v) { [DS3Config shared].playtimeMult = v; [weakSelf scheduleSave]; }];
     [p addToggle:@"Tự Thử Tăng Thời Gian ×4 Khi Bị Từ Chối" desc:@"Tự kích hoạt cho trận tiếp theo khi server trả delta = 0." value:d.playtimeProbeOn
         onChange:^(BOOL on) { [DS3Config shared].playtimeProbeOn = on; [weakSelf scheduleSave]; }];
@@ -811,9 +812,9 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
                       ^{ if (![[DS3Exploits shared] hasWinPayload]) { [weakSelf toast:@"Chưa có gói thắng" detail:@"Hãy hoàn thành 1 trận Thám Hiểm trước" error:YES]; return; } [[DS3Exploits shared] spamWin:10]; [weakSelf toast:@"Gửi lại thắng" detail:@"Đã xếp hàng ×10" error:NO]; }]];
     [p addToggle:@"Tự Động Burst Gói Thắng Sau Khi Clear" desc:@"Thử nghiệm: tự gửi lại khung thắng sau mỗi lần nhận thưởng." value:d.burstOn
         onChange:^(BOOL on) { [DS3Config shared].burstOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Lần Burst" desc:nil min:1 max:10 allowDecimal:NO value:d.burstCount unit:@" lần"
+    [p addNumberInput:@"Số Lần Burst" desc:nil min:1 max:INFINITY allowDecimal:NO value:d.burstCount unit:@" lần"
              onChange:^(double v) { [DS3Config shared].burstCount = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Khoảng Cách Burst" desc:nil min:300 max:5000 allowDecimal:NO value:d.burstIntervalMs unit:@" ms"
+    [p addNumberInput:@"Khoảng Cách Burst" desc:nil min:0 max:INFINITY allowDecimal:NO value:d.burstIntervalMs unit:@" ms"
              onChange:^(double v) { [DS3Config shared].burstIntervalMs = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
 
     [p addSection:@"Buff Điểm — Công Thành Đá Xanh (Siege)"
@@ -825,7 +826,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addToggle:@"Ghim Điểm Công Thành (Siege)" desc:@"Ưu tiên cao hơn mức nhanh và giữ qua màn kết quả." value:d.scoreOn
         onChange:^(BOOL on) { [DS3Config shared].scoreOn = on; [weakSelf scheduleSave]; }];
     [p addNumberInput:@"Điểm Công Thành (Siege)" desc:@"Nhập chính xác số điểm muốn buff rồi bấm Buff."
-                  min:0 max:9990000000 allowDecimal:NO value:d.scoreTarget unit:@""
+                  min:0 max:9000000000000000 allowDecimal:NO value:d.scoreTarget unit:@""
           actionTitle:@"Buff" actionStyle:CW3FluentButtonStylePrimary
              onChange:^(double v) { [DS3Config shared].scoreTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -847,11 +848,11 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
              subtitle:@"Cơ chế điểm Raid gồm 3 mục riêng — nhập đủ cả 3 rồi bấm Buff."];
     [p addToggle:@"Ghim 3 Mục Điểm Raid (Giữ Qua Kết Quả)" desc:@"Ghi liên tục trên RAM và viết lại phản hồi JSON khi bật." value:d.raidScoreOn
         onChange:^(BOOL on) { [DS3Config shared].raidScoreOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Existing Score (Điểm Sẵn Có)" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.raidExistingScore unit:@""
+    [p addNumberInput:@"Existing Score (Điểm Sẵn Có)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.raidExistingScore unit:@""
              onChange:^(double v) { [DS3Config shared].raidExistingScore = (int64_t)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Acquired Score (Điểm Đạt Được)" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.raidAcquiredScore unit:@""
+    [p addNumberInput:@"Acquired Score (Điểm Đạt Được)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.raidAcquiredScore unit:@""
              onChange:^(double v) { [DS3Config shared].raidAcquiredScore = (int64_t)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Current Score (Điểm Hiện Tại)" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.raidCurrentScore unit:@""
+    [p addNumberInput:@"Current Score (Điểm Hiện Tại)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.raidCurrentScore unit:@""
              onChange:^(double v) { [DS3Config shared].raidCurrentScore = (int64_t)llround(v); [weakSelf scheduleSave]; }];
     [p addButton:@"Buff Điểm Raid (3 Mục)" desc:@"Áp dụng ngay Existing / Acquired / Current Score cho Raid."
            style:CW3FluentButtonStylePrimary
@@ -872,11 +873,11 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
              subtitle:@"Cơ chế điểm Team Battle gồm 3 mục riêng — nhập đủ cả 3 rồi bấm Buff."];
     [p addToggle:@"Ghim 3 Mục Điểm Team Battle (Giữ Qua Kết Quả)" desc:@"Ghi liên tục trên RAM và viết lại phản hồi JSON khi bật." value:d.teamScoreOn
         onChange:^(BOOL on) { [DS3Config shared].teamScoreOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Existing Score (Điểm Sẵn Có)" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.teamExistingScore unit:@""
+    [p addNumberInput:@"Existing Score (Điểm Sẵn Có)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.teamExistingScore unit:@""
              onChange:^(double v) { [DS3Config shared].teamExistingScore = (int64_t)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Acquired Score (Điểm Đạt Được)" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.teamAcquiredScore unit:@""
+    [p addNumberInput:@"Acquired Score (Điểm Đạt Được)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.teamAcquiredScore unit:@""
              onChange:^(double v) { [DS3Config shared].teamAcquiredScore = (int64_t)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Current Score (Điểm Hiện Tại)" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.teamCurrentScore unit:@""
+    [p addNumberInput:@"Current Score (Điểm Hiện Tại)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.teamCurrentScore unit:@""
              onChange:^(double v) { [DS3Config shared].teamCurrentScore = (int64_t)llround(v); [weakSelf scheduleSave]; }];
     [p addButton:@"Buff Điểm Team Battle (3 Mục)" desc:@"Áp dụng ngay Existing / Acquired / Current Score cho Team Battle."
            style:CW3FluentButtonStylePrimary
@@ -894,11 +895,11 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
            }];
 
     [p addSection:@"Buff Điểm — Chế Độ Xạ Thủ (Gunner Mode)"
-             subtitle:@"Áp dụng cho Chiến Dịch Xạ Thủ, Xạ Thủ Đột Kích & Đấu Trường Xạ Thủ (tối đa 2,000,000,000)."];
+             subtitle:@"Áp dụng cho Chiến Dịch Xạ Thủ, Xạ Thủ Đột Kích & Đấu Trường Xạ Thủ (tối đa int32: 2,147,483,647)."];
     [p addToggle:@"Ghim Điểm Chế Độ Xạ Thủ (Gunner)" desc:@"Tự ghim điểm trong và sau trận Xạ Thủ." value:d.gunnerScoreOn
         onChange:^(BOOL on) { [DS3Config shared].gunnerScoreOn = on; [weakSelf scheduleSave]; }];
     [p addNumberInput:@"Điểm Chế Độ Xạ Thủ (Gunner)" desc:@"Nhập số điểm muốn buff rồi bấm Buff."
-                  min:0 max:2000000000 allowDecimal:NO value:d.gunnerScoreTarget unit:@""
+                  min:0 max:2147483647 allowDecimal:NO value:d.gunnerScoreTarget unit:@""
           actionTitle:@"Buff" actionStyle:CW3FluentButtonStylePrimary
              onChange:^(double v) { [DS3Config shared].gunnerScoreTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -917,7 +918,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addSection:@"Chiến Dịch Xạ Thủ (Gunner) — Số Quái Hạ Gục" subtitle:nil];
     [p addToggle:@"Ghi Đè Số Kill Chiến Dịch Xạ Thủ" desc:nil value:d.gunnerKillsOn
         onChange:^(BOOL on) { [DS3Config shared].gunnerKillsOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Quái Hạ Gục (Kills)" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.gunnerKills unit:@""
+    [p addNumberInput:@"Số Quái Hạ Gục (Kills)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.gunnerKills unit:@""
           actionTitle:@"Áp dụng" actionStyle:CW3FluentButtonStyleSecondary
              onChange:^(double v) { [DS3Config shared].gunnerKills = (NSInteger)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -930,7 +931,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addSection:@"Tháp Vô Tận (Tầng Xạ Thủ & Tầng Quân Đoàn)" subtitle:nil];
     [p addToggle:@"Ghi Đè Số Tầng Tháp Vô Tận" desc:@"Tự ghim qua cả màn hình đếm ngược kết quả." value:d.towerFloorOn
         onChange:^(BOOL on) { [DS3Config shared].towerFloorOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Tầng Mục Tiêu" desc:nil min:0 max:100000 allowDecimal:NO value:d.towerFloor unit:@" tầng"
+    [p addNumberInput:@"Số Tầng Mục Tiêu" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.towerFloor unit:@" tầng"
           actionTitle:@"Áp dụng" actionStyle:CW3FluentButtonStyleSecondary
              onChange:^(double v) { [DS3Config shared].towerFloor = (NSInteger)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -943,7 +944,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addSection:@"Săn Boss Đội (Team Raid)" subtitle:nil];
     [p addToggle:@"Ghi Đè Tiến Độ Bước Boss (curstep)" desc:nil value:d.raidStepOn
         onChange:^(BOOL on) { [DS3Config shared].raidStepOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Bước Boss Mục Tiêu" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.raidStepTarget unit:@""
+    [p addNumberInput:@"Bước Boss Mục Tiêu" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.raidStepTarget unit:@""
              onChange:^(double v) { [DS3Config shared].raidStepTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Ghi Đè Mã Đợt Boss (stg_seq — Thử Nghiệm)" desc:nil value:d.raidSeqOn
         onChange:^(BOOL on) { [DS3Config shared].raidSeqOn = on; [weakSelf scheduleSave]; }];
@@ -991,27 +992,27 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
 
     [p addToggle:@"Ô 1 — Rương Vàng (×100/đơn vị)" desc:@"Dùng cho Siege & Chiến Dịch Xạ Thủ." value:d.slotGoldBox
         onChange:^(BOOL on) { [DS3Config shared].slotGoldBox = on; [CW3Config shared].dropSlot0Gold = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Lượng Ô 1 (Rương Vàng)" desc:nil min:0 max:500 allowDecimal:NO value:d.dropAmount0 unit:@""
+    [p addNumberInput:@"Số Lượng Ô 1 (Rương Vàng)" desc:nil min:0 max:21474836 allowDecimal:NO value:d.dropAmount0 unit:@""
              onChange:^(double v) { [DS3Config shared].dropAmount0 = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
 
     [p addToggle:@"Ô 2 — Đá Xanh (Crystal)" desc:@"Chỉ Siege (tự bỏ qua khi ở Chiến Dịch Xạ Thủ)." value:d.slotCrystal
         onChange:^(BOOL on) { [DS3Config shared].slotCrystal = on; [CW3Config shared].dropSlot1Crystal = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Lượng Ô 2 (Đá Xanh)" desc:nil min:0 max:500 allowDecimal:NO value:d.dropAmount1 unit:@""
+    [p addNumberInput:@"Số Lượng Ô 2 (Đá Xanh)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.dropAmount1 unit:@""
              onChange:^(double v) { [DS3Config shared].dropAmount1 = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
 
     [p addToggle:@"Ô 3 — Vật Phẩm Phụ #1" desc:@"Dùng cho Siege & Chiến Dịch Xạ Thủ." value:d.slotDrop3
         onChange:^(BOOL on) { [DS3Config shared].slotDrop3 = on; [CW3Config shared].dropSlot2Item3 = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Lượng Ô 3" desc:nil min:0 max:500 allowDecimal:NO value:d.dropAmount2 unit:@""
+    [p addNumberInput:@"Số Lượng Ô 3" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.dropAmount2 unit:@""
              onChange:^(double v) { [DS3Config shared].dropAmount2 = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
 
     [p addToggle:@"Ô 4 — Vật Phẩm Phụ #2" desc:@"Dùng cho Siege & Chiến Dịch Xạ Thủ." value:d.slotDrop4
         onChange:^(BOOL on) { [DS3Config shared].slotDrop4 = on; [CW3Config shared].dropSlot3Item4 = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Lượng Ô 4" desc:nil min:0 max:500 allowDecimal:NO value:d.dropAmount3 unit:@""
+    [p addNumberInput:@"Số Lượng Ô 4" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.dropAmount3 unit:@""
              onChange:^(double v) { [DS3Config shared].dropAmount3 = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
 
     [p addToggle:@"Ô 5 — Mảnh Xạ Thủ (Gunner Piece)" desc:@"Chỉ Chiến Dịch Xạ Thủ (tự bỏ qua ở Siege)." value:d.slotGunnerPiece
         onChange:^(BOOL on) { [DS3Config shared].slotGunnerPiece = on; [CW3Config shared].dropSlot4Piece = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Lượng Ô 5 (Mảnh Xạ Thủ)" desc:nil min:0 max:500 allowDecimal:NO value:d.dropAmount4 unit:@""
+    [p addNumberInput:@"Số Lượng Ô 5 (Mảnh Xạ Thủ)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.dropAmount4 unit:@""
              onChange:^(double v) { [DS3Config shared].dropAmount4 = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
 
     [p addButton:@"Bơm Ngay Vật Phẩm Đã Bật (Trận Này)" desc:nil style:CW3FluentButtonStylePrimary onTap:^{
@@ -1033,7 +1034,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
             if (on) { dd.autoCalOn = NO; dd.dropAutoOn = NO; }
             [weakSelf scheduleSave];
         }];
-    [p addNumberInput:@"Mục Tiêu Vàng Ví" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.walletGoldTarget unit:@""
+    [p addNumberInput:@"Mục Tiêu Vàng Ví" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.walletGoldTarget unit:@""
           actionTitle:@"Áp dụng" actionStyle:CW3FluentButtonStyleWarning
              onChange:^(double v) { [DS3Config shared].walletGoldTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -1044,7 +1045,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
                  [weakSelf refreshLiveTelemetry];
                  [weakSelf toast:@"Ví vàng" detail:r error:([r rangeOfString:@"unavailable"].location != NSNotFound)];
              }];
-    [p addNumberInput:@"Mục Tiêu Đá Xanh Ví" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.walletGreenTarget unit:@""
+    [p addNumberInput:@"Mục Tiêu Đá Xanh Ví" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.walletGreenTarget unit:@""
           actionTitle:@"Áp dụng" actionStyle:CW3FluentButtonStyleSuccess
              onChange:^(double v) { [DS3Config shared].walletGreenTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -1055,7 +1056,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
                  [weakSelf refreshLiveTelemetry];
                  [weakSelf toast:@"Ví đá xanh" detail:r error:([r rangeOfString:@"unavailable"].location != NSNotFound)];
              }];
-    [p addNumberInput:@"Mục Tiêu Đá Tím Ví" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.walletPurpleTarget unit:@""
+    [p addNumberInput:@"Mục Tiêu Đá Tím Ví" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.walletPurpleTarget unit:@""
           actionTitle:@"Áp dụng" actionStyle:CW3FluentButtonStylePrimary
              onChange:^(double v) { [DS3Config shared].walletPurpleTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -1075,7 +1076,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
 
     [p addToggle:@"Bypass Tim / Thể Lực (MỚI — IDA)" desc:@"Ghim biến thể lực heartcnt trên máy (chỉ hiển thị client)." value:d.heartBypassOn
         onChange:^(BOOL on) { [DS3Config shared].heartBypassOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Tim / Thể Lực" desc:nil min:0 max:999999 allowDecimal:NO value:d.heartTarget unit:@" tim"
+    [p addNumberInput:@"Số Tim / Thể Lực" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.heartTarget unit:@" tim"
           actionTitle:@"Áp dụng" actionStyle:CW3FluentButtonStyleSecondary
              onChange:^(double v) { [DS3Config shared].heartTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -1088,7 +1089,7 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
 
     [p addToggle:@"Bypass Điểm Thử Thách Hàng Ngày & Nhiệm Vụ" desc:nil value:d.dailyBypassOn
         onChange:^(BOOL on) { [DS3Config shared].dailyBypassOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Điểm Thử Thách Hàng Ngày" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.dailyPointTarget unit:@""
+    [p addNumberInput:@"Điểm Thử Thách Hàng Ngày" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.dailyPointTarget unit:@""
           actionTitle:@"Áp dụng" actionStyle:CW3FluentButtonStylePrimary
              onChange:^(double v) { [DS3Config shared].dailyPointTarget = (int64_t)llround(v); [weakSelf scheduleSave]; }
              onAction:^(double v) {
@@ -1115,11 +1116,11 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     __weak typeof(self) weakSelf = self;
 
     [p addSection:@"Tốc Độ Game, FPS & Camera" subtitle:nil];
-    [p addNumberInput:@"Tốc Độ Game" desc:@"Tua nhanh logic chiến đấu mà không sửa mã nguồn gốc." min:1 max:20 allowDecimal:YES value:c.gameSpeed unit:@"×"
+    [p addNumberInput:@"Tốc Độ Game" desc:@"Tua nhanh logic chiến đấu (không giới hạn; quá cao có thể gây lag/treo)." min:1 max:INFINITY allowDecimal:YES value:c.gameSpeed unit:@"×"
              onChange:^(double v) { [CW3Config shared].gameSpeed = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Thu Phóng Camera" desc:nil min:0.6 max:1.6 allowDecimal:YES value:c.cameraZoom unit:@"×"
+    [p addNumberInput:@"Thu Phóng Camera" desc:nil min:0.1 max:INFINITY allowDecimal:YES value:c.cameraZoom unit:@"×"
              onChange:^(double v) { [CW3Config shared].cameraZoom = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Phóng To Quân Đồng Minh" desc:nil min:1.0 max:3.0 allowDecimal:YES value:c.allyVisualScale unit:@"×"
+    [p addNumberInput:@"Phóng To Quân Đồng Minh" desc:nil min:0.1 max:INFINITY allowDecimal:YES value:c.allyVisualScale unit:@"×"
              onChange:^(double v) { [CW3Config shared].allyVisualScale = (float)v; [weakSelf scheduleSave]; }];
     [p addPicker:@"Giới Hạn FPS" desc:nil
          options:@[@"Mặc Định (30 FPS)", @"60 FPS", @"120 FPS"]
@@ -1138,11 +1139,11 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addSection:@"Thám Hiểm — Giả Mạo Màn & Tham Số Gói Thắng" subtitle:@"Chỉ áp dụng trong Thám Hiểm (Adventure). Thử nghiệm trên tài khoản phụ."];
     [p addToggle:@"Giả Mạo Màn Gửi Lên Server (Stage Spoof)" desc:nil value:d.stageSpoofOn
         onChange:^(BOOL on) { [DS3Config shared].stageSpoofOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Màn Gửi Lên (1–300)" desc:nil min:1 max:300 allowDecimal:NO value:d.stageSpoofValue unit:@""
+    [p addNumberInput:@"Màn Gửi Lên" desc:nil min:1 max:2147483647 allowDecimal:NO value:d.stageSpoofValue unit:@""
              onChange:^(double v) { [DS3Config shared].stageSpoofValue = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Ép Màn Kế Tiếp Local (Expected Stage)" desc:@"Giữ đồng bộ kiểm tra local (expected+1 == input_stage)." value:d.expectedStageOn
         onChange:^(BOOL on) { [DS3Config shared].expectedStageOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Màn Dự Kiến (1–300)" desc:nil min:1 max:300 allowDecimal:NO value:d.expectedStageValue unit:@""
+    [p addNumberInput:@"Màn Dự Kiến" desc:nil min:1 max:2147483647 allowDecimal:NO value:d.expectedStageValue unit:@""
              onChange:^(double v) { [DS3Config shared].expectedStageValue = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Bật Chọn Nhánh Kiểm Tra Màn (Slot 6)" desc:nil value:d.slot6On
         onChange:^(BOOL on) { [DS3Config shared].slot6On = on; [weakSelf scheduleSave]; }];
@@ -1160,11 +1161,11 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
              onChange:^(double v) { [DS3Config shared].slot5Value = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Bật Cờ Kích Hoạt (Slot 7)" desc:nil value:d.slot7On
         onChange:^(BOOL on) { [DS3Config shared].slot7On = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Slot 7" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.slot7Value unit:@""
+    [p addNumberInput:@"Giá Trị Slot 7" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.slot7Value unit:@""
              onChange:^(double v) { [DS3Config shared].slot7Value = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Bật Tham Số Cộng 1 (Slot 8)" desc:nil value:d.slot8On
         onChange:^(BOOL on) { [DS3Config shared].slot8On = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Slot 8" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.slot8Value unit:@""
+    [p addNumberInput:@"Giá Trị Slot 8" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.slot8Value unit:@""
              onChange:^(double v) { [DS3Config shared].slot8Value = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Bật Tham Số Mở Rộng (Slot 9)" desc:nil value:d.slot9On
         onChange:^(BOOL on) { [DS3Config shared].slot9On = on; [weakSelf scheduleSave]; }];
@@ -1174,49 +1175,49 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addSection:@"Thăm Dò Tham Số Gốc Theo Chế Độ" subtitle:@"Các trường nằm ngoài checksum (tự kiểm tra trên acc phụ)."];
     [p addToggle:@"Siege (Đá Xanh) — Số Đợt Quái / Kill" desc:nil value:d.mode23WaveOn
         onChange:^(BOOL on) { [DS3Config shared].mode23WaveOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Đợt Quái / Kill" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.mode23WaveValue unit:@""
+    [p addNumberInput:@"Số Đợt Quái / Kill" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.mode23WaveValue unit:@""
              onChange:^(double v) { [DS3Config shared].mode23WaveValue = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Raid / Siege / Team Battle / Cướp Bóc — Token 160" desc:nil value:d.token160On
         onChange:^(BOOL on) { [DS3Config shared].token160On = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Token 160" desc:nil min:0 max:1000000000 allowDecimal:NO value:d.token160Value unit:@""
+    [p addNumberInput:@"Giá Trị Token 160" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.token160Value unit:@""
              onChange:^(double v) { [DS3Config shared].token160Value = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Raid / Siege / Team Battle / Cướp Bóc — Token 170" desc:nil value:d.token170On
         onChange:^(BOOL on) { [DS3Config shared].token170On = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Token 170" desc:nil min:0 max:1000000000 allowDecimal:NO value:d.token170Value unit:@""
+    [p addNumberInput:@"Giá Trị Token 170" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.token170Value unit:@""
              onChange:^(double v) { [DS3Config shared].token170Value = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Xạ Thủ Đột Kích — Tham Số Phụ (p2)" desc:nil value:d.mode39FieldOn
         onChange:^(BOOL on) { [DS3Config shared].mode39FieldOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Phụ Xạ Thủ Đột Kích" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.mode39FieldValue unit:@""
+    [p addNumberInput:@"Giá Trị Phụ Xạ Thủ Đột Kích" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.mode39FieldValue unit:@""
              onChange:^(double v) { [DS3Config shared].mode39FieldValue = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Đấu Trường Xạ Thủ — Tham Số Phụ A (p0)" desc:nil value:d.mode41FieldAOn
         onChange:^(BOOL on) { [DS3Config shared].mode41FieldAOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Phụ A Đấu Trường Xạ Thủ" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.mode41FieldAValue unit:@""
+    [p addNumberInput:@"Giá Trị Phụ A Đấu Trường Xạ Thủ" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.mode41FieldAValue unit:@""
              onChange:^(double v) { [DS3Config shared].mode41FieldAValue = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Đấu Trường Xạ Thủ — Tham Số Phụ B (p2)" desc:nil value:d.mode41FieldBOn
         onChange:^(BOOL on) { [DS3Config shared].mode41FieldBOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Phụ B Đấu Trường Xạ Thủ" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.mode41FieldBValue unit:@""
+    [p addNumberInput:@"Giá Trị Phụ B Đấu Trường Xạ Thủ" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.mode41FieldBValue unit:@""
              onChange:^(double v) { [DS3Config shared].mode41FieldBValue = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Chiến Dịch Xạ Thủ — Tham Số Gốc A (p0)" desc:nil value:d.gunnerP0On
         onChange:^(BOOL on) { [DS3Config shared].gunnerP0On = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Gốc A Xạ Thủ" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.gunnerP0Value unit:@""
+    [p addNumberInput:@"Giá Trị Gốc A Xạ Thủ" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.gunnerP0Value unit:@""
              onChange:^(double v) { [DS3Config shared].gunnerP0Value = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Chiến Dịch Xạ Thủ — Tham Số Gốc B (p2)" desc:nil value:d.gunnerP2On
         onChange:^(BOOL on) { [DS3Config shared].gunnerP2On = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giá Trị Gốc B Xạ Thủ" desc:nil min:0 max:2000000000 allowDecimal:NO value:d.gunnerP2Value unit:@""
+    [p addNumberInput:@"Giá Trị Gốc B Xạ Thủ" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.gunnerP2Value unit:@""
              onChange:^(double v) { [DS3Config shared].gunnerP2Value = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addToggle:@"Săn Boss Đội — Sửa Bản Ghi Local + Checksum" desc:@"Tự tính lại checksum bản ghi Raid nội bộ trước khi gửi. (Thử Thách Ngày dùng Bypass ở tab Loot & Ví)." value:d.raidTamperOn
         onChange:^(BOOL on) { [DS3Config shared].raidTamperOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Màn Raid (Local)" desc:nil min:0 max:300 allowDecimal:NO value:d.raidStage unit:@""
+    [p addNumberInput:@"Màn Raid (Local)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.raidStage unit:@""
              onChange:^(double v) { [DS3Config shared].raidStage = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Cấp Boss Raid (Local)" desc:nil min:0 max:999 allowDecimal:NO value:d.raidLevel unit:@""
+    [p addNumberInput:@"Cấp Boss Raid (Local)" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.raidLevel unit:@""
              onChange:^(double v) { [DS3Config shared].raidLevel = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Giới Hạn Thời Gian Raid" desc:nil min:0 max:99999 allowDecimal:NO value:d.raidLimit unit:@" giây"
+    [p addNumberInput:@"Giới Hạn Thời Gian Raid" desc:nil min:0 max:2147483647 allowDecimal:NO value:d.raidLimit unit:@" giây"
              onChange:^(double v) { [DS3Config shared].raidLimit = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
 
     [p addSection:@"Cửa Hàng, Hộp Thư & Quà Sảnh Chính" subtitle:@"Tất cả gói gửi đi đều dùng số thứ tự seq mới."];
     [p addToggle:@"Cửa Hàng — Nhân Số Lượng Khi Mua 1 Món" desc:@"Bắt gói mua (cmd 130) và gửi lại với số lượng bên dưới." value:d.shopQtyOn
         onChange:^(BOOL on) { [DS3Config shared].shopQtyOn = on; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Số Lượng Mua" desc:nil min:2 max:99 allowDecimal:NO value:d.shopQty unit:@" món"
+    [p addNumberInput:@"Số Lượng Mua" desc:nil min:1 max:2147483647 allowDecimal:NO value:d.shopQty unit:@" món"
              onChange:^(double v) { [DS3Config shared].shopQty = (NSInteger)llround(v); [weakSelf scheduleSave]; }];
     [p addButtonRow:@[@"Mail ×3", @"Mail ×5", @"Mail ×10"]
              styles:@[@(CW3FluentButtonStyleWarning), @(CW3FluentButtonStyleWarning), @(CW3FluentButtonStyleDanger)]
