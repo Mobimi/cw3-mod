@@ -1,4 +1,5 @@
 #import "DS3PanelUI.h"
+#import "CW3MenuUI.h"
 #import "DS3Exploits.h"
 
 // Compatibility shim: all DS3 controls were merged into the unified Fluent menu
@@ -16,6 +17,18 @@
 - (void)attachToWindow:(UIWindow *)window {
     (void)window;
     [[DS3Exploits shared] start];
+}
+
+- (void)openPanel {
+    [[CW3MenuUI shared] setMenuOpen:YES];
+}
+
+- (void)closePanel {
+    [[CW3MenuUI shared] setMenuOpen:NO];
+}
+
+- (void)refreshIfVisible {
+    // CW3MenuUI refreshes visible telemetry automatically.
 }
 
 @end
