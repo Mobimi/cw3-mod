@@ -11,10 +11,10 @@ concurrency:
 
 jobs:
   build:
-    # macos-15-intel fails/times out at `brew install` because Homebrew dropped
-    # Intel x86_64 bottles in Sep 2026. macos-15 (arm64) installs Theos in ~22s.
-    runs-on: macos-15
-    timeout-minutes: 35
+    # ubuntu-22.04 starts in seconds with zero macOS queue and matches Theos's
+    # prebuilt swift-5.8-ubuntu22.04 iOS cross-toolchain.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -28,23 +28,30 @@ jobs:
           node --check bridge/test-bridge.js
           node bridge/test-bridge.js
 
-      - name: Install Theos & tools
-        timeout-minutes: 12
+      - name: Install Theos & Linux iOS toolchain
+        timeout-minutes: 10
         env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
+          DEBIAN_FRONTEND: noninteractive
           GIT_HTTP_LOW_SPEED_LIMIT: 1000
           GIT_HTTP_LOW_SPEED_TIME: 30
         run: |
           set -euo pipefail
-          brew install ldid xz dpkg
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl dpkg fakeroot file git libedit2 libncurses5 \
+            libpython3-dev libsqlite3-0 libxml2 libz3-4 perl python3 rsync unzip xz-utils
           git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos"
           git -C "$HOME/theos" submodule update --init --depth 1 --recursive
-          mkdir -p "$HOME/theos/sdks"
+          mkdir -p "$HOME/theos/toolchain" "$HOME/theos/sdks"
+          curl -fsSL --retry 3 --retry-delay 5 \
+            https://github.com/kabiroberai/swift-toolchain-linux/releases/download/v2.3.0/swift-5.8-ubuntu22.04.tar.xz \
+            | tar -xJ -C "$HOME/theos/toolchain"
           curl -fsSL --retry 3 --retry-delay 5 \
             https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz \
             | tar -xJ -C "$HOME/theos/sdks"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$HOME/theos/toolchain/linux/iphone/bin" >> "$GITHUB_PATH"
+          ls -la "$HOME/theos/toolchain/linux/iphone/bin" | head -n 40
 
       - name: Build standalone .dylib (No-Substrate for ESign/Sideload) & rootful .deb
         run: |
@@ -71,11 +78,14 @@ jobs:
 
       - name: Verify Mach-O arm64 & zero CydiaSubstrate dependency
         run: |
-          install_name_tool -id "@executable_path/Frameworks/CW3Client.dylib" dist/CW3Client.dylib
+          set -euo pipefail
+          INT=$(command -v install_name_tool || command -v arm64-apple-darwin14-install_name_tool || command -v llvm-install-name-tool)
+          OTL=$(command -v otool || command -v arm64-apple-darwin14-otool || command -v llvm-otool)
+          "$INT" -id "@executable_path/Frameworks/CW3Client.dylib" dist/CW3Client.dylib
           ldid -S dist/CW3Client.dylib
           file dist/CW3Client.dylib
-          otool -L dist/CW3Client.dylib
-          if otool -L dist/CW3Client.dylib | tail -n +3 | grep -qi substrate; then
+          "$OTL" -L dist/CW3Client.dylib
+          if "$OTL" -L dist/CW3Client.dylib | tail -n +3 | grep -qi substrate; then
             echo "::error::CW3Client.dylib still links CydiaSubstrate!"
             exit 1
           fi
