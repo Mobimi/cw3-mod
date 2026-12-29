@@ -11,4 +11,7 @@
 /// Toggle the main menu panel open/closed.
 - (void)toggleMenu;
 
+/// Explicitly open or close the main menu panel.
+- (void)setMenuOpen:(BOOL)open;
+
 @end
