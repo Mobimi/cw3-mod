@@ -11,9 +11,9 @@ concurrency:
 
 jobs:
   build:
-    # macos-15-intel hung at the Theos install; macos-14 is not available on this
-    # plan (arm64 config rejected). Use macos-15 and fail fast instead of spinning.
-    runs-on: macos-15-intel
+    # macos-15-intel fails/times out at `brew install` because Homebrew dropped
+    # Intel x86_64 bottles in Sep 2026. macos-15 (arm64) installs Theos in ~22s.
+    runs-on: macos-15
     timeout-minutes: 35
 
     steps:
