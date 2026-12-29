@@ -43,15 +43,14 @@ jobs:
           git clone --depth 1 https://github.com/theos/theos.git "$HOME/theos"
           git -C "$HOME/theos" submodule update --init --depth 1 --recursive
           mkdir -p "$HOME/theos/toolchain" "$HOME/theos/sdks"
-          curl -fsSL --retry 3 --retry-delay 5 \
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
             https://github.com/kabiroberai/swift-toolchain-linux/releases/download/v2.3.0/swift-5.8-ubuntu22.04.tar.xz \
             | tar -xJ -C "$HOME/theos/toolchain"
-          curl -fsSL --retry 3 --retry-delay 5 \
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
             https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz \
             | tar -xJ -C "$HOME/theos/sdks"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           echo "$HOME/theos/toolchain/linux/iphone/bin" >> "$GITHUB_PATH"
-          ls -la "$HOME/theos/toolchain/linux/iphone/bin" | head -n 40
 
       - name: Build standalone .dylib (No-Substrate for ESign/Sideload) & rootful .deb
         run: |
