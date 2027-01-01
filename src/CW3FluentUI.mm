@@ -1329,6 +1329,7 @@ static UIView *FLUFindFirstResponder(UIView *root) {
 
 - (void)selectTabIndex:(NSInteger)index preserveScroll:(BOOL)preserveScroll {
     if (index < 0 || index >= (NSInteger)_tabs.count) return;
+    [self endEditing:YES];
     _selectedTabIndex = index;
     [self refreshTabVisualsAnimated:YES];
     [self rebuildActiveTabPreserveScroll:preserveScroll];

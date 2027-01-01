@@ -141,7 +141,9 @@ static BOOL isHeroGunnerMode(int32_t bMode) {
 static CW3RuntimeSnapshot g_snap = {0};
 static int64_t g_prevEnemyHp[CW3Offsets::ENTITY_COUNT] = {0};
 static int64_t g_allyBaseMaxHp[CW3Offsets::ENTITY_COUNT] = {0};
+static int64_t g_allyAppliedMaxHp[CW3Offsets::ENTITY_COUNT] = {0};
 static float   g_allyAppliedHpMult[CW3Offsets::ENTITY_COUNT] = {0};
+static int32_t g_allySpriteId[CW3Offsets::ENTITY_COUNT] = {0};
 static float   g_prevAllyPosX[CW3Offsets::ENTITY_COUNT] = {0};
 static float   g_frozenEnemyPosX[CW3Offsets::ENTITY_COUNT] = {0};
 
@@ -168,7 +170,9 @@ static ptrdiff_t g_stateMgrIvarOff = -1;
 static void resetPerBattleBackups(void) {
     memset(g_prevEnemyHp, 0, sizeof(g_prevEnemyHp));
     memset(g_allyBaseMaxHp, 0, sizeof(g_allyBaseMaxHp));
+    memset(g_allyAppliedMaxHp, 0, sizeof(g_allyAppliedMaxHp));
     memset(g_allyAppliedHpMult, 0, sizeof(g_allyAppliedHpMult));
+    memset(g_allySpriteId, 0, sizeof(g_allySpriteId));
     memset(g_prevAllyPosX, 0, sizeof(g_prevAllyPosX));
     memset(g_frozenEnemyPosX, 0, sizeof(g_frozenEnemyPosX));
     g_savedWorldScale = 0.0f;
@@ -448,20 +452,22 @@ static void applyTurretModifiers(uintptr_t gs, CW3Config *cfg) {
         writeEncryptedIntPtr16(gs + CW3Offsets::GS_OFF_GUNNER_ARROWS, 999, true, false);
     }
 
-    // Turret fire-rate (GS + 2179672): used by BOTH Turret Rapid-Fire AND Attack Speed slider!
+    // Turret fire-rate (GS + 2179672): used by BOTH Turret Rapid-Fire AND Attack Speed input!
     float curRate = 0.0f;
-    if (CW3Offsets::safeRead<float>(gs + CW3Offsets::GS_OFF_TURRET_FIRE_RATE, curRate) && curRate > -10.0f && curRate < 50.0f) {
-        if (g_savedTurretRate < -500.0f) {
+    if (CW3Offsets::safeRead<float>(gs + CW3Offsets::GS_OFF_TURRET_FIRE_RATE, curRate) && isfinite(curRate) && curRate > -10.0f) {
+        if (g_savedTurretRate < -500.0f && curRate < 50.0f) {
             g_savedTurretRate = curRate;
         }
-        float desiredRate = g_savedTurretRate;
-        if (cfg.turretRapidFire) {
-            desiredRate = g_savedTurretRate + 15.0f; // clamps v40 to 2 frames = max machine-gun
-        } else if (cfg.attackSpeedMult > 1.01f) {
-            desiredRate = g_savedTurretRate + (cfg.attackSpeedMult - 1.0f) * 3.5f;
-        }
-        if (fabsf(curRate - desiredRate) > 0.05f) {
-            CW3Offsets::safeWrite<float>(gs + CW3Offsets::GS_OFF_TURRET_FIRE_RATE, desiredRate);
+        if (g_savedTurretRate > -500.0f) {
+            float desiredRate = g_savedTurretRate;
+            if (cfg.turretRapidFire) {
+                desiredRate = g_savedTurretRate + 15.0f; // clamps v40 to 2 frames = max machine-gun
+            } else if (cfg.attackSpeedMult > 1.01f) {
+                desiredRate = g_savedTurretRate + (cfg.attackSpeedMult - 1.0f) * 3.5f;
+            }
+            if (isfinite(desiredRate) && fabsf(curRate - desiredRate) > 0.05f) {
+                CW3Offsets::safeWrite<float>(gs + CW3Offsets::GS_OFF_TURRET_FIRE_RATE, desiredRate);
+            }
         }
     }
 
@@ -1052,17 +1058,20 @@ static void *readStateManagerFromView(id gameMainView) {
         if (!CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_ACTIVE, active) || !active) {
             g_prevEnemyHp[i] = 0;
             g_allyBaseMaxHp[i] = 0;
+            g_allyAppliedMaxHp[i] = 0;
             g_allyAppliedHpMult[i] = 0.0f;
+            g_allySpriteId[i] = 0;
             g_prevAllyPosX[i] = 0.0f;
             g_frozenEnemyPosX[i] = 0.0f;
             continue;
         }
 
         uint8_t team = 0;
-        int32_t etype = 0;
+        int32_t etype = 0, spriteId = 0;
         int64_t maxHp = 0, curHp = 0;
         CW3Offsets::safeRead<uint8_t>(ent + CW3Offsets::ENT_OFF_TEAM, team);
         CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_TYPE, etype);
+        CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_SPRITE_ID, spriteId);
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, maxHp);
         CW3Offsets::safeRead<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, curHp);
 
@@ -1070,28 +1079,43 @@ static void *readStateManagerFromView(id gameMainView) {
         if (isAlly) {
             allies++;
 
-            // God Mode or FIXED Ally HP Multiplier (exact scaling from baseMaxHp, zero overflow)
+            // Reset cached per-slot baselines if the engine recycled the slot without dropping active to 0
+            if (g_allySpriteId[i] != 0 && spriteId != 0 && g_allySpriteId[i] != spriteId) {
+                g_allyBaseMaxHp[i] = 0;
+                g_allyAppliedMaxHp[i] = 0;
+                g_allyAppliedHpMult[i] = 0.0f;
+                g_prevAllyPosX[i] = 0.0f;
+            }
+            if (spriteId != 0) g_allySpriteId[i] = spriteId;
+
+            // God Mode or Ally HP Multiplier (Units + Hero/Gunner, re-applied if game recalculates maxHp)
             if (cfg.towerGodMode && maxHp > 0 && curHp < maxHp) {
                 CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, maxHp);
                 curHp = maxHp;
             }
-            if (etype == 1 && maxHp > 0) {
-                if (g_allyBaseMaxHp[i] <= 0) {
+            if ((etype == 1 || etype == 18) && maxHp > 0) {
+                float desiredMult = fmaxf(1.0f, cfg.hpMultiplier);
+                if (g_allyBaseMaxHp[i] <= 0 || (desiredMult <= 1.01f && g_allyAppliedHpMult[i] <= 1.01f)) {
                     g_allyBaseMaxHp[i] = maxHp;
+                    g_allyAppliedMaxHp[i] = maxHp;
                     g_allyAppliedHpMult[i] = 1.0f;
                 }
-                float desiredMult = fmaxf(1.0f, cfg.hpMultiplier);
-                if (fabsf(g_allyAppliedHpMult[i] - desiredMult) > 0.05f) {
-                    int64_t targetMax = (int64_t)((double)g_allyBaseMaxHp[i] * (double)desiredMult);
-                    if (targetMax > 0 && isfinite((double)g_allyBaseMaxHp[i] * (double)desiredMult) &&
-                        ((double)g_allyBaseMaxHp[i] * (double)desiredMult) < (double)(INT64_MAX / 2)) {
+                bool multChanged = fabsf(g_allyAppliedHpMult[i] - desiredMult) > 0.05f;
+                bool gameResetHp = (desiredMult > 1.01f && g_allyAppliedMaxHp[i] > 0 && maxHp != g_allyAppliedMaxHp[i]);
+                if (multChanged || gameResetHp) {
+                    double rawMax = (double)g_allyBaseMaxHp[i] * (double)desiredMult;
+                    double capMax = (double)(INT64_MAX / 2);
+                    int64_t targetMax = (!isfinite(rawMax) || rawMax >= capMax) ? (INT64_MAX / 2) : (int64_t)rawMax;
+                    if (targetMax > 0) {
                         double ratio = (maxHp > 0) ? ((double)curHp / (double)maxHp) : 1.0;
                         int64_t targetCur = (int64_t)(ratio * (double)targetMax);
                         if (curHp > 0 && targetCur < 1) targetCur = 1;
                         if (targetCur > targetMax) targetCur = targetMax;
-                        CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, targetMax);
-                        CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, targetCur);
-                        g_allyAppliedHpMult[i] = desiredMult;
+                        if (CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_MAX_HP, targetMax) &&
+                            CW3Offsets::safeWrite<int64_t>(ent + CW3Offsets::ENT_OFF_CUR_HP, targetCur)) {
+                            g_allyAppliedMaxHp[i] = targetMax;
+                            g_allyAppliedHpMult[i] = desiredMult;
+                        }
                     }
                 }
             }
@@ -1141,8 +1165,8 @@ static void *readStateManagerFromView(id gameMainView) {
                 }
             }
 
-            // Move Speed multiplier (ally units)
-            if (cfg.moveSpeedMult > 1.01f && etype == 1) {
+            // Move Speed multiplier (ally units + Hero/Gunner)
+            if (cfg.moveSpeedMult > 1.01f && (etype == 1 || etype == 18)) {
                 float px = 0.0f;
                 if (CW3Offsets::safeRead<float>(ent + CW3Offsets::ENT_OFF_POS_X, px)) {
                     if (g_prevAllyPosX[i] != 0.0f) {
@@ -1157,9 +1181,11 @@ static void *readStateManagerFromView(id gameMainView) {
                     }
                     g_prevAllyPosX[i] = px;
                 }
+            } else {
+                g_prevAllyPosX[i] = 0.0f;
             }
 
-            // TRUE Attack Speed (Unit + Hero/Gunner):
+            // TRUE Attack Speed (Unit + Hero/Gunner including run-and-shoot states):
             // sub_100161974 only advances curFrame by +1 and resets animTick=0 per render tick,
             // so bumping animTick alone caps at 1 frame/tick. Here we safely fast-forward non-hit
             // windup/recovery frames (and idle pause frames between attacks) while ALWAYS stopping
@@ -1168,8 +1194,9 @@ static void *readStateManagerFromView(id gameMainView) {
                 int32_t animState = 0;
                 if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_ANIM_STATE, animState)) {
                     bool isAttackAnim = (animState == 4 || animState == 5);
+                    bool isGunnerMoveOrShoot = (etype == 18 && animState >= 1 && animState <= 9);
                     bool isUnitIdlePause = (animState == 0 && etype == 1 && i > 0 && cfg.attackSpeedMult >= 1.5f);
-                    if (isAttackAnim || isUnitIdlePause) {
+                    if (isAttackAnim || isGunnerMoveOrShoot || isUnitIdlePause) {
                         int32_t slowDeb = 0;
                         if (CW3Offsets::safeRead<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, slowDeb) && slowDeb == 2) {
                             CW3Offsets::safeWrite<int32_t>(ent + CW3Offsets::ENT_OFF_SLOW_DEBUFF, 0);
@@ -1184,7 +1211,7 @@ static void *readStateManagerFromView(id gameMainView) {
                             if (maxSkip < 0) maxSkip = 0;
                             int32_t nextFrame = curFrame;
                             for (int32_t s = 0; s < maxSkip && nextFrame < totalFrames - 1; s++) {
-                                if (isAttackAnim) {
+                                if (isAttackAnim || isGunnerMoveOrShoot) {
                                     uint64_t idx = 15ULL * (uint64_t)nextFrame + (uint64_t)animStart;
                                     if (idx >= CW3Offsets::FRAME_TABLE_MAX_INTS) break;
                                     int32_t fHit = 0;

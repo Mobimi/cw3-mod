@@ -449,11 +449,11 @@ static CGPoint CW3ClampCenter(CGPoint c, CGSize size, CGRect bounds) {
     [p addSection:@"Chỉ Số Sức Mạnh" subtitle:nil];
     [p addNumberInput:@"Hệ Số Sát Thương" desc:@"Nhân sát thương gây ra lên quái địch." min:1 max:INFINITY allowDecimal:YES value:c.damageMultiplier unit:@"×"
              onChange:^(double v) { [CW3Config shared].damageMultiplier = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Hệ Số Máu Đồng Minh" desc:@"Tăng máu tối đa tính từ máu gốc, không bị tràn số." min:1 max:INFINITY allowDecimal:NO value:c.hpMultiplier unit:@"×"
+    [p addNumberInput:@"Hệ Số Máu Đồng Minh" desc:@"Tăng máu tối đa tính từ máu gốc (gồm lính & xạ thủ), tự giữ lại nếu game tính lại máu." min:1 max:INFINITY allowDecimal:YES value:c.hpMultiplier unit:@"×"
              onChange:^(double v) { [CW3Config shared].hpMultiplier = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Tốc Độ Đánh (Lính & Xạ Thủ)" desc:@"Bỏ qua khung hình chờ giữa các đòn đánh mà vẫn giữ nguyên khung gây sát thương." min:1 max:INFINITY allowDecimal:NO value:c.attackSpeedMult unit:@"×"
+    [p addNumberInput:@"Tốc Độ Đánh (Lính & Xạ Thủ)" desc:@"Bỏ qua khung hình chờ giữa các đòn đánh (kể cả khi xạ thủ vừa chạy vừa bắn) mà vẫn giữ khung gây sát thương." min:1 max:INFINITY allowDecimal:YES value:c.attackSpeedMult unit:@"×"
              onChange:^(double v) { [CW3Config shared].attackSpeedMult = (float)v; [weakSelf scheduleSave]; }];
-    [p addNumberInput:@"Tốc Độ Di Chuyển" desc:@"Tăng tốc chạy quân đồng minh (không giới hạn)." min:1 max:INFINITY allowDecimal:YES value:c.moveSpeedMult unit:@"×"
+    [p addNumberInput:@"Tốc Độ Di Chuyển" desc:@"Tăng tốc chạy quân đồng minh & xạ thủ (không giới hạn)." min:1 max:INFINITY allowDecimal:YES value:c.moveSpeedMult unit:@"×"
              onChange:^(double v) { [CW3Config shared].moveSpeedMult = (float)v; [weakSelf scheduleSave]; }];
 
     [p addSection:@"Bất Tử & Khống Chế Địch" subtitle:nil];
