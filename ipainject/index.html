@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPA Inject — Trình chèn dylib &amp; deb trên trình duyệt</title>
+  <meta name="description" content="Công cụ chèn dylib/deb vào IPA chạy 100% trong trình duyệt (Web Worker), hỗ trợ CydiaSubstrate, ElleKit, chọn @rpath/@executable_path và xem Diff Load Commands trực tiếp.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/>
+            <path d="M12 22V12"/>
+            <path d="M21 7l-9 5-9-5"/>
+          </svg>
+        </span>
+        <span class="brand-title">IPA Inject</span>
+        <span class="brand-note">100% cục bộ · 0 upload</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btnSample" class="btn btn-secondary btn-sm">Nạp IPA mẫu</button>
+        <button type="button" id="btnTheme" class="btn btn-ghost btn-sm" aria-pressed="false" aria-label="Chuyển giao diện sáng tối">Giao diện tối</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workbench">
+    <section class="worktop" aria-label="Cấu hình inject">
+      <!-- Panel 1: IPA Input -->
+      <article class="panel" id="panelIpa">
+        <div class="panel-head">
+          <h2>Gói IPA đầu vào</h2>
+          <button type="button" id="btnClearIpa" class="btn-link" hidden>Gỡ bỏ</button>
+        </div>
+        <label class="dropzone" id="ipaDrop" for="ipaInput">
+          <input id="ipaInput" type="file" accept=".ipa,.zip" class="sr-only">
+          <span class="drop-title" id="ipaDropTitle">Kéo thả hoặc chọn file .ipa</span>
+          <span class="drop-sub">Chỉ đọc Info.plist và binary chính lúc quét, không gửi file lên mạng.</span>
+        </label>
+        <dl class="meta-grid" id="ipaMeta" hidden></dl>
+      </article>
+
+      <!-- Panel 2: Tweaks, Runtime & Path -->
+      <article class="panel" id="panelTweaks">
+        <div class="panel-head">
+          <h2>Tweak, Runtime &amp; Đường dẫn</h2>
+        </div>
+
+        <label class="dropzone dropzone-compact" id="tweakDrop" for="tweakInput">
+          <input id="tweakInput" type="file" accept=".dylib,.deb" multiple class="sr-only">
+          <span class="drop-title">Thêm file .dylib hoặc .deb (nhiều file cùng lúc)</span>
+          <span class="drop-sub">Tự bóc ar + data.tar.{gz,xz,zst} và tài nguyên .bundle đi kèm.</span>
+        </label>
+        <ul class="tweak-list" id="tweakList" aria-label="Danh sách tweak chờ inject"></ul>
+
+        <fieldset class="field-group">
+          <legend>Thư viện hook (Runtime)</legend>
+          <div class="segmented" role="radiogroup" aria-label="Chọn runtime">
+            <label class="seg-item">
+              <input type="radio" name="runtimeMode" value="none" checked>
+              <span>Không nhúng</span>
+            </label>
+            <label class="seg-item">
+              <input type="radio" name="runtimeMode" value="substrate">
+              <span>CydiaSubstrate</span>
+            </label>
+            <label class="seg-item">
+              <input type="radio" name="runtimeMode" value="ellekit">
+              <span>ElleKit</span>
+            </label>
+          </div>
+          <div class="runtime-bar" id="runtimeBar" hidden>
+            <div class="runtime-info">
+              <span class="runtime-status" id="runtimeStatus">Chưa nạp gói runtime</span>
+              <span class="runtime-hint">Kéo thả 1 lần — tự nhớ trong IndexedDB của trình duyệt.</span>
+            </div>
+            <div class="runtime-actions">
+              <label class="btn btn-secondary btn-sm" for="runtimeInput">
+                <input id="runtimeInput" type="file" accept=".dylib,.deb,.zip" class="sr-only">
+                Nạp file
+              </label>
+              <button type="button" id="btnSampleRuntime" class="btn btn-ghost btn-sm" hidden>Dùng mẫu</button>
+              <button type="button" id="btnClearRuntime" class="btn-link" hidden>Xóa cache</button>
+            </div>
+          </div>
+          <p class="field-note" id="runtimeLegalNote" hidden>
+            Trên máy non-JB không JIT, nhúng runtime giúp app không thiếu thư viện và hook ObjC; tweak dùng MSHookFunction vẫn cần JB hoặc JIT.
+          </p>
+        </fieldset>
+
+        <fieldset class="field-group">
+          <legend>Tiền tố đường dẫn (Load Prefix)</legend>
+          <div class="segmented" role="radiogroup" aria-label="Tiền tố đường dẫn">
+            <label class="seg-item">
+              <input type="radio" name="pathMode" value="rpath" checked>
+              <span>@rpath</span>
+            </label>
+            <label class="seg-item">
+              <input type="radio" name="pathMode" value="executable">
+              <span>@executable_path</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="field-group">
+          <legend>Thư mục inject trong gói .app</legend>
+          <div class="segmented" role="radiogroup" aria-label="Thư mục inject">
+            <label class="seg-item">
+              <input type="radio" name="targetDir" value="/">
+              <span>/ (gốc .app)</span>
+            </label>
+            <label class="seg-item">
+              <input type="radio" name="targetDir" value="Frameworks/" checked>
+              <span>Frameworks/</span>
+            </label>
+          </div>
+          <div class="path-preview" id="pathPreview" aria-live="polite"></div>
+        </fieldset>
+
+        <details class="advanced">
+          <summary>Tùy chọn nâng cao &amp; Info.plist</summary>
+          <div class="advanced-body">
+            <label class="check-row">
+              <input type="checkbox" id="optWeakLoad" checked>
+              <span>Dùng <code>LC_LOAD_WEAK_DYLIB</code> (tránh crash nếu thiếu thư viện phụ)</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="optStripSig" checked>
+              <span>Gỡ <code>LC_CODE_SIGNATURE</code> cũ (ESign/AltStore/Feather sẽ ký lại)</span>
+            </label>
+            <div class="input-grid">
+              <label class="text-field">
+                <span>Tên hiển thị (CFBundleDisplayName)</span>
+                <input type="text" id="plistDisplayName" placeholder="Để trống nếu giữ nguyên">
+              </label>
+              <label class="text-field">
+                <span>Bundle ID (cài song song 2 bản)</span>
+                <input type="text" id="plistBundleId" placeholder="Để trống nếu giữ nguyên">
+              </label>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="optFileSharing">
+              <span>Bật chia sẻ tệp qua ứng dụng Files (<code>UIFileSharingEnabled</code>)</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="optRemoveDevices">
+              <span>Gỡ giới hạn thiết bị (<code>UISupportedDevices</code>)</span>
+            </label>
+          </div>
+        </details>
+      </article>
+
+      <!-- Panel 3: Inject & Export -->
+      <article class="panel" id="panelExport">
+        <div class="panel-head">
+          <h2>Xuất gói IPA đã inject</h2>
+        </div>
+        <div class="alert-box" id="warningBox" role="status" aria-live="polite" hidden></div>
+        <div class="alert-box alert-error" id="errorBox" role="alert" aria-live="assertive" hidden></div>
+
+        <button type="button" id="btnInject" class="btn btn-primary btn-block" disabled>Inject &amp; Xuất IPA</button>
+
+        <div class="progress-wrap" id="progressWrap" hidden>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <p class="progress-text" id="progressText" aria-live="polite"></p>
+        </div>
+
+        <div class="result-card" id="resultCard" hidden>
+          <div class="result-info">
+            <strong id="resultTitle">Đã xuất IPA thành công</strong>
+            <span id="resultDetail"></span>
+          </div>
+          <a id="downloadLink" class="btn btn-success btn-sm" download>Tải IPA xuống</a>
+        </div>
+      </article>
+    </section>
+
+    <section class="proof" aria-label="Kiểm tra Load Commands trực tiếp">
+      <div class="proof-card">
+        <div class="tablist" role="tablist" aria-label="Chế độ xem kỹ thuật">
+          <button type="button" role="tab" id="tabDiff" aria-selected="true" aria-controls="paneDiff" class="tab-btn">Diff Load Commands</button>
+          <button type="button" role="tab" id="tabXray" aria-selected="false" aria-controls="paneXray" tabindex="-1" class="tab-btn">Mach-O X-Ray</button>
+          <button type="button" role="tab" id="tabLog" aria-selected="false" aria-controls="paneLog" tabindex="-1" class="tab-btn">Nhật ký Worker</button>
+        </div>
+
+        <div id="paneDiff" role="tabpanel" aria-labelledby="tabDiff" class="tab-pane"></div>
+        <div id="paneXray" role="tabpanel" aria-labelledby="tabXray" class="tab-pane" hidden></div>
+        <div id="paneLog" role="tabpanel" aria-labelledby="tabLog" class="tab-pane" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
